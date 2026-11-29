@@ -299,6 +299,13 @@ is restored **before** the controller exists, Argo CD is installed and handed
 the root Application, and the run passes only when Plimsoll's smoke test Job
 succeeds. Waves -4 to -1 deploy Plimsoll in order; the platform follows.
 
+**First run, 29 Nov: green in 2 minutes 31 seconds**, end to end - empty
+runner to `SMOKE TEST PASSED`, all five checks, ledger IN-BALANCE. The manual
+rebuild that found the five gaps took most of an afternoon. The Plimsoll waves
+finished about 80 seconds after Argo CD was installed; the platform (Grafana,
+Loki, Kyverno) was still arriving behind them, as designed - the job does not
+wait for it.
+
 **The one credential.** The key is a secret on a GitHub *environment* named
 `rebuild`, restricted to the `main` branch, so a pull request - including one
 from a fork - can never read it. Setting it up, once:
