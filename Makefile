@@ -116,11 +116,28 @@ smoke: ## Re-run the post-deployment smoke test and show the result
 	@# Encoded here so nobody has to know. Note the Application is called
 	@# harbourline-web, not web - the FILENAME is web.yaml, which is not the
 	@# object's name. Assuming they match cost a round trip on 28 Nov.
-	@$(K) -n argocd patch application.argoproj.io harbourline-web --type merge \
-	  -p '{"metadata":{"annotations":{"argocd.argoproj.io/refresh":"hard"}}}' >/dev/null
-	@echo "syncing harbourline-web (owner of the smoke test), waiting for the hook..."
-	@sleep 60
-	@$(K) -n harbourline logs job/harbourline-smoke-test --tail=30
+	@#
+	@# FIXED 29 Nov. This used to set the hard-refresh annotation and sleep 60.
+	@# A refresh re-reads Git but only SYNCS if something changed, so on an
+	@# idle cluster no sync ran, no hook fired, and the Job - deleted 15 min
+	@# after finishing by ttlSecondsAfterFinished - was simply not there:
+	@#   jobs.batch "harbourline-smoke-test" not found
+	@# It only ever worked because a CI deploy had just triggered a sync.
+	@# Now it starts a real sync operation, waits for a Job with a NEW uid
+	@# (BeforeHookCreation recreates it, so the old one must not be read as
+	@# the result), waits for it to finish, and prints its log.
+	@old=$$($(K) -n harbourline get job harbourline-smoke-test -o jsonpath='{.metadata.uid}' 2>/dev/null); \
+	 $(K) -n argocd patch application.argoproj.io harbourline-web --type merge \
+	   -p '{"operation":{"initiatedBy":{"username":"make-smoke"},"sync":{"syncStrategy":{"hook":{}}}}}' >/dev/null && \
+	 echo "sync started on harbourline-web (owner of the smoke test), waiting for the hook..." && \
+	 for i in $$(seq 1 90); do \
+	   uid=$$($(K) -n harbourline get job harbourline-smoke-test -o jsonpath='{.metadata.uid}' 2>/dev/null); \
+	   [ -n "$$uid" ] && [ "$$uid" != "$$old" ] && break; sleep 2; \
+	 done; \
+	 [ -n "$$uid" ] && [ "$$uid" != "$$old" ] || { echo "no new smoke-test Job after 180s - check: make apps"; exit 1; }; \
+	 $(K) -n harbourline wait --for=condition=complete --timeout=240s job/harbourline-smoke-test >/dev/null 2>&1; \
+	 $(K) -n harbourline logs job/harbourline-smoke-test --tail=30; \
+	 [ "$$($(K) -n harbourline get job harbourline-smoke-test -o jsonpath='{.status.succeeded}')" = "1" ]
 
 schema: ## Objects and row counts the init Job will produce
 	@$(K) -n harbourline exec sts/harbourline-db -- psql -U postgres -c "\\dt" 2>/dev/null \
