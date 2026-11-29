@@ -30,9 +30,10 @@ status: ## Everything that is not Running or not Synced
 	  -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status \
 	  --no-headers | grep -v "Synced *Healthy" || echo "  all green"
 	@echo "--- pods not Running/Completed ---"
+	@# awk exits 0 whether or not it printed anything, so "|| echo" never
+	@# fired and a healthy cluster printed nothing at all. Count instead.
 	@$(K) get pods -A --no-headers \
-	  | awk '$$4!="Running" && $$4!="Completed" {print "  "$$1"/"$$2"  "$$4}' \
-	  || echo "  all green"
+	  | awk '$$4!="Running" && $$4!="Completed" {print "  "$$1"/"$$2"  "$$4; n++} END {if (!n) print "  all green"}'
 
 apps: ## All Argo CD applications
 	@$(K) -n argocd get applications.argoproj.io
