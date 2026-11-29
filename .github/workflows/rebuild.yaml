@@ -1,0 +1,148 @@
+name: Rebuild from nothing
+
+# Proves, on a schedule rather than in a document, that the platform can be
+# rebuilt from this repository: an empty runner, `terraform apply`, one key,
+# and Argo CD pulls everything else - in sync-wave order - until Plimsoll's
+# own post-deployment smoke test passes.
+#
+# docs/rebuild-test.md is the story of doing this by hand three times and the
+# five gaps it found. A claim like "it rebuilds from nothing" decays the day
+# after it is last tested; this keeps it tested.
+#
+# WHAT IT EXERCISES, IN ORDER
+#   1. terraform/kind-bootstrap, the real rebuild path - not a CI-only copy.
+#   2. The Sealed Secrets key restore. The key is the project's single
+#      bootstrap credential (docs/secrets.md). Restoring it every week is also
+#      a weekly test that the backup still works - a backup never restored is
+#      a hope, not a backup.
+#   3. The sync waves in k8s/argocd/apps/ and the Application health check in
+#      k8s/argocd/config/application-health.lua. Without both, the smoke test
+#      races db-init and this job is flaky rather than red or green.
+#   4. The smoke test itself: web -> api -> db, stock, reports, and the ledger
+#      reconciling to the balance.
+#
+# It deploys whatever is on main, because every child Application in
+# k8s/argocd/apps/ tracks main. That is the point: it answers "could we
+# rebuild production right now?", not "does this branch build?".
+
+on:
+  schedule:
+    # Sunday 17:23 UTC = Monday ~04:23 in Sydney. Off the hour on purpose:
+    # scheduled runs on :00 queue behind everyone else's.
+    - cron: '23 17 * * 0'
+  workflow_dispatch:
+
+permissions: {}
+
+# Two rebuilds at once would fight over nothing (each runner is its own
+# machine) but would double the minutes for no extra information.
+concurrency:
+  group: rebuild
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # The Sealed Secrets key lives on this environment, not as a repository
+    # secret. The environment only releases it to runs on main, so a pull
+    # request - including one from a fork - can never read it.
+    environment: rebuild
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Matches the workstation, so a CI result means the same thing as a
+      # local one. Bump both together.
+      TF_VERSION: "1.17.1"
+      KUBECONFIG: ${{ github.workspace }}/terraform/kind-bootstrap/harbourline-tf-config
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # No third-party setup action: the exact release from HashiCorp, checked
+      # against HashiCorp's published SHA256SUMS before it runs.
+      - name: Install Terraform ${{ env.TF_VERSION }}
+        run: |
+          cd "$RUNNER_TEMP"
+          base="https://releases.hashicorp.com/terraform/${TF_VERSION}"
+          curl -fsSLO "${base}/terraform_${TF_VERSION}_linux_amd64.zip"
+          curl -fsSLO "${base}/terraform_${TF_VERSION}_SHA256SUMS"
+          grep " terraform_${TF_VERSION}_linux_amd64.zip$" "terraform_${TF_VERSION}_SHA256SUMS" | sha256sum -c -
+          unzip -q "terraform_${TF_VERSION}_linux_amd64.zip" -d "$RUNNER_TEMP/tf"
+          echo "$RUNNER_TEMP/tf" >> "$GITHUB_PATH"
+
+      # Two applies, not one. The key must be in kube-system BEFORE the Sealed
+      # Secrets controller first starts: the controller loads keys at startup
+      # and gives up on a secret it cannot decrypt after a few retries
+      # (docs/secrets.md). Creating only the cluster first leaves a window in
+      # which nothing but the key exists.
+      - name: Layer 0 - the cluster, nothing else
+        working-directory: terraform/kind-bootstrap
+        run: |
+          terraform init -input=false
+          terraform apply -input=false -auto-approve -target=kind_cluster.this
+          if [ ! -f "$KUBECONFIG" ]; then
+            kind export kubeconfig --name harbourline-tf --kubeconfig "$KUBECONFIG"
+          fi
+          kubectl get nodes
+
+      - name: Restore the Sealed Secrets key
+        env:
+          SEALED_SECRETS_KEY: ${{ secrets.SEALED_SECRETS_KEY }}
+        run: |
+          if [ -z "$SEALED_SECRETS_KEY" ]; then
+            echo "::error::SEALED_SECRETS_KEY is not set on the 'rebuild' environment - see docs/rebuild-test.md"
+            exit 1
+          fi
+          # Piped, never written to disk or echoed. Output suppressed: it
+          # names the Secret, which is harmless, but nothing about the key
+          # needs to be in a log.
+          printf '%s\n' "$SEALED_SECRETS_KEY" | kubectl apply -f - > /dev/null
+          echo "key restored into kube-system before the controller exists"
+
+      - name: Layer 1 - Argo CD and the handover
+        working-directory: terraform/kind-bootstrap
+        run: terraform apply -input=false -auto-approve
+
+      # Done means the smoke test Job succeeded - not "pods Running", not "Argo
+      # says Synced". The Job is a PostSync hook on harbourline-web, the last
+      # Plimsoll wave, so it only exists once waves -4..-2 have finished.
+      - name: Wait for Plimsoll and its smoke test
+        run: |
+          deadline=$((SECONDS + 1800))
+          while :; do
+            phase=$(kubectl -n argocd get application harbourline-web -o jsonpath='{.status.operationState.phase}' 2>/dev/null || true)
+            health=$(kubectl -n argocd get application harbourline-web -o jsonpath='{.status.health.status}' 2>/dev/null || true)
+            ok=$(kubectl -n harbourline get job harbourline-smoke-test -o jsonpath='{.status.succeeded}' 2>/dev/null || true)
+            bad=$(kubectl -n harbourline get job harbourline-smoke-test -o jsonpath='{.status.conditions[?(@.type=="Failed")].status}' 2>/dev/null || true)
+            echo "$(date -u +%T)  harbourline-web: sync=${phase:-not yet} health=${health:-not yet}  smoke: ${ok:+passed}${bad:+FAILED}"
+            if [ "$ok" = "1" ]; then break; fi
+            if [ "$bad" = "True" ]; then
+              kubectl -n harbourline logs job/harbourline-smoke-test || true
+              echo "::error::the smoke test ran and failed"
+              exit 1
+            fi
+            if [ "$SECONDS" -gt "$deadline" ]; then
+              echo "::error::no smoke-test result after 30 minutes"
+              exit 1
+            fi
+            sleep 20
+          done
+          kubectl -n harbourline logs job/harbourline-smoke-test
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          echo "=== Applications, in wave order ==="
+          kubectl -n argocd get applications.argoproj.io --no-headers \
+            -o custom-columns='WAVE:.metadata.annotations.argocd\.argoproj\.io/sync-wave,NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status,OP:.status.operationState.phase' \
+            | sort -n -k1 || true
+          echo "=== Pods not Running/Completed ==="
+          kubectl get pods -A --no-headers | awk '$4!="Running" && $4!="Completed"' || true
+          echo "=== SealedSecrets (an unsealing failure shows here) ==="
+          kubectl get sealedsecrets.bitnami.com -A || true
+          echo "=== Recent warnings ==="
+          kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp | tail -40 || true

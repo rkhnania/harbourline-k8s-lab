@@ -1,6 +1,7 @@
 # Harbourline Logistics — Container & Kubernetes Lab
 
 [![CI](https://github.com/rkhnania/harbourline-k8s-lab/actions/workflows/ci.yaml/badge.svg)](https://github.com/rkhnania/harbourline-k8s-lab/actions/workflows/ci.yaml)
+[![Rebuild from nothing](https://github.com/rkhnania/harbourline-k8s-lab/actions/workflows/rebuild.yaml/badge.svg)](https://github.com/rkhnania/harbourline-k8s-lab/actions/workflows/rebuild.yaml)
 
 **Plimsoll** — a warehouse management system for Harbourline Logistics, used as
 the workload for building, breaking and
@@ -19,7 +20,8 @@ minutes, to test whether any of this is actually reproducible.
 
 **It is.** A git clone, `terraform apply`, and one key file produce a cluster
 that seeds its own database and proves it works by running its own
-post-deployment smoke test. Getting there took
+post-deployment smoke test. **Since 29 Nov that is re-proven every week by a
+scheduled workflow** on an empty GitHub runner, not just claimed. Getting there took
 [three rebuilds](docs/rebuild-test.md) and found five gaps — the last of which
 left every health signal green while the application returned 500 to every
 request.
@@ -63,6 +65,7 @@ reachable from WSL only.
 | | |
 |---|---|
 | CI runs | [GitHub Actions](https://github.com/rkhnania/harbourline-k8s-lab/actions/workflows/ci.yaml) |
+| Weekly rebuild from nothing | [rebuild.yaml](https://github.com/rkhnania/harbourline-k8s-lab/actions/workflows/rebuild.yaml) |
 | Container images | [GHCR packages](https://github.com/rkhnania?tab=packages&repo_name=harbourline-k8s-lab) |
 | Code quality | [SonarCloud](https://sonarcloud.io/project/overview?id=rkhnania_harbourline-k8s-lab) |
 | History | [Commits on `main`](https://github.com/rkhnania/harbourline-k8s-lab/commits/main) |

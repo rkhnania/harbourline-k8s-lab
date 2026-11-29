@@ -289,3 +289,29 @@ not:
 Every GitOps system has a bootstrap credential. The work was reducing four
 scattered, undocumented ones to a single backed-up key whose restore has been
 tested on a cluster that had never held it.
+
+## Automated, weekly (29 Nov)
+
+[`.github/workflows/rebuild.yaml`](../.github/workflows/rebuild.yaml) runs this
+whole document on an empty GitHub runner every Monday morning (Sydney) and on
+demand: `terraform/kind-bootstrap` creates the cluster, the Sealed Secrets key
+is restored **before** the controller exists, Argo CD is installed and handed
+the root Application, and the run passes only when Plimsoll's smoke test Job
+succeeds. Waves -4 to -1 deploy Plimsoll in order; the platform follows.
+
+**The one credential.** The key is a secret on a GitHub *environment* named
+`rebuild`, restricted to the `main` branch, so a pull request - including one
+from a fork - can never read it. Setting it up, once:
+
+    chmod 600 ~/sealed-secrets-key-kind-harbourline.yaml
+    gh api -X PUT repos/rkhnania/harbourline-k8s-lab/environments/rebuild \
+      --input - <<< '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+    gh api -X POST repos/rkhnania/harbourline-k8s-lab/environments/rebuild/deployment-branch-policies -f name=main
+    gh secret set SEALED_SECRETS_KEY --env rebuild < ~/sealed-secrets-key-kind-harbourline.yaml
+
+**Accepted risk, stated:** the master key now exists in two places - the
+encrypted backup and GitHub's secret store. It decrypts a lab database
+password, a Grafana admin password and a read-only Proxmox token. In exchange,
+the restore is tested every week instead of once, and "the backup works" stops
+being an assumption.
+
