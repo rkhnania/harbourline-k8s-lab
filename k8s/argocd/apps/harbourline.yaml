@@ -4,8 +4,8 @@ metadata:
   name: harbourline
   namespace: argocd
   annotations:
-    # Wave 1: database + db-init seed hook; must finish before anything queries it.
-    argocd.argoproj.io/sync-wave: "1"
+    # Wave -3: database + db-init seed hook; must finish before anything queries it.
+    argocd.argoproj.io/sync-wave: "-3"
 spec:
   project: default
   source:

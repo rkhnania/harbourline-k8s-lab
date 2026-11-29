@@ -4,8 +4,8 @@ metadata:
   name: harbourline-api
   namespace: argocd
   annotations:
-    # Wave 2: Core, Insight and Deck need a seeded database.
-    argocd.argoproj.io/sync-wave: "2"
+    # Wave -2: Core, Insight and Deck need a seeded database.
+    argocd.argoproj.io/sync-wave: "-2"
 spec:
   project: default
   source:

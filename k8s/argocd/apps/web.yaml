@@ -4,8 +4,12 @@ metadata:
   name: harbourline-web
   namespace: argocd
   annotations:
-    # Wave 3: last: web owns the smoke test, which exercises every tier.
-    argocd.argoproj.io/sync-wave: "3"
+    # Wave -1: web owns the smoke test, which exercises every tier. Everything not
+    # annotated (platform, monitoring, logging, policies) is wave 0 and follows.
+    # Negative on purpose: a rebuilt cluster has apps that never go Healthy
+    # (platform without an ingress controller, kyverno with automated sync off),
+    # and anything AFTER them in wave order would never deploy.
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   project: default
   source:

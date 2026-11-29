@@ -372,12 +372,15 @@ operated.
 - metrics-server runs with `--kubelet-insecure-tls`; the real fix is
   `serverTLSBootstrap` plus CSR approval.
 - kubeadm certificate renewal has not been exercised.
-- **Sync waves wait on all of wave 0.** Plimsoll is ordered after the
-  platform — database and seed (wave 1), then Core, Insight and Deck (2), then
-  the Portal and its smoke test (3) — which removed the race the first
-  [rebuild](docs/rebuild-test.md) passed by luck. The cost: on a rebuild, an
-  unhealthy monitoring or logging app now holds back the application. Accepted:
-  a deployment that cannot be observed should not go live quietly.
+- **On a rebuild, the platform waits for Plimsoll.** Sync waves put Plimsoll
+  first — database and seed, then Core/Insight/Deck, then the Portal and its
+  smoke test — which removed the race the first
+  [rebuild](docs/rebuild-test.md) passed by luck. Plimsoll goes *before* the
+  platform rather than after it because a rebuilt cluster has apps that never
+  go Healthy (no ingress controller; Kyverno synced by hand), and a wave cannot
+  start until the previous one is Healthy. The cost: if Plimsoll cannot get
+  healthy on a rebuild, monitoring and logging do not arrive either — debug
+  with `kubectl`, not Grafana.
 - **`docs/wms-architecture.md` predates the 28 Nov rebuild** of the WMS
   itself — nine tables, the ledger and the reconciliation report are not in it
   yet.

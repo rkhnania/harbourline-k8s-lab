@@ -256,12 +256,20 @@ the wrong reason.
 
 ~~The real fix remains one Application with sync waves.~~ **Closed 29 Nov**,
 without merging Applications: sync waves on the child Applications in
-`k8s/argocd/apps/` (database and seed in wave 1, Core/Insight/Deck in 2, web and
-its smoke test in 3), plus an Application health check in `argocd-cm` that
+`k8s/argocd/apps/` (Sealed Secrets in wave -4, database and seed in -3,
+Core/Insight/Deck in -2, web and its smoke test in -1, everything else in the
+default wave 0 after them), plus an Application health check in `argocd-cm` that
 counts a child as done only when its sync - hooks included - has finished.
 Without that health check the waves would be decoration: Argo CD ships no
 health check for the Application kind, so every child is Healthy the instant it
 exists. See [`cluster-state-not-in-git.md`](cluster-state-not-in-git.md).
+
+The waves are **negative** on purpose. The first version put Plimsoll after the
+platform (waves 1-3). It worked on the live cluster and would have deadlocked
+this one: `platform` stays Progressing without an ingress controller and
+`kyverno` stays Missing by design (see Expected non-failures below), and a wave
+does not start until every Application in the previous wave is Healthy. Caught
+by re-reading this table before the next rebuild, not by running one.
 
 ## Expected non-failures
 
