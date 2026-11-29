@@ -254,8 +254,14 @@ before the smoke test ran. **That was luck, not design** - and on a slower
 rebuild the test could still run against an empty schema and fail correctly for
 the wrong reason.
 
-The real fix remains one Application with sync waves. Until then the smoke
-test's 75-second retry budget is the only thing covering the gap.
+~~The real fix remains one Application with sync waves.~~ **Closed 29 Nov**,
+without merging Applications: sync waves on the child Applications in
+`k8s/argocd/apps/` (database and seed in wave 1, Core/Insight/Deck in 2, web and
+its smoke test in 3), plus an Application health check in `argocd-cm` that
+counts a child as done only when its sync - hooks included - has finished.
+Without that health check the waves would be decoration: Argo CD ships no
+health check for the Application kind, so every child is Healthy the instant it
+exists. See [`cluster-state-not-in-git.md`](cluster-state-not-in-git.md).
 
 ## Expected non-failures
 

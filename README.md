@@ -372,12 +372,12 @@ operated.
 - metrics-server runs with `--kubelet-insecure-tls`; the real fix is
   `serverTLSBootstrap` plus CSR approval.
 - kubeadm certificate renewal has not been exercised.
-- **The rebuild test passes, but partly by luck.** All four gaps found by the
-  first [rebuild from nothing](docs/rebuild-test.md) are closed, and a cluster
-  built from `main` now reaches a green smoke test with no human step. However
-  `db-init` and the smoke test are PostSync hooks on *different* Applications,
-  which Argo syncs independently — the database happened to be seeded 28 seconds
-  before the test ran. One Application with ordered sync waves is the real fix.
+- **Sync waves wait on all of wave 0.** Plimsoll is ordered after the
+  platform — database and seed (wave 1), then Core, Insight and Deck (2), then
+  the Portal and its smoke test (3) — which removed the race the first
+  [rebuild](docs/rebuild-test.md) passed by luck. The cost: on a rebuild, an
+  unhealthy monitoring or logging app now holds back the application. Accepted:
+  a deployment that cannot be observed should not go live quietly.
 - **`docs/wms-architecture.md` predates the 28 Nov rebuild** of the WMS
   itself — nine tables, the ledger and the reconciliation report are not in it
   yet.

@@ -3,6 +3,9 @@ kind: Application
 metadata:
   name: harbourline-reports
   namespace: argocd
+  annotations:
+    # Wave 2: Core, Insight and Deck need a seeded database.
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   project: default
   source:

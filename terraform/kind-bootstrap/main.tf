@@ -65,6 +65,12 @@ resource "helm_release" "argocd" {
 
   values = [yamlencode({
     configs = {
+      # The Application health check that makes the sync waves on
+      # k8s/argocd/apps/*.yaml actually wait. Same file the live kind cluster
+      # gets from `make argocd-health` - see its header for why it exists.
+      cm = {
+        "resource.customizations.health.argoproj.io_Application" = file("${path.module}/../../k8s/argocd/config/application-health.lua")
+      }
       params = {
         # argocd-server speaks plain HTTP and lets a proxy terminate TLS.
         # Without it, its own HTTP->HTTPS redirect fights the proxy's and the

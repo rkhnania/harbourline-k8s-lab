@@ -72,4 +72,7 @@ echo "Sealed   -> $OUT"
 echo "Activated-> 3 resources in $KUST"
 echo "Build    -> OK"
 echo
-echo "Next:  git add -A && git commit -m 'Activate Proxmox monitoring' && git push"
+# Names the file rather than "git add -A": -A is how a kubeconfig with a
+# private key reached the public repo on 1 Nov.
+echo "Next:  git add k8s/monitoring/manifests/pve-exporter-sealedsecret.yaml && git commit -m 'Rotate Proxmox exporter token' && git push"
+echo "Then:  make sync APP=monitoring-config && make pve-restart && make pve-verify"

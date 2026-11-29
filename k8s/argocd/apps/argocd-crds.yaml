@@ -8,6 +8,9 @@ kind: Application
 metadata:
   name: argocd-crds
   namespace: argocd
+  annotations:
+    # Wave -1: controllers and CRDs other Applications' resources depend on.
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   project: default
   source:

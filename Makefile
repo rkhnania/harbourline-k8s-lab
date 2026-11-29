@@ -18,7 +18,8 @@ CURL = curlimages/curl:8.11.1
 K = kubectl --context $(CTX)
 
 .PHONY: help status apps sync pve-seal pve-verify pve-logs pve-targets \
-        pve-restart deck-why render schema smoke test-api test-deck test-reports test-web
+        pve-restart deck-why render schema smoke test-api test-deck test-reports test-web \
+        waves argocd-health
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -34,6 +35,18 @@ status: ## Everything that is not Running or not Synced
 	@# fired and a healthy cluster printed nothing at all. Count instead.
 	@$(K) get pods -A --no-headers \
 	  | awk '$$4!="Running" && $$4!="Completed" {print "  "$$1"/"$$2"  "$$4; n++} END {if (!n) print "  all green"}'
+
+waves: ## Argo CD applications in sync-wave order, with sync and health
+	@# No annotation means wave 0; sort -n reads "<none>" as 0, so it lands there.
+	@$(K) -n argocd get applications.argoproj.io --no-headers \
+	  -o custom-columns='WAVE:.metadata.annotations.argocd\.argoproj\.io/sync-wave,NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status' \
+	  | sort -n -k1
+
+argocd-health: ## Install the Application health check that makes sync waves wait
+	@# Not managed by Argo CD: Argo manages everything except itself. Recorded
+	@# in docs/cluster-state-not-in-git.md; a rebuilt cluster gets the same file
+	@# from terraform/kind-bootstrap. Idempotent - safe to re-run.
+	@$(K) -n argocd patch configmap argocd-cm --type merge -p "$$(python3 -c 'import json,sys; print(json.dumps({"data": {"resource.customizations.health.argoproj.io_Application": open(sys.argv[1]).read()}}))' k8s/argocd/config/application-health.lua)"
 
 apps: ## All Argo CD applications
 	@$(K) -n argocd get applications.argoproj.io

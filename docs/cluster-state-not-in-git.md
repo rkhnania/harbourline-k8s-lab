@@ -96,6 +96,22 @@ know, which is every Service in the cluster.
 
 ---
 
+### 7. Argo CD Application health check (argocd-cm)
+
+    make argocd-health
+
+Adds `resource.customizations.health.argoproj.io_Application` to `argocd-cm`,
+from [`k8s/argocd/config/application-health.lua`](../k8s/argocd/config/application-health.lua).
+Without it the sync waves on the child Applications are decoration: Argo CD
+ships no health check for the Application kind, so every child counts as
+Healthy the moment it exists and all waves start together.
+
+**Landmine:** the waves still *look* right in Git with this missing, and the
+cluster usually still comes up - the database tends to win the race. It only
+fails on a slow rebuild, which is exactly when nobody is watching. A cluster
+built by `terraform/kind-bootstrap` gets the same file through the Helm values,
+so the rebuild path cannot forget it.
+
 ## VM cluster
 
 ### 1. Argo CD Service type
