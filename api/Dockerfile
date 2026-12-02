@@ -41,7 +41,7 @@ WORKDIR /app
 
 COPY --from=builder /install /usr/local
 
-COPY app.py .
+COPY app.py gunicorn.conf.py ./
 # The domain modules (R0.2). Copied by name, like app.py: the build context
 # also holds tests/, which must never reach the runtime image.
 COPY plimsoll/ plimsoll/
@@ -54,4 +54,6 @@ EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8080/health', timeout=2).status==200 else 1)"
 
-CMD ["python", "app.py"]
+# gunicorn, not `python app.py`: Werkzeug's development server has no worker
+# management, request timeouts or graceful SIGTERM handling. See gunicorn.conf.py.
+CMD ["gunicorn", "--config", "gunicorn.conf.py", "app:app"]
