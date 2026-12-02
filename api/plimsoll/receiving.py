@@ -3,6 +3,8 @@
 from flask import Blueprint, jsonify
 
 from . import db
+from .conventions import page, paginate
+from .idempotency import idempotent
 
 bp = Blueprint("receiving", __name__)
 
@@ -11,12 +13,13 @@ bp = Blueprint("receiving", __name__)
 def receipts():
     """Inbound loads. The portal needs a list; a detail route is not enough."""
     with db.connect() as conn, conn.cursor() as cur:
-        cur.execute(
+        sql, params = paginate(
             "SELECT r.id, r.carrier, r.status, r.arrived_at, "
             "       coalesce(sum(rl.qty_expected), 0) AS expected, "
             "       coalesce(sum(rl.qty_received), 0) AS received "
             "FROM receipts r LEFT JOIN receipt_lines rl ON rl.receipt_id = r.id "
-            "GROUP BY r.id, r.carrier, r.status, r.arrived_at ORDER BY r.id;")
+            "GROUP BY r.id, r.carrier, r.status, r.arrived_at ORDER BY r.id", [], *page())
+        cur.execute(sql, params)
         return jsonify(cur.fetchall())
 
 
@@ -35,6 +38,7 @@ def receipt(receipt_id):
 
 
 @bp.route("/receipts/<receipt_id>/receive", methods=["POST"])
+@idempotent
 def receive(receipt_id):
     """Goods arrive against an expected receipt line."""
     body = db.body()

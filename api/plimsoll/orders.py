@@ -3,6 +3,7 @@
 from flask import Blueprint, jsonify, request
 
 from . import db
+from .conventions import page, paginate
 
 bp = Blueprint("orders", __name__)
 
@@ -19,7 +20,8 @@ def orders():
     if status:
         sql += "WHERE o.status = %s "
         params.append(status)
-    sql += "GROUP BY o.id, o.customer, o.status, o.created_at ORDER BY o.created_at DESC, o.id;"
+    sql += "GROUP BY o.id, o.customer, o.status, o.created_at ORDER BY o.created_at DESC, o.id"
+    sql, params = paginate(sql, params, *page())
     with db.connect() as conn, conn.cursor() as cur:
         cur.execute(sql, params)
         return jsonify(cur.fetchall())

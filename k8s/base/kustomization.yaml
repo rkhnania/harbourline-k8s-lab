@@ -20,6 +20,7 @@ configMapGenerator:
   - name: harbourline-db-migrations
     files:
       - sql/migrations/001_baseline.sql
+      - sql/migrations/002_idempotency_keys.sql
 
 generatorOptions:
   # A stable name, because db-init-job.yaml references it directly. The usual

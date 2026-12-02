@@ -41,6 +41,10 @@ worker_tmp_dir = "/dev/shm"
 # Access log to stdout, one line per request, so Loki has every call.
 accesslog = "-"
 errorlog = "-"
+# The default format plus the request id Core assigns to every request (R0.3),
+# so an error body's request_id finds its line here and in Loki.
+access_log_format = ('%(h)s %(l)s %(u)s %(t)s "%(r)s" %(s)s %(b)s "%(f)s" "%(a)s" '
+                     'rid=%({x-request-id}o)s %(M)sms')
 loglevel = os.getenv("GUNICORN_LOGLEVEL", "info")
 
 # gunicorn 25+ opens a control socket for runtime admin (`gunicornc`), by

@@ -3,6 +3,8 @@
 from flask import Blueprint, jsonify, request
 
 from . import db
+from .conventions import page, paginate
+from .idempotency import idempotent
 
 bp = Blueprint("inventory", __name__)
 
@@ -31,28 +33,34 @@ def stock():
 @bp.route("/skus")
 def skus():
     with db.connect() as conn, conn.cursor() as cur:
-        cur.execute("SELECT sku, description, uom, hazard_class FROM skus ORDER BY sku;")
+        sql, params = paginate("SELECT sku, description, uom, hazard_class FROM skus ORDER BY sku",
+                               [], *page())
+        cur.execute(sql, params)
         return jsonify(cur.fetchall())
 
 
 @bp.route("/locations")
 def locations():
     with db.connect() as conn, conn.cursor() as cur:
-        cur.execute("SELECT code, zone, capacity FROM locations ORDER BY code;")
+        sql, params = paginate("SELECT code, zone, capacity FROM locations ORDER BY code",
+                               [], *page())
+        cur.execute(sql, params)
         return jsonify(cur.fetchall())
 
 
 @bp.route("/movements")
 def movements():
-    limit = min(int(request.args.get("limit", 50)), 500)
+    # Newest 50 by default, as before; ?limit= up to 500 and ?offset= to page.
+    sql, params = paginate(
+        "SELECT id, occurred_at, sku, from_location, to_location, qty, "
+        "reason, actor FROM movements ORDER BY id DESC", [], *page(default_limit=50))
     with db.connect() as conn, conn.cursor() as cur:
-        cur.execute(
-            "SELECT id, occurred_at, sku, from_location, to_location, qty, "
-            "reason, actor FROM movements ORDER BY id DESC LIMIT %s;", (limit,))
+        cur.execute(sql, params)
         return jsonify(cur.fetchall())
 
 
 @bp.route("/putaway", methods=["POST"])
+@idempotent
 def putaway():
     """Move stock from one location to another. The warehouse's only real verb."""
     body = db.body()

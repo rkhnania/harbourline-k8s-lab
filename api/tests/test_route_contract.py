@@ -1,5 +1,8 @@
 """The HTTP surface of Core, pinned.
 
+LEGACY is the surface as it stood before the module split; EXPECTED adds the
+versioned /v1 mount from R0.3.
+
 Written on 2 Dec 2026 against the single-file app.py, immediately BEFORE it was
 split into domain modules (roadmap R0.2), and kept afterwards. The split was
 meant to change where code lives and nothing else; this test is what makes
@@ -11,7 +14,7 @@ in the same change that updates the callers - never a side effect.
 """
 import pytest
 
-EXPECTED = {
+LEGACY = {
     ("/health", ("GET",)),
     ("/config", ("GET",)),
     ("/dbcheck", ("GET",)),
@@ -28,6 +31,12 @@ EXPECTED = {
     ("/orders/<order_id>", ("GET",)),
     ("/orders/<order_id>/pick", ("POST",)),
     ("/orders/<order_id>/dispatch", ("POST",)),
+}
+
+# R0.3 (2 Dec 2026): the same handlers mounted again under /v1, plus the spec.
+# A deliberate contract change, made in this file in the same commit.
+EXPECTED = LEGACY | {("/v1" + rule, methods) for rule, methods in LEGACY} | {
+    ("/v1/openapi.json", ("GET",)),
 }
 
 

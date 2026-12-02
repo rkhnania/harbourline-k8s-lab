@@ -32,21 +32,35 @@ home instead of growing one file:
     receiving   inbound receipts and the receive verb
     orders      outbound orders (reads; creation arrives in R1)
     fulfilment  pick and dispatch
+
+and the cross-cutting pieces: db (connection, actor), errors (constraint
+refusals as 409/400), conventions (request ids, pagination), idempotency
+(Idempotency-Key on the verbs), openapi (the published spec).
 """
 
 from flask import Flask
 
-from . import errors, fulfilment, inventory, orders, platform, receiving
+from . import conventions, errors, fulfilment, inventory, openapi, orders, platform, receiving
+
+DOMAINS = (platform, inventory, receiving, orders, fulfilment)
 
 
 def create_app():
     """Application factory: one Flask app with every domain registered.
 
-    No URL prefixes - the split must not move a single path. Versioned paths
-    (/api/v1) are a deliberate, separate change (roadmap R0.3).
+    Each domain is mounted TWICE (roadmap R0.3):
+      /v1/...  the versioned API that integrations and new clients use, and
+               that /v1/openapi.json describes;
+      /...     the original paths, unchanged, because the Portal, Deck and the
+               smoke test call them today. They move to /v1 with identity
+               (R0.4), after which the unversioned mount can be retired.
+    Same handler functions behind both, so the two cannot drift apart.
     """
     app = Flask(__name__)
     errors.register(app)
-    for module in (platform, inventory, receiving, orders, fulfilment):
+    conventions.register(app)
+    for module in DOMAINS:
         app.register_blueprint(module.bp)
+        app.register_blueprint(module.bp, url_prefix="/v1", name=f"{module.bp.name}_v1")
+    app.register_blueprint(openapi.bp, url_prefix="/v1")
     return app

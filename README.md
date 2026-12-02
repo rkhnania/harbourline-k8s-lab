@@ -319,7 +319,7 @@ docker run -d --name hl-api --network harbour-net -p 8080:8080 \
 `api/db.env` holds credentials and is intentionally not committed — see
 `api/db.env.example`.
 
-**Core** (`/api/` behind the Portal) — reads: `/stock` · `/skus` · `/locations` ·
+**Core** (`/api/v1/` behind the Portal, described by [`/api/v1/openapi.json`](http://harbourline.localtest.me/api/v1/openapi.json); the unversioned `/api/` paths still work for the Portal and Deck) — reads: `/stock` · `/skus` · `/locations` ·
 `/movements` · `/receipts` · `/orders` · `/shipments`; the four transactional
 verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 `POST /orders/<id>/pick` · `POST /orders/<id>/dispatch`; plus `/health`,

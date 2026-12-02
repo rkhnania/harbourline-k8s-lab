@@ -136,7 +136,8 @@ def wms(shipments_table):
         with conn.cursor() as cur:
             cur.execute(
                 "TRUNCATE movements, stock, order_lines, orders, "
-                "receipt_lines, receipts, locations, skus RESTART IDENTITY CASCADE"
+                "receipt_lines, receipts, locations, skus, idempotency_keys "
+                "RESTART IDENTITY CASCADE"
             )
             cur.execute(
                 "INSERT INTO skus (sku, description, uom) VALUES "
