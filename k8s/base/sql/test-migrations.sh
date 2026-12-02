@@ -65,6 +65,34 @@ echo "SELECT 1;" > "$work2/add_column.sql"
 sh "$here/migrate.sh" "$work2" >/dev/null 2>&1 && bad "badly named migration accepted" || ok "badly named migration refused"
 rm -rf "$work" "$work2"
 
+# 8. The seed runs after the migrations on EVERY sync, against a warehouse that
+#    has been working. Regression test for 2 Dec 2026: it used to book opening
+#    balances for any stock row without one - including lanes emptied by real
+#    work (a 0-unit movement, refused) - and that failure was invisible.
+fresh
+sh "$here/migrate.sh" "$mig" >/dev/null
+q -v ON_ERROR_STOP=1 -f "$here/seed.sql" >/dev/null && ok "seed applies to a fresh database" || bad "seed failed on a fresh database"
+opening=$(q -c "SELECT count(*) FROM movements WHERE actor = 'seed/opening-balance';")
+[ "$opening" -gt 0 ] && ok "seed books an opening balance per seeded stock row ($opening)" || bad "no opening balances booked"
+# The warehouse operates: 300 received and fully put away (RECV-01 left at 0),
+# 12 received and still on the dock - each with its own ledger entries.
+q -c "INSERT INTO stock VALUES ('HL-CRT-0002', 'RECV-01', 0), ('HL-STR-0005', 'RECV-02', 12);
+      INSERT INTO movements (sku, to_location, qty, reason, actor) VALUES
+        ('HL-CRT-0002', 'RECV-01', 300, 'RECEIPT', 'test'),
+        ('HL-STR-0005', 'RECV-02',  12, 'RECEIPT', 'test');
+      INSERT INTO movements (sku, from_location, to_location, qty, reason, actor) VALUES
+        ('HL-CRT-0002', 'RECV-01', 'A-01-02', 300, 'PUTAWAY', 'test');
+      UPDATE stock SET qty = qty + 300 WHERE sku = 'HL-CRT-0002' AND location = 'A-01-02';" >/dev/null
+before=$(q -c "SELECT count(*) FROM movements;")
+if q -v ON_ERROR_STOP=1 -f "$here/seed.sql" >/dev/null 2>&1; then ok "seed re-runs cleanly on an operated warehouse"; else bad "seed fails on an operated warehouse"; fi
+[ "$(q -c "SELECT count(*) FROM movements;")" = "$before" ] && ok "re-run books nothing" || bad "re-run added ledger entries"
+drift=$(q -c "SELECT count(*) FROM (
+          SELECT s.sku, s.location, s.qty,
+                 coalesce((SELECT sum(qty) FROM movements m WHERE m.sku = s.sku AND m.to_location = s.location), 0)
+               - coalesce((SELECT sum(qty) FROM movements m WHERE m.sku = s.sku AND m.from_location = s.location), 0) AS ledger
+          FROM stock s) x WHERE qty <> ledger;")
+[ "$drift" = "0" ] && ok "ledger still reconciles to the balance" || bad "$drift stock rows disagree with the ledger"
+
 # 7. Every migration is shipped to the cluster.
 for f in "$mig"/*.sql; do
   b=$(basename "$f")

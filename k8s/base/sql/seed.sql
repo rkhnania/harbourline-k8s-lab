@@ -31,14 +31,42 @@ INSERT INTO locations (code, zone, capacity) VALUES
 ON CONFLICT (code) DO NOTHING;
 
 -- Opening stock. Bulk holds the depth, the pick face holds the pieces.
-INSERT INTO stock (sku, location, qty) VALUES
-  ('HL-PAL-0001', 'A-01-01', 240),
-  ('HL-PAL-0001', 'B-01-01',  36),
-  ('HL-CRT-0002', 'A-01-02', 600),
-  ('HL-CRT-0002', 'B-01-02', 120),
-  ('HL-BAT-0003', 'A-02-01',  90),
-  ('HL-STR-0005', 'B-02-01',  48)
-ON CONFLICT (sku, location) DO NOTHING;
+--
+-- OPENING BALANCES ARE MOVEMENTS TOO.
+--
+-- Stock seeded straight into the balance table would be invisible to the
+-- ledger, and /reports/reconciliation - which re-derives the balance from
+-- movements and compares - would report a permanent discrepancy equal to the
+-- opening stock. A control report that is always wrong is a control report
+-- nobody reads. So the opening count is recorded as what it is: an ADJUST
+-- movement with no source location, by whoever counted the warehouse on day
+-- one.
+--
+-- ONE STATEMENT, AND ONLY FOR ROWS THIS SEED INSERTS. Fixed 2 Dec 2026. The
+-- ledger entries used to be a separate INSERT ... SELECT over *current* stock,
+-- run on every sync. Once the warehouse operated, that selected rows the seed
+-- never created - receiving and despatch lanes emptied by real work - and
+-- tried to write a 0-unit ADJUST, which movements_qty_check rightly refuses.
+-- It failed on every sync from the first full loop on 28 Nov, silently: the
+-- db-init Job had no `set -e`, so psql's error exit was discarded. Had it
+-- instead found a NON-zero row the seed didn't create, it would have booked
+-- real receipts a second time as opening balance and broken reconciliation.
+-- RETURNING ties each ledger entry to a stock row inserted in this very
+-- statement: on every later sync ON CONFLICT inserts nothing, so nothing is
+-- booked.
+WITH opened AS (
+  INSERT INTO stock (sku, location, qty) VALUES
+    ('HL-PAL-0001', 'A-01-01', 240),
+    ('HL-PAL-0001', 'B-01-01',  36),
+    ('HL-CRT-0002', 'A-01-02', 600),
+    ('HL-CRT-0002', 'B-01-02', 120),
+    ('HL-BAT-0003', 'A-02-01',  90),
+    ('HL-STR-0005', 'B-02-01',  48)
+  ON CONFLICT (sku, location) DO NOTHING
+  RETURNING sku, location, qty
+)
+INSERT INTO movements (sku, to_location, qty, reason, actor)
+SELECT sku, location, qty, 'ADJUST', 'seed/opening-balance' FROM opened;
 
 -- An inbound load that has not arrived yet.
 INSERT INTO receipts (id, carrier, status) VALUES
@@ -67,24 +95,3 @@ INSERT INTO shipments (id, status, carrier) VALUES
   ('SHP-2002', 'delayed',      'Harbourline Freight'),
   ('SHP-3003', 'customs-hold', 'Harbourline Freight')
 ON CONFLICT (id) DO NOTHING;
-
--- OPENING BALANCES ARE MOVEMENTS TOO.
---
--- Stock seeded straight into the balance table would be invisible to the
--- ledger, and /reports/reconciliation - which re-derives the balance from
--- movements and compares - would report a permanent discrepancy equal to the
--- opening stock. A control report that is always wrong is a control report
--- nobody reads.
---
--- So the opening count is recorded as what it actually is: an ADJUST movement
--- with no source location, performed by whoever counted the warehouse on day
--- one. Idempotent per row, because this file runs on every sync.
-INSERT INTO movements (sku, to_location, qty, reason, actor)
-SELECT s.sku, s.location, s.qty, 'ADJUST', 'seed/opening-balance'
-FROM stock s
-WHERE NOT EXISTS (
-    SELECT 1 FROM movements m
-    WHERE m.actor = 'seed/opening-balance'
-      AND m.sku = s.sku
-      AND m.to_location = s.location
-);
