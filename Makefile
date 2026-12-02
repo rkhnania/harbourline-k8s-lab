@@ -101,7 +101,7 @@ test-api: ## Run the api suite on CI's Python against a throwaway Postgres
 	@docker run --rm --network plimsoll-test -v "$$PWD":/w -w /w/api \
 	   -e TEST_DB_HOST=plimsoll-test-db -e TEST_DB_PASSWORD=postgres \
 	   python:3.12-slim sh -c \
-	   "pip install -q -r requirements.txt -r requirements-dev.txt && python -m pytest -q"; \
+	   "pip install -q --root-user-action=ignore --disable-pip-version-check -r requirements.txt -r requirements-dev.txt && python -m pytest -q"; \
 	 rc=$$?; \
 	 docker rm -f plimsoll-test-db >/dev/null 2>&1; \
 	 docker network rm plimsoll-test >/dev/null 2>&1; \
@@ -145,7 +145,7 @@ schema: ## Objects and row counts the init Job will produce
 
 test-deck: ## Run the deck suite on CI's Python (no database needed)
 	@docker run --rm -v "$$PWD":/w -w /w/deck python:3.12-slim sh -c \
-	   "pip install -q -r requirements-dev.txt && python -m pytest -q"
+	   "pip install -q --root-user-action=ignore --disable-pip-version-check -r requirements-dev.txt && python -m pytest -q"
 
 test-web: ## Run the Portal UI checks in headless Chromium (no cluster needed)
 	@# Same as the CI job: the real index.html against a mock Core and Insight.
@@ -185,7 +185,7 @@ test-reports: ## Run the reports suite on CI's Python against a throwaway Postgr
 	@docker run --rm --network plimsoll-test -v "$$PWD":/w -w /w/reports \
 	   -e TEST_DB_HOST=plimsoll-test-db -e TEST_DB_PASSWORD=postgres \
 	   python:3.12-slim sh -c \
-	   "pip install -q -r requirements.txt -r requirements-dev.txt && python -m pytest -q"; \
+	   "pip install -q --root-user-action=ignore --disable-pip-version-check -r requirements.txt -r requirements-dev.txt && python -m pytest -q"; \
 	 rc=$$?; \
 	 docker rm -f plimsoll-test-db >/dev/null 2>&1; \
 	 docker network rm plimsoll-test >/dev/null 2>&1; \
