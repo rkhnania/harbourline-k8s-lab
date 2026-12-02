@@ -42,6 +42,9 @@ WORKDIR /app
 COPY --from=builder /install /usr/local
 
 COPY app.py .
+# The domain modules (R0.2). Copied by name, like app.py: the build context
+# also holds tests/, which must never reach the runtime image.
+COPY plimsoll/ plimsoll/
 
 RUN useradd --system --uid 1001 harbour
 USER 1001

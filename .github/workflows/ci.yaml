@@ -89,10 +89,14 @@ jobs:
         env:
           TEST_DB_HOST: localhost
           TEST_DB_PASSWORD: postgres
+        # Core's code lives in app.py AND the plimsoll package (domain modules,
+        # 2 Dec). Only api has that package; asking reports or deck to cover it
+        # would print a "never imported" warning on every run.
         run: >-
           python -m pytest -v
           --junitxml=test-results.xml
-          --cov=app --cov-report=xml --cov-report=term
+          --cov=app ${{ matrix.component == 'api' && '--cov=plimsoll' || '' }}
+          --cov-report=xml --cov-report=term
 
       - name: Upload test results and coverage
         # if: always() - without it this step is skipped when the tests fail,

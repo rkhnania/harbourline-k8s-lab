@@ -3,9 +3,10 @@
 IMPORT ORDER IS LOAD-BEARING. app.py reads every DB_* variable at module level,
 so the environment has to be set BEFORE `import app` below. That is why the
 import is not at the top of this file, and why a lint rule about import order
-is suppressed on it. The proper fix is an application factory (create_app());
-recorded as a recommendation rather than done here, because changing working
-application code to suit its tests is a bigger decision than it looks.
+is suppressed on it. Core gained an application factory (create_app()) when it
+was split into domain modules on 2 Dec 2026, but plimsoll/db.py still reads its
+settings at import, deliberately unchanged by that split - so the order still
+matters.
 """
 import os
 import socket
