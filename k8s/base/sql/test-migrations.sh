@@ -20,20 +20,25 @@ expected=$(ls "$mig"/*.sql | wc -l)
 
 # 1. A fresh database gets every migration, once.
 fresh
-out=$(sh "$here/migrate.sh" "$mig")
+out=$(sh "$here/migrate.sh" "$mig" 2>&1) || true
 echo "$out" | grep -q "migrations: $expected applied" && ok "fresh database: all $expected applied" || bad "fresh database: $out"
 [ "$(q -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name <> 'schema_migrations';")" -ge 9 ] \
   && ok "baseline tables exist" || bad "baseline tables missing"
 
 # 2. Running again changes nothing. The db-init Job runs on EVERY sync.
-out=$(sh "$here/migrate.sh" "$mig")
+out=$(sh "$here/migrate.sh" "$mig" 2>&1) || true
 echo "$out" | grep -q "migrations: 0 applied" && ok "second run is a no-op" || bad "second run: $out"
 
-# 3. The live-cluster case: tables already exist, schema_migrations does not.
-#    The baseline must adopt them, not fail on them.
-q -c "DROP TABLE schema_migrations;" >/dev/null
-out=$(sh "$here/migrate.sh" "$mig")
-echo "$out" | grep -q "migrations: $expected applied" && ok "existing schema adopted by the baseline" || bad "adoption: $out"
+# 3. The live-cluster case on 2 Dec 2026: the baseline's tables exist (made by
+#    the old schema.sql) but schema_migrations does not. The baseline must adopt
+#    them, and every later migration must then apply normally.
+#    Built from 001 ALONE. Re-running every migration over a full schema was the
+#    first version of this check, and it broke the day 002 arrived: only the
+#    baseline is written to tolerate existing tables - a real migration must not.
+fresh
+q -v ON_ERROR_STOP=1 -f "$mig/001_baseline.sql" >/dev/null
+out=$(sh "$here/migrate.sh" "$mig" 2>&1) || true
+echo "$out" | grep -q "migrations: $expected applied" && ok "existing schema adopted by the baseline, later migrations applied" || bad "adoption: $out"
 
 # 4. A failing migration rolls back completely and is not recorded.
 work=$(mktemp -d)
