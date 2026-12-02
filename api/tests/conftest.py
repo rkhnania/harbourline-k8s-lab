@@ -79,20 +79,36 @@ def shipments_table():
     yield
 
 
-SCHEMA_SQL = os.path.join(
+MIGRATIONS_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "k8s", "base", "sql", "schema.sql",
+    "k8s", "base", "sql", "migrations",
 )
 
 
 def _apply_schema(cur):
-    """Apply the SAME schema file the cluster applies.
+    """Apply the SAME migration files the cluster applies, in the same order.
 
-    Not a copy of it. A schema defined twice drifts, and the tests then prove
-    something about a database that exists nowhere.
+    Not a copy of them: a schema defined twice drifts, and the tests then prove
+    something about a database that exists nowhere. Like migrate.sh, each file
+    is applied once and recorded in schema_migrations - this fixture runs for
+    every test, and a migration with an ALTER cannot be re-run.
     """
-    with open(SCHEMA_SQL, encoding="utf-8") as fh:
-        cur.execute(fh.read())
+    cur.execute(
+        "CREATE TABLE IF NOT EXISTS schema_migrations ("
+        " version text PRIMARY KEY, checksum text NOT NULL,"
+        " applied_at timestamptz NOT NULL DEFAULT now())"
+    )
+    for name in sorted(f for f in os.listdir(MIGRATIONS_DIR) if f.endswith(".sql")):
+        version = name[:-4]
+        cur.execute("SELECT 1 FROM schema_migrations WHERE version = %s", (version,))
+        if cur.fetchone():
+            continue
+        with open(os.path.join(MIGRATIONS_DIR, name), encoding="utf-8") as fh:
+            cur.execute(fh.read())
+        cur.execute(
+            "INSERT INTO schema_migrations (version, checksum) VALUES (%s, %s)",
+            (version, "applied-by-tests"),
+        )
 
 
 @pytest.fixture

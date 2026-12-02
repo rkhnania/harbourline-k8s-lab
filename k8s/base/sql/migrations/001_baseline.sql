@@ -1,7 +1,16 @@
--- Plimsoll WMS - schema.
+-- Plimsoll WMS - migration 001: the baseline.
 --
--- ONE DEFINITION, TWO CONSUMERS: the db-init Job applies this file in the
--- cluster, and the pytest fixtures apply the same file. A schema that exists
+-- The schema as it stood on 2 Dec 2026, when numbered migrations replaced a
+-- single schema.sql. Its CREATE ... IF NOT EXISTS statements are what let the
+-- live database adopt it: applied there, it changes nothing and is recorded in
+-- schema_migrations like any other migration.
+--
+-- NEVER EDIT THIS FILE (or any applied migration). The runner stores each
+-- file's sha256 and refuses to continue if an applied file has changed. A
+-- change to the schema is a NEW file: 002_<what>.sql.
+--
+-- ONE DEFINITION, TWO CONSUMERS: the db-init Job applies these files in the
+-- cluster, and the pytest fixtures apply the same files. A schema that exists
 -- twice drifts; the tests then pass against a database no deployment has.
 --
 -- THE INVARIANTS LIVE IN THE DATABASE, NOT IN THE APPLICATION.

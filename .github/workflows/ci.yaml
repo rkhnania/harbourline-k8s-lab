@@ -14,6 +14,7 @@ on:
       - 'web/**'
       - 'reports/**'
       - 'deck/**'
+      - 'k8s/base/sql/**'
       - '.github/workflows/ci.yaml'
   # Run everything BEFORE merge, not after. Without this, a broken change is
   # only caught once it is already on main - which is also the branch Argo CD
@@ -25,6 +26,7 @@ on:
       - 'web/**'
       - 'reports/**'
       - 'deck/**'
+      - 'k8s/base/sql/**'
       - '.github/workflows/ci.yaml'
   workflow_dispatch:
 
@@ -140,6 +142,20 @@ jobs:
           path: web/tests/shots
           retention-days: 14
 
+  # The schema is code that runs against the only copy of the warehouse's
+  # data, so the runner that applies it is tested like code: apply once,
+  # roll back a failure completely, refuse an edited history, and ship every
+  # file to the cluster. Same script as `make test-migrations`.
+  test-migrations:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Run migration tests
+        run: make test-migrations
+
   sonar:
     needs: [test]
     runs-on: ubuntu-24.04
@@ -213,7 +229,7 @@ jobs:
     # Portal in a browser - and SonarCloud has run. A failing test stops an
     # image from ever being produced, rather than being noticed after it is
     # deployed. (The gate itself is advisory since 2026-11-14, see sonar.)
-    needs: [test, test-web, sonar]
+    needs: [test, test-web, test-migrations, sonar]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

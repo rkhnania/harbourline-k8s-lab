@@ -18,7 +18,7 @@ CURL = curlimages/curl:8.11.1
 K = kubectl --context $(CTX)
 
 .PHONY: help status apps sync pve-seal pve-verify pve-logs pve-targets \
-        pve-restart deck-why render schema smoke test-api test-deck test-reports test-web \
+        pve-restart deck-why render schema smoke test-api test-deck test-reports test-web test-migrations migrations \
         waves argocd-health
 
 help:
@@ -154,6 +154,27 @@ test-web: ## Run the Portal UI checks in headless Chromium (no cluster needed)
 	   "pip install -q --root-user-action=ignore -r web/tests/requirements.txt \
 	    && python -m playwright install --with-deps chromium >/dev/null 2>&1 \
 	    && python web/tests/test_portal.py"
+
+test-migrations: ## Prove the migration runner: applies once, rolls back on failure, refuses edited history
+	@# Same script CI runs. -h 127.0.0.1 on pg_isready matters: the postgres
+	@# image runs a socket-only server during initdb, so a plain pg_isready
+	@# says "ready" moments before the real server restarts.
+	@docker rm -f plimsoll-mig-db >/dev/null 2>&1 || true
+	@docker network create plimsoll-mig >/dev/null 2>&1 || true
+	@docker run -d --rm --name plimsoll-mig-db --network plimsoll-mig \
+	   -e POSTGRES_PASSWORD=postgres postgres:16-alpine >/dev/null
+	@until docker exec plimsoll-mig-db pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do sleep 1; done
+	@docker run --rm --network plimsoll-mig -v "$$PWD":/w:ro \
+	   -e PGHOST=plimsoll-mig-db -e PGUSER=postgres -e PGPASSWORD=postgres \
+	   postgres:16-alpine sh /w/k8s/base/sql/test-migrations.sh; \
+	 rc=$$?; \
+	 docker rm -f plimsoll-mig-db >/dev/null 2>&1; \
+	 docker network rm plimsoll-mig >/dev/null 2>&1; \
+	 exit $$rc
+
+migrations: ## Which migrations the live database has applied
+	@$(K) -n harbourline exec sts/harbourline-db -- psql -U postgres -c \
+	  "SELECT version, left(checksum, 12) AS sha256, applied_at FROM schema_migrations ORDER BY version;"
 
 test-reports: ## Run the reports suite on CI's Python against a throwaway Postgres
 	@docker rm -f plimsoll-test-db >/dev/null 2>&1 || true

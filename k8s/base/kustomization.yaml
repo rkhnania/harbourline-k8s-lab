@@ -12,8 +12,14 @@ namespace: harbourline
 configMapGenerator:
   - name: harbourline-db-schema
     files:
-      - sql/schema.sql
+      - sql/migrate.sh
       - sql/seed.sql
+  # One ConfigMap for the migrations themselves. EVERY new migration file must
+  # be added here - kustomize does not glob, and a file missing from this list
+  # never reaches the cluster. make test-migrations checks it.
+  - name: harbourline-db-migrations
+    files:
+      - sql/migrations/001_baseline.sql
 
 generatorOptions:
   # A stable name, because db-init-job.yaml references it directly. The usual

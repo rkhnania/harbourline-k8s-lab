@@ -329,7 +329,7 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 `open-orders` · `summary` · `carriers`.
 
 **Tests:** `make test-api` · `make test-reports` · `make test-deck` ·
-`make test-web` — each in a throwaway container on CI's Python, never WSL's.
+`make test-web` · `make test-migrations` — each in a throwaway container on CI's Python, never WSL's.
 
 ---
 
@@ -337,6 +337,7 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 
 | Document | What it covers |
 |---|---|
+| [`database-migrations.md`](docs/database-migrations.md) | numbered schema migrations: how they apply, how to add one |
 | [`wms-architecture.md`](docs/wms-architecture.md) | the tier-3 WMS, and what translates to Kubernetes and what does not |
 | [`architecture.md`](docs/architecture.md) | runtime topology, security boundaries, delivery pipeline |
 | [`security-decisions.md`](docs/security-decisions.md) | every hardening decision, and the exceptions **with review dates** |

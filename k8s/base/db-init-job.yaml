@@ -26,6 +26,11 @@ spec:
         - name: sql
           configMap:
             name: harbourline-db-schema
+        # Mounted beside /sql, not inside it: a configMap volume is read-only,
+        # so the kubelet cannot create a mount point within another one.
+        - name: migrations
+          configMap:
+            name: harbourline-db-migrations
       containers:
         - name: init
           image: postgres:16-alpine
@@ -40,7 +45,14 @@ spec:
             - name: sql
               mountPath: /sql
               readOnly: true
+            - name: migrations
+              mountPath: /migrations
+              readOnly: true
           env:
+            - name: PGHOST
+              value: harbourline-db
+            - name: PGUSER
+              value: postgres
             - name: PGPASSWORD
               valueFrom:
                 secretKeyRef:
@@ -50,6 +62,11 @@ spec:
             - sh
             - -c
             - |
+              # set -e: FOUND 2 Dec. Without it a failed step did not fail the
+              # Job - sh carried on to the next line and the Job's exit code was
+              # the last command's, the row-count report, which always succeeds.
+              # ON_ERROR_STOP (below) made psql exit non-zero; nothing listened.
+              set -e
               until pg_isready -h harbourline-db -U postgres; do echo waiting for db; sleep 2; done
 
               # ON_ERROR_STOP=1 is load-bearing. Without it psql reports failure
@@ -59,9 +76,10 @@ spec:
               # worse than none, because the failure surfaces later as an
               # application error nobody connects to a deployment.
               #
-              # Schema then seed, in that order, both idempotent: this Job is a
-              # PostSync hook and runs on every single sync, not just the first.
-              psql -h harbourline-db -U postgres -v ON_ERROR_STOP=1 -f /sql/schema.sql
+              # Migrations then seed. This Job is a PostSync hook and runs on
+              # every sync: migrate.sh applies only files not yet recorded in
+              # schema_migrations (see its header), and the seed is idempotent.
+              sh /sql/migrate.sh /migrations
               psql -h harbourline-db -U postgres -v ON_ERROR_STOP=1 -f /sql/seed.sql
 
               # Report what exists rather than asserting success. "schema
