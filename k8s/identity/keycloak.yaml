@@ -1,0 +1,133 @@
+# Keycloak 26.8.2 - OIDC for Plimsoll (realm `plimsoll`).
+#
+# HOSTNAME. One public name, http://keycloak.localtest.me, used by browsers AND
+# written into every token as the issuer. Core runs inside the cluster and
+# fetches signing keys from http://keycloak.identity:8080 instead;
+# KC_HOSTNAME_BACKCHANNEL_DYNAMIC lets that in-cluster name work for back-channel
+# calls while tokens still carry the public issuer Core checks against.
+#
+# START MODE. `start` (production mode), not `start-dev`. It builds itself for
+# PostgreSQL on first boot, which writes into the image's own directories - so
+# readOnlyRootFilesystem is false here, a documented exception like the
+# databases'. The tidy answer is an optimized image (`kc.sh build` in a
+# Dockerfile, then `start --optimized`); recorded as follow-up, not done in the
+# first increment.
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+spec:
+  selector:
+    app: keycloak
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+spec:
+  # One replica: KC_CACHE=local below. Two replicas would need distributed
+  # caches (JGroups discovery) - an HA concern for later, not for the lab.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: keycloak
+  template:
+    metadata:
+      labels:
+        app: keycloak
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: realm
+          configMap:
+            name: keycloak-realm
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.8.2
+          args: ["start", "--import-realm"]
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 9000
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: KC_DB
+              value: postgres
+            - name: KC_DB_URL
+              value: jdbc:postgresql://keycloak-db:5432/keycloak
+            - name: KC_DB_USERNAME
+              value: keycloak
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-secrets
+                  key: DB_PASSWORD
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              value: admin
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-secrets
+                  key: ADMIN_PASSWORD
+            - name: KC_HOSTNAME
+              value: http://keycloak.localtest.me
+            - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC
+              value: "true"
+            # TLS terminates at the ingress; Keycloak speaks HTTP behind it
+            # and trusts the proxy's X-Forwarded-* headers for scheme and host.
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            - name: KC_PROXY_HEADERS
+              value: xforwarded
+            - name: KC_HEALTH_ENABLED
+              value: "true"
+            - name: KC_METRICS_ENABLED
+              value: "true"
+            - name: KC_CACHE
+              value: local
+            - name: JAVA_OPTS_KC_HEAP
+              value: "-XX:MaxRAMPercentage=65"
+          volumeMounts:
+            - name: realm
+              mountPath: /opt/keycloak/data/import
+              readOnly: true
+          # The first start builds for PostgreSQL and migrates the schema:
+          # allow up to 5 minutes before liveness gets a say.
+          startupProbe:
+            httpGet:
+              path: /health/started
+              port: management
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: management
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: management
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              memory: 1536Mi

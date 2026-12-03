@@ -1,0 +1,121 @@
+{
+  "realm": "plimsoll",
+  "displayName": "Plimsoll WMS",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": false,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "permanentLockout": false,
+  "passwordPolicy": "length(12) and notUsername",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 28800,
+  "ssoSessionMaxLifespan": 43200,
+  "roles": {
+    "realm": [
+      {
+        "name": "operator",
+        "description": "Warehouse floor: receive, move, pick, dispatch, count."
+      },
+      {
+        "name": "supervisor",
+        "description": "Operator, plus approving adjustments and count variances, assigning tasks.",
+        "composite": true,
+        "composites": { "realm": ["operator"] }
+      },
+      {
+        "name": "manager",
+        "description": "Supervisor, plus master data (SKUs, locations) and reports.",
+        "composite": true,
+        "composites": { "realm": ["supervisor"] }
+      },
+      {
+        "name": "admin",
+        "description": "Manager, plus configuration and integration keys.",
+        "composite": true,
+        "composites": { "realm": ["manager"] }
+      },
+      {
+        "name": "integration",
+        "description": "Machine clients (ERP, shop, carrier). Not composite: integrations get exactly what they are granted, never a human role."
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "plimsoll-api",
+      "name": "Plimsoll Core API",
+      "description": "The audience every Plimsoll access token is issued for. Holds no login flow of its own.",
+      "enabled": true,
+      "bearerOnly": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "plimsoll-portal",
+      "name": "Plimsoll Portal",
+      "description": "The browser UI. Public client: a single-page app cannot keep a secret, so it proves itself with PKCE (S256) instead.",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://harbourline.localtest.me/*"],
+      "webOrigins": ["http://harbourline.localtest.me"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://harbourline.localtest.me/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience: plimsoll-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "plimsoll-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "plimsoll-deck",
+      "name": "Plimsoll Deck (RF gateway)",
+      "description": "Confidential client for the Deck pods (client credentials). Keycloak generates the secret on import; it never exists in Git.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience: plimsoll-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "plimsoll-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-plimsoll-deck",
+      "enabled": true,
+      "serviceAccountClientId": "plimsoll-deck",
+      "realmRoles": ["operator"]
+    }
+  ]
+}

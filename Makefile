@@ -19,7 +19,7 @@ K = kubectl --context $(CTX)
 
 .PHONY: help status apps sync pve-seal pve-verify pve-logs pve-targets \
         pve-restart deck-why render schema smoke test-api test-deck test-reports test-web test-migrations migrations \
-        waves argocd-health
+        waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -175,6 +175,21 @@ test-migrations: ## Prove the migration runner: applies once, rolls back on fail
 migrations: ## Which migrations the live database has applied
 	@$(K) -n harbourline exec sts/harbourline-db -- psql -U postgres -c \
 	  "SELECT version, left(checksum, 12) AS sha256, applied_at FROM schema_migrations ORDER BY version;"
+
+keycloak-seal: ## Generate + seal Keycloak's DB and admin passwords (never displayed)
+	@bash scripts/seal-keycloak-secrets.sh
+
+keycloak-status: ## Keycloak rollout, and the realm's OIDC issuer as browsers see it
+	@$(K) -n identity rollout status deploy/keycloak --timeout=300s
+	@curl -s http://keycloak.localtest.me/realms/plimsoll/.well-known/openid-configuration \
+	  | python3 -c 'import sys,json; d=json.load(sys.stdin); print("issuer:", d["issuer"]); print("jwks:  ", d["jwks_uri"])'
+
+keycloak-user: ## Create a user with one role. make keycloak-user KC_USER=ramsin KC_ROLE=admin
+	@bash scripts/keycloak-user.sh
+
+keycloak-admin-password: ## Copy the Keycloak admin password to the Windows clipboard (never printed)
+	@$(K) -n identity get secret keycloak-secrets -o jsonpath='{.data.ADMIN_PASSWORD}' \
+	  | base64 -d | clip.exe && echo "admin password copied to the clipboard - paste it into the login form"
 
 test-reports: ## Run the reports suite on CI's Python against a throwaway Postgres
 	@docker rm -f plimsoll-test-db >/dev/null 2>&1 || true

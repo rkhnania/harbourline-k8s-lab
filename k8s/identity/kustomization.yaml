@@ -1,0 +1,34 @@
+# Identity: Keycloak and its own database (roadmap R0.4).
+#
+# A separate namespace from harbourline on purpose. The identity provider is
+# the one component every other one trusts; it gets its own network boundary,
+# its own database and its own credentials, so a compromised application pod
+# cannot read the tables that decide who is an admin.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: identity
+
+resources:
+  - keycloak-sealedsecret.yaml
+  - keycloak-db.yaml
+  - keycloak.yaml
+  - ingress.yaml
+  - networkpolicies.yaml
+
+# The realm (roles, clients) as code. Keycloak imports it on start with
+# --import-realm, and SKIPS the import if the realm already exists - so edits
+# here reach a fresh cluster (the weekly rebuild) but not a running one. That
+# is Keycloak's documented behaviour, not a bug; changing a live realm is done
+# with kcadm (see `make keycloak-*` targets) and then mirrored here.
+configMapGenerator:
+  - name: keycloak-realm
+    files:
+      - realm/plimsoll-realm.json
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: plimsoll-identity

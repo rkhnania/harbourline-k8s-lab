@@ -1,0 +1,29 @@
+# Keycloak and its database (roadmap R0.4). See k8s/identity/kustomization.yaml.
+#
+# Wave 0, after Plimsoll (-4 .. -1): during R0.4 Core only OBSERVES tokens, so
+# the warehouse must not wait for the identity provider. When Core moves to
+# enforce mode, identity moves ahead of harbourline-api in wave order - in the
+# same commit, because a Core that requires tokens before Keycloak exists is a
+# warehouse nobody can use.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: identity
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/rkhnania/harbourline-k8s-lab.git
+    targetRevision: main
+    path: k8s/identity
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: identity
+  syncPolicy:
+    automated:
+      # prune off: this Application owns a database volume. Deleting a file
+      # from Git must never be what deletes the identity store.
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

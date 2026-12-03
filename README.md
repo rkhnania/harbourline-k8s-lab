@@ -44,6 +44,7 @@ request.
 | Service | URL | Cluster | Sign-in |
 |---|---|---|---|
 | Argo CD — applications | [argocd.localtest.me](http://argocd.localtest.me) | kind | `admin` — [how to get the password](docs/kind-cluster-access.md) |
+| Keycloak — identity (realm `plimsoll`) | [keycloak.localtest.me](http://keycloak.localtest.me/admin/) | kind | `admin` — `make keycloak-admin-password` copies it to the clipboard |
 | Grafana — both clusters + Proxmox | [grafana.localtest.me](http://grafana.localtest.me) | kind | `admin` — [how to get the password](k8s/monitoring/README.md) |
 | Argo CD — VM platform | [argocd.hl.internal](https://argocd.hl.internal) | VM | `admin` — [vm-cluster-access.md](docs/vm-cluster-access.md#argo-cd-password) |
 | Longhorn | [longhorn.hl.internal](https://longhorn.hl.internal) | VM | `admin` — [set or reset](docs/vm-cluster-access.md#longhorn-ui-password) |
