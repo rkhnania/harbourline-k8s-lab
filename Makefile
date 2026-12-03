@@ -19,7 +19,7 @@ K = kubectl --context $(CTX)
 
 .PHONY: help status apps sync pve-seal pve-verify pve-logs pve-targets \
         pve-restart deck-why render schema smoke test-api test-deck test-reports test-web test-migrations migrations \
-        waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password auth-check
+        waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password auth-check oidc-clients auth-audit
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -189,6 +189,12 @@ keycloak-user: ## Create a user with one role. make keycloak-user KC_USER=ramsin
 
 auth-check: ## Prove Core verifies live Keycloak tokens (prints verdicts only, never the token)
 	@bash scripts/auth-check.sh
+
+oidc-clients: ## Give Deck and the smoke test Keycloak logins: set live + seal both namespaces (never displayed)
+	@bash scripts/oidc-clients.sh
+
+auth-audit: ## Core's callers by token verdict - all must be verified before enforce. SINCE=2h to widen
+	@bash scripts/auth-audit.sh
 
 keycloak-admin-password: ## Copy the Keycloak admin password to the Windows clipboard (never printed)
 	@$(K) -n identity get secret keycloak-secrets -o jsonpath='{.data.ADMIN_PASSWORD}' \

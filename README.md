@@ -232,7 +232,7 @@ rolling updates and rollback · a Deployment→StatefulSet migration that preser
 the live PersistentVolume
 
 **Networking**
-Default-deny **ingress and egress** NetworkPolicies, 19 policies, proven in both
+Default-deny **ingress and egress** NetworkPolicies, 21 policies, proven in both
 directions · MetalLB L2 failover demonstrated with 96 consecutive 200s through a
 handover · Traefik as a single front door with TLS termination, HTTP→HTTPS
 redirect and BasicAuth · CoreDNS customisation so pods resolve LAN hostnames

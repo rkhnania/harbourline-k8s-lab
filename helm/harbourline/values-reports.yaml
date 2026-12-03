@@ -20,6 +20,16 @@ env:
         key: DB_PASSWORD
   - name: PYTHONDONTWRITEBYTECODE
     value: "1"
+  # Insight checks tokens exactly as Core does (R0.4d; reports/auth.py is
+  # Core's module). Observe first: verified, logged, nothing refused.
+  - name: AUTH_MODE
+    value: "observe"
+  - name: OIDC_ISSUER
+    value: "http://keycloak.localtest.me/realms/plimsoll"
+  - name: OIDC_JWKS_URL
+    value: "http://keycloak.identity:8080/realms/plimsoll/protocol/openid-connect/certs"
+  - name: OIDC_AUDIENCE
+    value: "plimsoll-api"
 
 hpa:
   minReplicas: 2

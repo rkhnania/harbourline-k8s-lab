@@ -11,6 +11,7 @@ namespace: identity
 
 resources:
   - keycloak-sealedsecret.yaml
+  - keycloak-client-secrets-sealedsecret.yaml
   - keycloak-db.yaml
   - keycloak.yaml
   - ingress.yaml

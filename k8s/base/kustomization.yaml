@@ -33,6 +33,9 @@ generatorOptions:
 resources:
 - configmap.yaml
 - db-secret-sealedsecret.yaml
+# The machine clients' Keycloak secrets (R0.4d): Deck's and the smoke test's.
+# Made by scripts/oidc-clients.sh with its twin in k8s/identity.
+- oidc-clients-sealedsecret.yaml
 - db-serviceaccount.yaml
 - db-statefulset.yaml
 - db-init-job.yaml

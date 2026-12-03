@@ -1,7 +1,16 @@
 from flask import Flask, jsonify
 import os, socket, psycopg
 
+import auth
+
 app = Flask(__name__)
+
+# Who is asking (roadmap R0.4d). auth.py is Core's module, copied verbatim -
+# the build context of this image is reports/, so it cannot import from api/.
+# tests/test_auth_module.py fails the build the moment the two copies differ,
+# so a fix made in one cannot quietly miss the other. Every report here is a
+# read, so nothing uses @auth.requires: in enforce mode a valid token is enough.
+auth.register(app)
 
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_PORT = os.getenv("DB_PORT", "5432")

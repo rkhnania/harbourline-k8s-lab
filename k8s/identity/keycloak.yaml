@@ -85,6 +85,22 @@ spec:
                 secretKeyRef:
                   name: keycloak-secrets
                   key: ADMIN_PASSWORD
+            # Machine clients' secrets (R0.4d). Read ONLY by the realm import,
+            # which fills "${PLIMSOLL_DECK_SECRET}" and "${PLIMSOLL_SMOKE_SECRET}"
+            # in realm/plimsoll-realm.json - so a rebuilt cluster's Keycloak
+            # already agrees with the copies sealed for the harbourline
+            # namespace. On a live cluster the realm exists and is not
+            # re-imported; scripts/oidc-clients.sh sets them through kcadm.
+            - name: PLIMSOLL_DECK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-client-secrets
+                  key: PLIMSOLL_DECK_SECRET
+            - name: PLIMSOLL_SMOKE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-client-secrets
+                  key: PLIMSOLL_SMOKE_SECRET
             - name: KC_HOSTNAME
               value: http://keycloak.localtest.me
             - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC

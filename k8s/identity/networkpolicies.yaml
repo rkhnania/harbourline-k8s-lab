@@ -39,7 +39,10 @@ spec:
         - protocol: TCP
           port: 53
 ---
-# Browsers (through the ingress) and Plimsoll Core (signing keys, R0.4b).
+# Browsers (through the ingress), and the Plimsoll pods that talk to Keycloak
+# directly: Core and Insight fetch signing keys (R0.4b, R0.4d); Deck and the
+# smoke test fetch tokens (R0.4d). Each has the matching egress rule in
+# k8s/base/networkpolicies.yaml - one without the other is a silent timeout.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -58,8 +61,16 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: harbourline
           podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [harbourline-api, harbourline-reports, harbourline-deck]
+        - namespaceSelector:
             matchLabels:
-              app: harbourline-api
+              kubernetes.io/metadata.name: harbourline
+          podSelector:
+            matchLabels:
+              job-name: harbourline-smoke-test
       ports:
         - protocol: TCP
           port: 8080

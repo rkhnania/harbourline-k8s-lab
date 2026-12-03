@@ -416,3 +416,55 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+---
+# Insight verifies tokens the way Core does (signing keys), and Deck signs in
+# as the plimsoll-deck client (token endpoint) - R0.4d. One policy for both:
+# the destination and port are identical, only the reason differs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-oidc-clients-to-keycloak-egress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [harbourline-reports, harbourline-deck]
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: identity
+          podSelector:
+            matchLabels:
+              app: keycloak
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+# The smoke test signs in as plimsoll-smoke before it calls anything (R0.4d).
+# Separate from allow-smoke-test-egress so that policy's promise - the test
+# reaches Plimsoll only the way a browser does - stays readable on its own.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-smoke-test-to-keycloak-egress
+spec:
+  podSelector:
+    matchLabels:
+      job-name: harbourline-smoke-test
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: identity
+          podSelector:
+            matchLabels:
+              app: keycloak
+      ports:
+        - protocol: TCP
+          port: 8080

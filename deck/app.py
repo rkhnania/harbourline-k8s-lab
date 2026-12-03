@@ -24,7 +24,9 @@ import asyncio
 import json
 import os
 import socket
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 PORT = int(os.environ.get("DECK_PORT", "5555"))
@@ -36,6 +38,76 @@ BIND = os.environ.get("DECK_BIND", "0.0.0.0")  # NOSONAR - see above
 API = os.environ.get("API_URL", "http://harbourline-api:8080")
 HOST = socket.gethostname()
 IDLE_TIMEOUT = int(os.environ.get("DECK_IDLE_TIMEOUT", "1800"))
+
+# IDENTITY (roadmap R0.4d). Deck is a machine, so it signs in as one: the
+# OAuth2 client-credentials grant, as the Keycloak client plimsoll-deck, with a
+# secret that reaches this pod from a SealedSecret and nowhere else.
+#
+# The operator who types LOGIN is NOT authenticated by Keycloak - a 12-key pad
+# cannot run a browser login. Core therefore records both halves: the client it
+# verified, and the operator Deck vouches for -
+# client/plimsoll-deck:deck/<pod>/<operator>. Badge-scan login for operators is
+# a later step; this one makes the gateway itself accountable.
+#
+# The token URL is the in-cluster Service, not the public hostname. Keycloak
+# still writes its PUBLIC issuer into the token (KC_HOSTNAME), which is the one
+# Core checks, so where the token was fetched from does not matter to Core.
+TOKEN_URL = os.environ.get("OIDC_TOKEN_URL", "")
+CLIENT_ID = os.environ.get("OIDC_CLIENT_ID", "plimsoll-deck")
+CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET", "")
+TOKEN_RETRY_SECONDS = 10
+
+# One token per pod, shared by every session. Deck runs on one asyncio thread
+# and the calls below are synchronous, so no lock is needed.
+_token = {"value": None, "expires": 0.0, "retry_at": 0.0}
+
+
+def _auth_headers():
+    """A Bearer header, or no header. Never raises; never waits more than 3 s.
+
+    Cached until 30 s before it expires: with 300 s tokens that is one call to
+    Keycloak every four and a half minutes per pod, not one per scan.
+
+    If Keycloak cannot be reached the request goes to Core WITHOUT a token. In
+    observe mode Core still serves it; in enforce mode Core answers 401 and the
+    scanner says so. Both beat a gateway that hangs or crashes because the
+    identity provider is down - and a failure is not retried for 10 s, so an
+    outage costs one timeout per 10 s rather than one per scan.
+
+    The secret is never logged: a failure names the exception type only.
+    """
+    if not (TOKEN_URL and CLIENT_SECRET):
+        return {}
+    now = time.monotonic()
+    if _token["value"] and now < _token["expires"]:
+        return {"Authorization": f"Bearer {_token['value']}"}
+    if now < _token["retry_at"]:
+        return {}
+    form = urllib.parse.urlencode({"grant_type": "client_credentials",
+                                   "client_id": CLIENT_ID,
+                                   "client_secret": CLIENT_SECRET}).encode()
+    req = urllib.request.Request(
+        TOKEN_URL, data=form, method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded"})
+    try:
+        with urllib.request.urlopen(req, timeout=3) as r:
+            body = json.loads(r.read().decode())
+        value = body["access_token"]
+        lifetime = int(body.get("expires_in", 60))
+    except (urllib.error.URLError, json.JSONDecodeError, KeyError, TypeError,
+            ValueError, TimeoutError, OSError) as e:
+        _token.update(value=None, expires=0.0, retry_at=now + TOKEN_RETRY_SECONDS)
+        print(f"deck: no token from Keycloak ({type(e).__name__}); "
+              "calling Core without one", flush=True)
+        return {}
+    _token.update(value=value, expires=now + max(lifetime - 30, 5), retry_at=0.0)
+    return {"Authorization": f"Bearer {value}"}
+
+
+def _forget_token():
+    """Core said 401: whatever we hold is no longer good (revoked, rotated
+    signing key, rotated secret). Fetch a fresh one on the next call."""
+    _token.update(value=None, expires=0.0)
 
 BANNER = (
     "\r\n"
@@ -59,10 +131,13 @@ def fetch(path):
     hides bugs exactly as well as it handles failures, and a typo in this
     module would arrive at the scanner as "core unreachable".
     """
+    req = urllib.request.Request(f"{API}{path}", headers=_auth_headers())
     try:
-        with urllib.request.urlopen(f"{API}{path}", timeout=3) as r:
+        with urllib.request.urlopen(req, timeout=3) as r:
             return json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
+        if e.code == 401:
+            _forget_token()
         return {"error": f"core returned {e.code}"}
     except urllib.error.URLError as e:
         return {"error": f"core unreachable: {e.reason}"}
@@ -84,12 +159,14 @@ def post(path, payload):
     data = json.dumps(payload).encode()
     req = urllib.request.Request(
         f"{API}{path}", data=data, method="POST",
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **_auth_headers()},
     )
     try:
         with urllib.request.urlopen(req, timeout=5) as r:
             return json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
+        if e.code == 401:
+            _forget_token()
         try:
             return json.loads(e.read().decode())
         except (json.JSONDecodeError, OSError):

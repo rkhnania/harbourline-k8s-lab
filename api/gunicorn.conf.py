@@ -43,8 +43,11 @@ accesslog = "-"
 errorlog = "-"
 # The default format plus the request id Core assigns to every request (R0.3),
 # so an error body's request_id finds its line here and in Loki.
+# auth= is X-Plimsoll-Auth (none | verified | invalid, R0.4d): with the
+# user agent beside it, `make auth-audit` shows which callers would be
+# refused by enforce mode before enforce mode is switched on.
 access_log_format = ('%(h)s %(l)s %(u)s %(t)s "%(r)s" %(s)s %(b)s "%(f)s" "%(a)s" '
-                     'rid=%({x-request-id}o)s %(M)sms')
+                     'rid=%({x-request-id}o)s auth=%({x-plimsoll-auth}o)s %(M)sms')
 loglevel = os.getenv("GUNICORN_LOGLEVEL", "info")
 
 # gunicorn 25+ opens a control socket for runtime admin (`gunicornc`), by

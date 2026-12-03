@@ -23,6 +23,22 @@ env:
   # connection; one in use must never be timed out mid-pick.
   - name: DECK_IDLE_TIMEOUT
     value: "14400"
+  # Deck signs in to Keycloak as a machine (R0.4d) - see TOKEN_URL in app.py.
+  # In-cluster URL: the issuer inside the token is still the public one.
+  - name: OIDC_TOKEN_URL
+    value: "http://keycloak.identity:8080/realms/plimsoll/protocol/openid-connect/token"
+  - name: OIDC_CLIENT_ID
+    value: "plimsoll-deck"
+  # optional: true so that a missing secret degrades rather than stops the
+  # gateway. Without it Deck calls Core with no token: still served in observe
+  # mode, a visible "core returned 401" on the scanner in enforce mode. Pods
+  # that never start would take every scanner in the building down instead.
+  - name: OIDC_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: harbourline-oidc-clients
+        key: DECK_CLIENT_SECRET
+        optional: true
 
 # TCP PROBES, NOT HTTP. There is no /health to request - the protocol has no
 # concept of a request. Opening a socket is the only honest check, and it is

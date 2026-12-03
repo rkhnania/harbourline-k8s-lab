@@ -72,7 +72,7 @@ spec:
   # No retries. A smoke test that retries until it passes is not a test.
   # The retry budget lives inside the script, bounded and visible.
   backoffLimit: 0
-  activeDeadlineSeconds: 240
+  activeDeadlineSeconds: 300
   ttlSecondsAfterFinished: 900
   template:
     spec:
@@ -102,6 +102,17 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+          # The plimsoll-smoke client's secret (R0.4d). optional: true so a
+          # missing secret produces the test's own clear FAIL below rather
+          # than a pod stuck in CreateContainerConfigError, which explains
+          # nothing and never finishes.
+          env:
+            - name: SMOKE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: harbourline-oidc-clients
+                  key: SMOKE_CLIENT_SECRET
+                  optional: true
           command:
             - sh
             - -c
@@ -119,17 +130,18 @@ spec:
               # explaining the failure were destroyed by the deadline that the
               # failure caused.
               #
-              # Now: 5 attempts at (3s + 2s) = 25s per check. FIVE checks since
-              # 28 Nov, so 125s worst case against a 240s deadline. Adding a
-              # check without redoing this arithmetic is how the original bug
-              # came back; the deadline moved from 180 to 240 in the same commit
-              # that added the two WMS checks, deliberately.
+              # Now: 5 attempts at (3s + 2s) = 25s per check. Since 3 Dec: the
+              # token, five checks and two identity checks = 8 x 25 = 200s worst
+              # case against a 300s deadline. Adding a check without redoing
+              # this arithmetic is how the original bug came back; the deadline
+              # moved 180 -> 240 with the WMS checks (28 Nov) and 240 -> 300
+              # with the identity ones (3 Dec), each in the same commit.
               check() {
                 name="$1"; url="$2"; expect="$3"
                 i=1
                 while [ "$i" -le 5 ]; do
                   rm -f /tmp/body
-                  code=$(curl -s -o /tmp/body -w '%{http_code}' --connect-timeout 3 --max-time 3 "$url")
+                  code=$(curl -s -o /tmp/body -w '%{http_code}' -H @/tmp/auth --connect-timeout 3 --max-time 3 "$url")
                   rc=$?
                   if [ "$code" = "200" ] && grep -q "$expect" /tmp/body; then
                     echo "PASS  $name  ($url)"
@@ -162,6 +174,48 @@ spec:
 
               echo "=== Harbourline post-deployment smoke test ==="
 
+              # IDENTITY FIRST (R0.4d). The test signs in as the Keycloak client
+              # plimsoll-smoke and sends that token on every check, the way the
+              # Portal sends its user's. Once Core and Insight enforce, a test
+              # without one sees nothing but 401s.
+              #
+              # Nothing secret reaches a command line or the log. The form goes
+              # to curl on stdin from printf (a shell builtin, so it never
+              # appears in a process listing); the token goes into a header file
+              # that curl reads with -H @file; neither is echoed. The secret is
+              # alphanumeric (scripts/oidc-clients.sh), so it needs no encoding.
+              umask 077
+              printf 'X-Plimsoll-Smoke: no-token\n' > /tmp/auth
+              token_url=http://keycloak.identity:8080/realms/plimsoll/protocol/openid-connect/token
+              got_token=0
+              if [ -n "${SMOKE_CLIENT_SECRET:-}" ]; then
+                i=1
+                while [ "$i" -le 5 ]; do
+                  token=$(printf 'grant_type=client_credentials&client_id=plimsoll-smoke&client_secret=%s' "$SMOKE_CLIENT_SECRET" \
+                    | curl -s --connect-timeout 3 --max-time 3 -d @- "$token_url" \
+                    | sed -n 's/.*"access_token" *: *"\([^"]*\)".*/\1/p')
+                  if [ -n "$token" ]; then
+                    printf 'Authorization: Bearer %s\n' "$token" > /tmp/auth
+                    got_token=1
+                    break
+                  fi
+                  i=$((i+1))
+                  sleep 2
+                done
+                unset token
+              fi
+              unset SMOKE_CLIENT_SECRET
+              if [ "$got_token" -eq 1 ]; then
+                echo "PASS  signed in to Keycloak as plimsoll-smoke"
+              else
+                echo "FAIL  signed in to Keycloak as plimsoll-smoke"
+                echo "      diagnosis: no token - harbourline-oidc-clients not unsealed, plimsoll-smoke"
+                echo "      missing from the realm (make oidc-clients), or Keycloak unreachable"
+                echo "      (allow-smoke-test-to-keycloak-egress / allow-to-keycloak)"
+                echo
+                fail=1
+              fi
+
               # The front page. Proves nginx is serving its content.
               check "web serves the page"        "http://harbourline-web/"                      "Harbourline"
 
@@ -191,6 +245,34 @@ spec:
               # vary between JSON providers, and IN-BALANCE is not a substring
               # of OUT-OF-BALANCE, so this cannot pass against a broken one.
               check "ledger reconciles to balance" "http://harbourline-reports:8080/reports/reconciliation" "IN-BALANCE"
+
+              # THE TOKEN IS ACCEPTED, NOT JUST SENT. X-Plimsoll-Auth is the
+              # service's own verdict: verified means Keycloak signed it, it
+              # crossed nginx intact, and the issuer, audience, signature and
+              # expiry all checked out. Asserted in observe mode too - that is
+              # the evidence that switching to enforce will lock nobody out.
+              verified() {
+                name="$1"; url="$2"
+                verdict=""
+                i=1
+                while [ "$i" -le 5 ]; do
+                  verdict=$(curl -s -o /dev/null -D - -H @/tmp/auth --connect-timeout 3 --max-time 3 "$url" \
+                    | tr -d '\r' | sed -n 's/^[Xx]-[Pp]limsoll-[Aa]uth: //p')
+                  if [ "$verdict" = "verified" ]; then
+                    echo "PASS  $name  ($url)"
+                    return 0
+                  fi
+                  i=$((i+1))
+                  sleep 2
+                done
+                echo "FAIL  $name  ($url)"
+                echo "      X-Plimsoll-Auth: ${verdict:-<missing>}  (invalid = issuer, audience, signature"
+                echo "      or expiry refused; none = no token arrived; missing = an old image)"
+                echo
+                fail=1
+              }
+              verified "Core verifies the test's token"    "http://harbourline-web/api/v1/stock?limit=1"
+              verified "Insight verifies the test's token" "http://harbourline-reports:8080/reports/summary"
 
               echo
               if [ "$fail" -ne 0 ]; then

@@ -1,15 +1,18 @@
 # Keycloak and its database (roadmap R0.4). See k8s/identity/kustomization.yaml.
 #
-# Wave 0, after Plimsoll (-4 .. -1): during R0.4 Core only OBSERVES tokens, so
-# the warehouse must not wait for the identity provider. When Core moves to
-# enforce mode, identity moves ahead of harbourline-api in wave order - in the
-# same commit, because a Core that requires tokens before Keycloak exists is a
-# warehouse nobody can use.
+# Wave -3, beside `harbourline` and after sealed-secrets (-4), whose controller
+# must exist to unseal Keycloak's credentials. Until R0.4d this was wave 0,
+# AFTER Plimsoll, because Core only observed tokens and the warehouse must not
+# wait for the identity provider. R0.4d reversed that: the smoke test (wave -1)
+# now signs in to Keycloak, and enforce mode makes every caller do the same, so
+# Keycloak has to be Healthy before anything that needs a token starts.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: identity
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
 spec:
   project: default
   source:

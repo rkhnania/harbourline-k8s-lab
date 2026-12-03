@@ -41,7 +41,7 @@ WORKDIR /app
 
 COPY --from=builder /install /usr/local
 
-COPY app.py .
+COPY app.py auth.py ./
 
 RUN useradd --system --uid 1001 harbour
 USER 1001
