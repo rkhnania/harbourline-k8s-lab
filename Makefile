@@ -19,7 +19,7 @@ K = kubectl --context $(CTX)
 
 .PHONY: help status apps sync pve-seal pve-verify pve-logs pve-targets \
         pve-restart deck-why render schema smoke test-api test-deck test-reports test-web test-migrations migrations \
-        waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password auth-check oidc-clients auth-audit
+        waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password auth-check oidc-clients auth-audit figma-capture
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -154,6 +154,13 @@ test-web: ## Run the Portal UI checks in headless Chromium (no cluster needed)
 	   "pip install -q --root-user-action=ignore -r web/tests/requirements.txt \
 	    && python -m playwright install --with-deps chromium >/dev/null 2>&1 \
 	    && python web/tests/test_portal.py"
+
+figma-capture: ## Freeze every Portal screen (desktop/tablet/phone) into HTML for Figma's html_to_figma
+	@docker run --rm -v "$$PWD":/w -w /w python:3.12-slim sh -c \
+	   "pip install -q --root-user-action=ignore -r web/tests/requirements.txt \
+	    && python -m playwright install --with-deps chromium >/dev/null 2>&1 \
+	    && python scripts/figma-capture.py"
+	@echo "-> web/tests/shots/figma/ (git-ignored). POST each to an html_to_figma submit URL, cssSelector=.figma-frame"
 
 test-migrations: ## Prove the migration runner: applies once, rolls back on failure, refuses edited history
 	@# Same script CI runs. -h 127.0.0.1 on pg_isready matters: the postgres

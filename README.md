@@ -110,9 +110,10 @@ third party moves.
 
 - **Overview** leads with a work queue: discrepancies first, then orders ready
   to dispatch, picks, receipts due and pick faces running low.
-- **Every movement is attributed.** An operator name is required before stock
-  moves, and is written to the ledger as `portal/<name>` in the same transaction
-  as the stock change.
+- **Sign-in required.** Keycloak single sign-on (OIDC, PKCE): signed out, the
+  Portal shows a sign-in screen and calls nothing. Every movement is written to
+  the ledger as `user/<username>` — taken from the verified token, in the same
+  transaction as the stock change. See [identity](docs/identity.md).
 - **Refusals are shown verbatim.** The database enforces the invariants; when it
   declines (409), the Portal shows the constraint and the numbers rather than a
   generic error.
@@ -128,11 +129,17 @@ third party moves.
 ![Dark mode and tablet](docs/images/portal-dark-and-tablet.png)
 ![Phone](docs/images/portal-phone.png)
 
-**Tested in a browser on every push**: 69 checks in headless Chromium against a
+**Tested in a browser on every push**: 92 checks in headless Chromium against a
 stand-in for Core and Insight that mirrors their refusal bodies and date format
 — navigation, every warehouse verb, validation, the audit turning
 OUT-OF-BALANCE, dark mode, and no horizontal scrolling on any view at tablet or
-phone width. `make test-web` runs the same suite locally.
+phone width, sign-in with PKCE against a stand-in Keycloak. `make test-web`
+runs the same suite locally.
+
+**Every screen in Figma**, captured from the running Portal as editable layers
+at desktop, tablet and phone width:
+[Plimsoll WMS — Portal screens](https://www.figma.com/design/daP7CNjdXlz5OhCTpCVsce).
+`make figma-capture` regenerates the import files when the Portal changes.
 
 ---
 
@@ -253,6 +260,9 @@ expose the password), verified by deliberately breaking it · SonarCloud analysi
 per-job `permissions`, deny by default
 
 **Security**
+**Keycloak OIDC in front of every Plimsoll call** — users by authorization code +
+PKCE, machines by client credentials, roles checked per verb, rolled out
+observe-then-enforce and proven on live traffic before the switch ·
 All workloads hardened — non-root, read-only root filesystem, dropped
 capabilities, seccomp · **Kyverno** admission policies derived from the project's
 own security decisions, with one documented, dated exception · Trivy image, fs
@@ -338,6 +348,7 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 
 | Document | What it covers |
 |---|---|
+| [`identity.md`](docs/identity.md) | Keycloak sign-in for people and machines, observe vs enforce, the way back |
 | [`database-migrations.md`](docs/database-migrations.md) | numbered schema migrations: how they apply, how to add one |
 | [`wms-architecture.md`](docs/wms-architecture.md) | the tier-3 WMS, and what translates to Kubernetes and what does not |
 | [`architecture.md`](docs/architecture.md) | runtime topology, security boundaries, delivery pipeline |
@@ -362,6 +373,10 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 Kept visible on purpose. A lab that claims to be finished is a lab nobody
 operated.
 
+- **Sign-in runs over plain HTTP** on `*.localtest.me`, so tokens cross the lab
+  network in clear, and RF operators are vouched for by the Deck gateway
+  rather than signed in individually. Both are listed in
+  [identity.md](docs/identity.md#known-gaps).
 - **The kind cluster still runs ingress-nginx**, which Kubernetes
   [retired in March 2026](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/)
   — no further security patches. The VM cluster has moved to Traefik; kind has not.
