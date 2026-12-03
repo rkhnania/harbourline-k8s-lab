@@ -36,6 +36,109 @@ async def watch(page,tag):
 
 async def overflow(page): return await page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
 
+# ---------------------------------------------------------------- sign-in (R0.4c)
+def _b64url(b):
+    import base64
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def _fake_jwt(username, roles, exp_in=300):
+    import json
+    now = int(time.time())
+    head = _b64url(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
+    body = _b64url(json.dumps({"preferred_username": username, "realm_access": {"roles": roles},
+                                "iat": now, "exp": now + exp_in, "aud": "plimsoll-api"}).encode())
+    return f"{head}.{body}.not-verified-by-the-portal"
+
+
+async def signin_suite(b):
+    """A fake Keycloak behind page.route: it plays the authorization server and
+    checks the PKCE proof the way Keycloak does - SHA-256(verifier) must equal
+    the challenge sent at the start. The Portal's own SHA-256 is what produced
+    that challenge, so this also proves the implementation byte for byte."""
+    import hashlib, json
+    from urllib.parse import urlparse, parse_qs
+    KC = "http://kc.test/realms/plimsoll/protocol/openid-connect"
+    seen = {}
+    ctx = await b.new_context(viewport={"width": 1440, "height": 900})
+    await ctx.add_init_script('window.PLIMSOLL_OIDC = {issuer: "http://kc.test/realms/plimsoll", clientId: "plimsoll-portal"};')
+    page = await ctx.new_page(); await watch(page, "signin")
+
+    async def keycloak(route):
+        url = urlparse(route.request.url); q = parse_qs(url.query)
+        if url.path.endswith("/auth"):
+            seen["auth"] = {k: v[0] for k, v in q.items()}
+            back = f"{BASE}?state={q['state'][0]}&code=the-code&session_state=x"
+            return await route.fulfill(status=302, headers={"Location": back})
+        if url.path.endswith("/token"):
+            form = {k: v[0] for k, v in parse_qs(route.request.post_data or "").items()}
+            seen["token"] = form
+            expected = _b64url(hashlib.sha256(form.get("code_verifier", "").encode()).digest())
+            if form.get("grant_type") != "authorization_code" or expected != seen["auth"].get("code_challenge"):
+                return await route.fulfill(status=400, json={"error": "invalid_grant"})
+            return await route.fulfill(status=200, headers={"Access-Control-Allow-Origin": "*"}, body=json.dumps({
+                "access_token": _fake_jwt("ramsin", ["admin", "manager", "supervisor", "operator"]),
+                "refresh_token": "r", "id_token": "i", "expires_in": 300, "token_type": "Bearer"}),
+                content_type="application/json")
+        if url.path.endswith("/logout"):
+            seen["logout"] = {k: v[0] for k, v in q.items()}
+            return await route.fulfill(status=302, headers={"Location": BASE + "#overview"})
+        return await route.fulfill(status=404)
+    await page.route("http://kc.test/**", keycloak)
+
+    api_auth = []
+    page.on("request", lambda r: "/api/" in r.url and api_auth.append(r.headers.get("authorization", "")))
+
+    await page.goto(BASE + "__reset"); await page.goto(BASE + "#stock")
+    await page.wait_for_selector("#stock-q")
+    ok(await page.evaluate("[...sha256(new TextEncoder().encode('abc'))].map(b => b.toString(16).padStart(2,'0')).join('')")
+       == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+       "sign-in: SHA-256 matches the NIST 'abc' vector")
+    ok(await page.evaluate("[...sha256(new Uint8Array(0))].map(b => b.toString(16).padStart(2,'0')).join('')")
+       == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "sign-in: SHA-256 matches the empty-input vector")
+    ok(await page.is_visible("#signin"), "sign-in: button shown when not signed in")
+
+    await page.click("#signin")
+    await page.wait_for_function("document.querySelector('#operator').classList.contains('signed')")
+    a = seen.get("auth", {})
+    ok(a.get("code_challenge_method") == "S256" and len(a.get("code_challenge", "")) == 43,
+       "sign-in: authorize request uses PKCE S256")
+    ok(a.get("client_id") == "plimsoll-portal" and a.get("redirect_uri") == BASE and a.get("response_type") == "code",
+       "sign-in: authorize request names the portal client and redirect")
+    ok(seen.get("token", {}).get("code") == "the-code", "sign-in: code redeemed with its verifier (fake Keycloak checked the proof)")
+    ok("?code=" not in page.url and page.url.endswith("#stock"), "sign-in: URL cleaned, back on the page we left")
+    chip = await page.inner_text("#operator")
+    ok("ramsin" in chip and "Admin" in chip, f"sign-in: chip shows user and top role ({chip.split()[0:3]})")
+    ok(not await page.is_visible("#signin"), "sign-in: button hidden once signed in")
+    await page.click("[data-action=refresh]"); await page.wait_for_timeout(600)
+    ok(api_auth and api_auth[-1].startswith("Bearer "), "sign-in: API calls carry the bearer token")
+    await snap(page, "signin-signed-in")
+
+    # A move needs no operator prompt once signed in.
+    await page.locator('[data-action="move"]').first.click()
+    await page.wait_for_selector("dialog#modal[open]")
+    ok("Who's operating" not in await page.inner_text("dialog#modal"), "sign-in: no operator prompt when signed in")
+    await page.keyboard.press("Escape")
+
+    # A callback whose state does not match this tab is refused unread.
+    seen.pop("token", None)
+    await page.goto(BASE + "?state=forged&code=stolen"); await page.wait_for_timeout(500)
+    ok("token" not in seen, "sign-in: forged callback state is refused before any token request")
+
+    await page.click("#operator"); await page.wait_for_selector("dialog#modal[open]")
+    await page.click("#modal-ok"); await page.wait_for_selector("#signin:not([hidden])")
+    ok(seen.get("logout", {}).get("post_logout_redirect_uri") == BASE, "sign-out: Keycloak logout with redirect back")
+    ok(not await page.evaluate("sessionStorage.getItem('plimsoll.tokens')"), "sign-out: tokens removed from the tab")
+    await ctx.close()
+
+    # No Keycloak beside this host (e.g. the mock on 127.0.0.1): no button, old flow intact.
+    ctx = await b.new_context(viewport={"width": 1440, "height": 900}); page = await ctx.new_page()
+    await page.goto(BASE + "#overview"); await page.wait_for_selector(".hero")
+    ok(not await page.is_visible("#signin"), "sign-in: hidden where no Keycloak is configured")
+    await ctx.close()
+
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -153,6 +256,7 @@ async def main():
                 await page.locator('[data-action="move"]').first.click(); await page.wait_for_selector("dialog#modal[open]"); await page.wait_for_timeout(300)
                 await snap(page, "phone-move-sheet")
             await ctx.close()
+        await signin_suite(b)
         await b.close()
     print("\n".join(log)); print("\n".join(problems) if problems else "\nNO PROBLEMS")
     print(f"\n{len(log)} passed, {len(problems)} failed")
