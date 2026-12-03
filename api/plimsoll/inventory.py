@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify, request
 
 from . import db
 from .conventions import page, paginate
+from .auth import requires
 from .idempotency import idempotent
 
 bp = Blueprint("inventory", __name__)
@@ -60,6 +61,7 @@ def movements():
 
 
 @bp.route("/putaway", methods=["POST"])
+@requires("operator")
 @idempotent
 def putaway():
     """Move stock from one location to another. The warehouse's only real verb."""

@@ -17,6 +17,20 @@ envFrom:
 env:
   - name: PYTHONDONTWRITEBYTECODE
     value: "1"
+  # Identity (R0.4). observe = verify tokens when sent, record the verified
+  # user as the actor, refuse nothing. Switching to enforce is this one line -
+  # and so is switching back. See api/plimsoll/auth.py.
+  - name: AUTH_MODE
+    value: observe
+  # The issuer is the PUBLIC URL (what Keycloak writes into tokens); the keys
+  # are fetched from the in-cluster service, allowed by
+  # allow-api-to-keycloak-egress in k8s/base/networkpolicies.yaml.
+  - name: OIDC_ISSUER
+    value: http://keycloak.localtest.me/realms/plimsoll
+  - name: OIDC_JWKS_URL
+    value: http://keycloak.identity:8080/realms/plimsoll/protocol/openid-connect/certs
+  - name: OIDC_AUDIENCE
+    value: plimsoll-api
 
 readinessProbe:
   httpGet:

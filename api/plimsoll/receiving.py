@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify
 
 from . import db
 from .conventions import page, paginate
+from .auth import requires
 from .idempotency import idempotent
 
 bp = Blueprint("receiving", __name__)
@@ -38,6 +39,7 @@ def receipt(receipt_id):
 
 
 @bp.route("/receipts/<receipt_id>/receive", methods=["POST"])
+@requires("operator")
 @idempotent
 def receive(receipt_id):
     """Goods arrive against an expected receipt line."""

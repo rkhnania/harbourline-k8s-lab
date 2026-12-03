@@ -98,7 +98,17 @@ SPEC = {
             _obj((), carrier=_STR, actor=_STR), [_path_param("order_id")]),
         "/openapi.json": _get("This document", "platform"),
     },
+    "security": [{"keycloak": []}, {}],
     "components": {
+        "securitySchemes": {
+            "keycloak": {
+                "type": "http", "scheme": "bearer", "bearerFormat": "JWT",
+                "description": ("Access token from Keycloak, realm plimsoll, audience plimsoll-api. "
+                                "Verbs need the realm role `operator` (or a role that includes it). "
+                                "Optional while AUTH_MODE=observe; required under enforce, where "
+                                "/health and /v1/openapi.json stay public."),
+            },
+        },
         "schemas": {
             "Error": _obj(("error",), error=_STR, constraint=_STR, request_id=_STR),
         },

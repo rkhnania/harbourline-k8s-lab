@@ -42,12 +42,20 @@ def actor():
     no record of the session anywhere. The ledger's actor column is the only
     durable trace, which is why it is NOT NULL.
 
-    Self-declared until identity lands (roadmap R0.4): then it comes from the
-    verified token, not from the request body.
+    With a verified token (R0.4) the actor is the token's user - a body or
+    header can no longer claim to be someone else. A machine client such as
+    Deck may still name the operator it acts for; the ledger then records both
+    (client/plimsoll-deck:deck/gun-7/ramsin). Without a token - AUTH_MODE off,
+    or observe with an anonymous caller - it is self-declared, as before.
     """
-    return (request.get_json(silent=True) or {}).get("actor") or request.headers.get(
-        "X-Plimsoll-Actor", f"api/{socket.gethostname()}"
-    )
+    from . import auth
+
+    claimed = (request.get_json(silent=True) or {}).get("actor") or request.headers.get(
+        "X-Plimsoll-Actor")
+    identity = auth.current()
+    if identity is not None:
+        return identity.actor(claimed)
+    return claimed or f"api/{socket.gethostname()}"
 
 
 def body():

@@ -3,12 +3,14 @@
 from flask import Blueprint, jsonify
 
 from . import db
+from .auth import requires
 from .idempotency import idempotent
 
 bp = Blueprint("fulfilment", __name__)
 
 
 @bp.route("/orders/<order_id>/pick", methods=["POST"])
+@requires("operator")
 @idempotent
 def pick(order_id):
     """Pick an order line, allocating across locations.
@@ -88,6 +90,7 @@ def pick(order_id):
 
 
 @bp.route("/orders/<order_id>/dispatch", methods=["POST"])
+@requires("operator")
 @idempotent
 def dispatch(order_id):
     """Ship a fully picked order. This is the only verb that removes stock."""

@@ -35,12 +35,13 @@ home instead of growing one file:
 
 and the cross-cutting pieces: db (connection, actor), errors (constraint
 refusals as 409/400), conventions (request ids, pagination), idempotency
-(Idempotency-Key on the verbs), openapi (the published spec).
+(Idempotency-Key on the verbs), openapi (the published spec), auth (OIDC
+tokens from Keycloak: off / observe / enforce).
 """
 
 from flask import Flask
 
-from . import conventions, errors, fulfilment, inventory, openapi, orders, platform, receiving
+from . import auth, conventions, errors, fulfilment, inventory, openapi, orders, platform, receiving
 
 DOMAINS = (platform, inventory, receiving, orders, fulfilment)
 
@@ -59,6 +60,7 @@ def create_app():
     app = Flask(__name__)
     errors.register(app)
     conventions.register(app)
+    auth.register(app)
     for module in DOMAINS:
         app.register_blueprint(module.bp)
         app.register_blueprint(module.bp, url_prefix="/v1", name=f"{module.bp.name}_v1")
