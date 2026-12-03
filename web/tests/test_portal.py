@@ -30,8 +30,11 @@ problems=[]; log=[]
 def ok(c,msg):
     (log if c else problems).append(("PASS " if c else "FAIL ")+msg)
 
-async def watch(page,tag):
-    page.on("console", lambda m: m.type=="error" and problems.append(f"FAIL [{tag}] console: {m.text}"))
+async def watch(page,tag,allow=()):
+    # allow: console text a test provokes on purpose (the 401 the gate test
+    # returns is logged by Chromium as a failed resource) - nothing else.
+    page.on("console", lambda m: m.type=="error" and not any(a in m.text for a in allow)
+            and problems.append(f"FAIL [{tag}] console: {m.text}"))
     page.on("pageerror", lambda e: problems.append(f"FAIL [{tag}] pageerror: {e}"))
 
 async def overflow(page): return await page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
@@ -62,7 +65,7 @@ async def signin_suite(b):
     seen = {}
     ctx = await b.new_context(viewport={"width": 1440, "height": 900})
     await ctx.add_init_script('window.PLIMSOLL_OIDC = {issuer: "http://kc.test/realms/plimsoll", clientId: "plimsoll-portal"};')
-    page = await ctx.new_page(); await watch(page, "signin")
+    page = await ctx.new_page(); await watch(page, "signin", allow=("status of 401",))
 
     async def keycloak(route):
         url = urlparse(route.request.url); q = parse_qs(url.query)
@@ -90,16 +93,22 @@ async def signin_suite(b):
     page.on("request", lambda r: "/api/" in r.url and api_auth.append(r.headers.get("authorization", "")))
 
     await page.goto(BASE + "__reset"); await page.goto(BASE + "#stock")
-    await page.wait_for_selector("#stock-q")
+    await page.wait_for_selector("#gate:not([hidden])")
     ok(await page.evaluate("[...sha256(new TextEncoder().encode('abc'))].map(b => b.toString(16).padStart(2,'0')).join('')")
        == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
        "sign-in: SHA-256 matches the NIST 'abc' vector")
     ok(await page.evaluate("[...sha256(new Uint8Array(0))].map(b => b.toString(16).padStart(2,'0')).join('')")
        == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
        "sign-in: SHA-256 matches the empty-input vector")
-    ok(await page.is_visible("#signin"), "sign-in: button shown when not signed in")
+    # R0.4d: signed out, with Keycloak configured, the gate is all there is.
+    await page.wait_for_timeout(400)
+    ok(await page.is_visible("#gate .gate-btn") and not await page.is_visible(".app"),
+       "gate: signed out shows the sign-in screen, not the app")
+    ok(api_auth == [], f"gate: no API calls while signed out ({len(api_auth)} made)")
+    ok(await page.evaluate("document.activeElement.classList.contains('gate-btn')"), "gate: sign-in button has focus")
+    await snap(page, "signin-gate")
 
-    await page.click("#signin")
+    await page.click("#gate .gate-btn")
     await page.wait_for_function("document.querySelector('#operator').classList.contains('signed')")
     a = seen.get("auth", {})
     ok(a.get("code_challenge_method") == "S256" and len(a.get("code_challenge", "")) == 43,
@@ -111,6 +120,7 @@ async def signin_suite(b):
     chip = await page.inner_text("#operator")
     ok("ramsin" in chip and "Admin" in chip, f"sign-in: chip shows user and top role ({chip.split()[0:3]})")
     ok(not await page.is_visible("#signin"), "sign-in: button hidden once signed in")
+    ok(not await page.is_visible("#gate") and await page.is_visible("#stock-q"), "gate: gone once signed in, app shown")
     await page.click("[data-action=refresh]"); await page.wait_for_timeout(600)
     ok(api_auth and api_auth[-1].startswith("Bearer "), "sign-in: API calls carry the bearer token")
     await snap(page, "signin-signed-in")
@@ -121,15 +131,41 @@ async def signin_suite(b):
     ok("Who's operating" not in await page.inner_text("dialog#modal"), "sign-in: no operator prompt when signed in")
     await page.keyboard.press("Escape")
 
+    # A 401 mid-session (token revoked, Keycloak restarted) returns to the gate
+    # and drops the tokens - retrying could never succeed.
+    async def unauthorised(route):
+        await route.fulfill(status=401, json={"error": "authentication required", "auth": "invalid"},
+                            headers={"WWW-Authenticate": "Bearer"})
+    await page.route("**/api/stock*", unauthorised)
+    await page.click("[data-action=refresh]")
+    await page.wait_for_selector("#gate:not([hidden])")
+    ok("session has ended" in (await page.inner_text("#gate-msg")).lower(), "gate: a 401 ends the session with a message")
+    ok(not await page.evaluate("sessionStorage.getItem('plimsoll.tokens')"), "gate: a 401 removes the tokens")
+    await page.unroute("**/api/stock*", unauthorised)
+    await page.click("#gate .gate-btn")
+    await page.wait_for_function("document.querySelector('#operator').classList.contains('signed')")
+    ok(await page.is_visible("#stock-q"), "gate: signing in again returns to the same view")
+
     # A callback whose state does not match this tab is refused unread.
     seen.pop("token", None)
     await page.goto(BASE + "?state=forged&code=stolen"); await page.wait_for_timeout(500)
     ok("token" not in seen, "sign-in: forged callback state is refused before any token request")
 
     await page.click("#operator"); await page.wait_for_selector("dialog#modal[open]")
-    await page.click("#modal-ok"); await page.wait_for_selector("#signin:not([hidden])")
+    await page.click("#modal-ok"); await page.wait_for_selector("#gate:not([hidden])")
     ok(seen.get("logout", {}).get("post_logout_redirect_uri") == BASE, "sign-out: Keycloak logout with redirect back")
     ok(not await page.evaluate("sessionStorage.getItem('plimsoll.tokens')"), "sign-out: tokens removed from the tab")
+    await ctx.close()
+
+    # The gate on a phone: no sideways scroll, button within thumb reach.
+    ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    await ctx.add_init_script('window.PLIMSOLL_OIDC = {issuer: "http://kc.test/realms/plimsoll", clientId: "plimsoll-portal"};')
+    page = await ctx.new_page(); await watch(page, "gate-phone")
+    await page.goto(BASE + "#overview"); await page.wait_for_selector("#gate:not([hidden])")
+    ok(await overflow(page) <= 0, "gate: no horizontal overflow at 390px")
+    box = await page.locator("#gate .gate-btn").bounding_box()
+    ok(box and box["height"] >= 44 and box["y"] + box["height"] <= 844, "gate: 44px button visible without scrolling on a phone")
+    await snap(page, "signin-gate-phone")
     await ctx.close()
 
     # No Keycloak beside this host (e.g. the mock on 127.0.0.1): no button, old flow intact.

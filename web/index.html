@@ -187,6 +187,22 @@ button{font:inherit}
 .operator.signed .avatar{background:var(--brand-grad);color:#fff}
 .signin{height:40px;padding:0 16px;gap:8px}
 
+/* Sign-in gate (R0.4d). With Keycloak beside this host nothing renders - and
+   nothing is fetched - until someone signs in. Navy ground, the sidebar's
+   colour, so the gate reads as the same building's front door. */
+body.gated .app{display:none}
+.gate{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px;
+  background:radial-gradient(120% 80% at 50% 0%,var(--navy-700) 0%,var(--navy-900) 55%,var(--navy-950) 100%)}
+.gate-card{width:100%;max-width:400px;background:var(--surface);color:var(--ink);border-radius:var(--r-lg);
+  box-shadow:var(--shadow-3);padding:36px 28px 26px;display:grid;gap:14px;justify-items:center;text-align:center}
+.gate-card .mark{width:56px;height:56px;border-radius:15px}
+.gate-card .mark svg{width:40px;height:40px}
+.gate-prod{margin:4px 0 0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.gate-card h1{margin:0;font-size:22px;line-height:1.25;text-wrap:balance}
+.gate-msg{margin:0;color:var(--ink-2);font-size:14px;line-height:1.55;max-width:34ch}
+.gate-card .gate-btn{width:100%;height:46px;justify-content:center;gap:8px;margin-top:6px;font-size:15px}
+.gate-foot{margin:6px 0 0;font-size:12px;color:var(--faint)}
+
 .view{padding:28px 32px 40px;max-width:1380px;width:100%}
 .view:focus{outline:none}
 .enter>*{animation:rise .32s cubic-bezier(.2,.8,.2,1) both}
@@ -608,6 +624,17 @@ dialog#modal::backdrop{background:rgba(6,17,29,.55);backdrop-filter:blur(3px)}
   <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.3l-1.9-5.5-5.6-1.9L10.1 9 12 3.5Z"/></symbol>
 </defs></svg>
 
+<div id="gate" class="gate" hidden>
+  <section class="gate-card" aria-labelledby="gate-title">
+    <span class="mark" data-logo></span>
+    <p class="gate-prod">Harbourline Logistics · Plimsoll WMS</p>
+    <h1 id="gate-title">Sign in to the warehouse</h1>
+    <p class="gate-msg" id="gate-msg">Stock, orders and the ledger open once you sign in. Every movement you make is recorded against your account.</p>
+    <button class="btn btn-primary gate-btn" type="button" data-action="signin"><svg class="ic" aria-hidden="true"><use href="#i-user"></use></svg><span>Sign in</span></button>
+    <p class="gate-foot">Single sign-on by Keycloak</p>
+  </section>
+</div>
+
 <div class="app">
   <aside class="sidebar" aria-label="Plimsoll navigation">
     <a class="brand" href="#overview" aria-label="Harbourline Logistics — Plimsoll home">
@@ -898,7 +925,7 @@ const auth = {
   async accessToken() {
     if (!this.tokens || !OIDC) return null;
     if (Date.now() < this.tokens.expires_at - 30000) return this.tokens.access_token;
-    if (!this.tokens.refresh_token) { this.clear(); renderOperator(); return null; }
+    if (!this.tokens.refresh_token) { this.clear(); gate.show(SESSION_ENDED); return null; }
     try {
       const r = await fetch(this.endpoint("token"), { method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -907,8 +934,7 @@ const auth = {
       if (!r.ok) throw new Error();
       this.save(await r.json()); return this.tokens.access_token;
     } catch {
-      this.clear(); renderOperator();
-      toast("error", "Session ended", "Sign in again to keep your name on the ledger.");
+      this.clear(); gate.show(SESSION_ENDED);
       return null;
     }
   },
@@ -922,6 +948,24 @@ const auth = {
   },
 };
 const cap = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+
+// The sign-in gate (R0.4d). Core and Insight refuse anonymous calls, so a
+// signed-out Portal could only show errors; it shows this instead, and makes
+// no API calls while it is up. Not a security boundary - Core is - but the
+// honest front door to one.
+const gate = {
+  on: false,
+  show(msg) {
+    this.on = true;
+    if (msg) $("#gate-msg").textContent = msg;
+    document.body.classList.add("gated");
+    $("#gate").hidden = false;
+    $("#view").innerHTML = "";                 // nothing from the last session stays on screen
+    if ($("#modal").open) $("#modal").close();
+    $("#gate .gate-btn").focus();
+  },
+};
+const SESSION_ENDED = "Your session has ended. Sign in again to carry on - nothing you saved is lost.";
 
 // --------------------------------------------------------------------- api
 class ApiError extends Error {
@@ -952,6 +996,9 @@ async function request(path, opts = {}) {
     throw new ApiError("Plimsoll Core is unreachable — check the connection and try again.", null, 0);
   }
   const body = await r.json().catch(() => null);
+  // 401: the token is gone, expired past refresh, or was revoked in Keycloak.
+  // Retrying cannot help; signing in again can.
+  if (r.status === 401 && OIDC) { auth.clear(); gate.show(SESSION_ENDED); }
   if (!r.ok) throw new ApiError(explain(body, r.status, path), body, r.status);
   return body;
 }
@@ -1059,7 +1106,10 @@ async function editOperator(required) {
   if (name) toast("success", `Operating as ${name}`, `Movements will be recorded as portal/${name}.`);
   return name;
 }
-const ensureOperator = async () => !!auth.user() || !!operator || !!(await editOperator(true));
+// With Keycloak the actor is the verified user, never a typed name: Core
+// takes it from the token. The typed operator remains only for a Portal with
+// no identity provider beside it (another host, the UI tests).
+const ensureOperator = async () => OIDC ? !!auth.user() : (!!operator || !!(await editOperator(true)));
 
 async function accountMenu() {
   const u = auth.user();
@@ -1510,6 +1560,7 @@ async function renderView({ quiet = false } = {}) {
 }
 
 function route() {
+  if (gate.on) return Promise.resolve();
   const name = location.hash.replace(/^#\/?/, "");
   current = views[name] ? name : "overview";
   $$(".nav-btn").forEach(a => a.dataset.route === current ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
@@ -1522,6 +1573,7 @@ function route() {
 // Counts, integrity and host only. Never repaints the view, so a background
 // refresh cannot wipe a quantity someone is halfway through typing.
 async function refreshMeta() {
+  if (gate.on) return;
   const [orders, receipts, rec, health] = await Promise.allSettled([
     get("/api/orders"), get("/api/receipts"), get("/reports/reconciliation"), get("/api/health")]);
   const setCount = (r, n) => { const el = $(`.nav-btn[data-route="${r}"] .count`); el.textContent = n; el.hidden = !n;
@@ -1714,8 +1766,10 @@ $("#favicon").href = "data:image/svg+xml," + encodeURIComponent(
 
 window.addEventListener("hashchange", () => { window.scrollTo(0, 0); route().then(() => $("#view").focus({ preventScroll: true })); });
 // A return from Keycloak (?code=...) is redeemed before anything is fetched,
-// so the first requests already carry the token.
+// so the first requests already carry the token. Signed out, with Keycloak
+// beside this host, the gate is all there is.
 (OIDC ? auth.completeLogin() : Promise.resolve()).finally(() => {
+  if (OIDC && !auth.user()) return void gate.show();
   renderOperator();
   route();
   refreshMeta();

@@ -17,8 +17,11 @@ set -euo pipefail
 CTX="${CTX:-kind-harbourline}"
 SINCE="${SINCE:-30m}"
 
+# --tail=100000, not -1: with a label selector kubectl treats -1 as "unset"
+# and silently returns the last 10 lines per pod - all health probes, which
+# are filtered out below, so whole callers vanish from the report (3 Dec).
 out=$(kubectl --context "$CTX" -n harbourline logs -l app=harbourline-api \
-        --since="$SINCE" --tail=-1 --max-log-requests=10 2>/dev/null \
+        --since="$SINCE" --tail=100000 --max-log-requests=10 2>/dev/null \
   | awk -F'"' '/ auth=/ && $6 !~ /kube-probe/ && $2 !~ /health/ {
       split($6, ua, " "); who = ua[1]
       if (who ~ /^Python-urllib/) who = "Deck (" who ")"

@@ -181,7 +181,9 @@ keycloak-seal: ## Generate + seal Keycloak's DB and admin passwords (never displ
 
 keycloak-status: ## Keycloak rollout, and the realm's OIDC issuer as browsers see it
 	@$(K) -n identity rollout status deploy/keycloak --timeout=300s
-	@curl -s http://keycloak.localtest.me/realms/plimsoll/.well-known/openid-configuration \
+	@# --retry: the rollout reports Available a few seconds before the ingress
+	@# routes to the new pod, and the first answer is an empty 503.
+	@curl -sf --retry 10 --retry-delay 3 --retry-connrefused http://keycloak.localtest.me/realms/plimsoll/.well-known/openid-configuration \
 	  | python3 -c 'import sys,json; d=json.load(sys.stdin); print("issuer:", d["issuer"]); print("jwks:  ", d["jwks_uri"])'
 
 keycloak-user: ## Create a user with one role. make keycloak-user KC_USER=ramsin KC_ROLE=admin

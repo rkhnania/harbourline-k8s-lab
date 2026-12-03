@@ -105,8 +105,8 @@ SPEC = {
                 "type": "http", "scheme": "bearer", "bearerFormat": "JWT",
                 "description": ("Access token from Keycloak, realm plimsoll, audience plimsoll-api. "
                                 "Verbs need the realm role `operator` (or a role that includes it). "
-                                "Optional while AUTH_MODE=observe; required under enforce, where "
-                                "/health and /v1/openapi.json stay public."),
+                                "Required (AUTH_MODE=enforce, since R0.4d): a missing or invalid token is "
+                                "401, a missing role 403. /health and /v1/openapi.json stay public."),
             },
         },
         "schemas": {

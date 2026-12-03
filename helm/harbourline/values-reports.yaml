@@ -21,9 +21,10 @@ env:
   - name: PYTHONDONTWRITEBYTECODE
     value: "1"
   # Insight checks tokens exactly as Core does (R0.4d; reports/auth.py is
-  # Core's module). Observe first: verified, logged, nothing refused.
+  # Core's module). Enforce: every report needs a valid token; /health stays
+  # public for the probes. observe is the way back.
   - name: AUTH_MODE
-    value: "observe"
+    value: "enforce"
   - name: OIDC_ISSUER
     value: "http://keycloak.localtest.me/realms/plimsoll"
   - name: OIDC_JWKS_URL
