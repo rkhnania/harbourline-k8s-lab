@@ -37,7 +37,7 @@ printf '%s\n' "$PW" | kubectl --context "$CTX" -n identity exec -i deploy/keyclo
   C="--config /tmp/kcadm-$$.config"
   trap "rm -f /tmp/kcadm-$$.config" EXIT
   $K config credentials $C --server http://localhost:8080 --realm master \
-     --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null
+     --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null 2>&1
   if $K get users $C -r plimsoll -q exact=true -q username="$1" --fields id | grep -q "\"id\""; then
     echo "user $1 exists - updating password and adding role $2"
   else

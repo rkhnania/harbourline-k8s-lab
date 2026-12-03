@@ -23,7 +23,7 @@ secret=$(kubectl --context "$CTX" -n identity exec deploy/keycloak -- sh -c '
   K=/opt/keycloak/bin/kcadm.sh; C="--config /tmp/kcadm-$$.config"
   trap "rm -f /tmp/kcadm-$$.config" EXIT
   $K config credentials $C --server http://localhost:8080 --realm master \
-     --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null
+     --user admin --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null 2>&1
   id=$($K get clients $C -r plimsoll -q clientId=plimsoll-deck --fields id --format csv --noquotes)
   $K get "clients/$id/client-secret" $C -r plimsoll --fields value --format csv --noquotes')
 
