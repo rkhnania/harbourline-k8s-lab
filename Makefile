@@ -19,7 +19,7 @@ K = kubectl --context $(CTX)
 
 .PHONY: help status apps sync pve-seal pve-verify pve-logs pve-targets \
         pve-restart deck-why render schema smoke test-api test-deck test-reports test-web test-migrations migrations \
-        waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password
+        waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password auth-check
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -186,6 +186,9 @@ keycloak-status: ## Keycloak rollout, and the realm's OIDC issuer as browsers se
 
 keycloak-user: ## Create a user with one role. make keycloak-user KC_USER=ramsin KC_ROLE=admin
 	@bash scripts/keycloak-user.sh
+
+auth-check: ## Prove Core verifies live Keycloak tokens (prints verdicts only, never the token)
+	@bash scripts/auth-check.sh
 
 keycloak-admin-password: ## Copy the Keycloak admin password to the Windows clipboard (never printed)
 	@$(K) -n identity get secret keycloak-secrets -o jsonpath='{.data.ADMIN_PASSWORD}' \
