@@ -7,14 +7,69 @@
 views.inbound = {
   title: "Inbound", sub: "Receive goods against expected loads",
   async load() {
-    const [list, skus] = await Promise.all([get("/api/receipts"), skuMap()]);
+    const [list, skus, stock, locs] = await Promise.all([get("/api/receipts"), skuMap(), get("/api/stock"), locList()]);
     const details = await Promise.all(list.map(r => get(`/api/receipts/${encodeURIComponent(r.id)}`)));
-    return { list, details, skus };
+    return { list, details, skus, stock, locs };
+  },
+
+  // Where received stock should go. The rules a putaway supervisor would
+  // give, in order - and never more than a location has room for (the
+  // database refuses overfill since migration 003, so a plan that ignored
+  // capacity would only produce refusals):
+  //   1. the pick face already holding this SKU - saves a replenishment trip
+  //   2. bulk already holding this SKU - keeps it together, most room first
+  //   3. any other bulk location, most room first
+  // Dangerous goods are kept apart: a hazardous SKU only goes where nothing
+  // else is stored, and ordinary goods never go in with hazardous ones.
+  // One shared view of free space across all lines, so two lots are never
+  // planned into the same space. A plan, not a reservation: Core decides.
+  putawayPlan(stock, locs, skus) {
+    const total = {}, holds = {};
+    stock.lines.filter(l => l.qty > 0).forEach(l => {
+      total[l.location] = (total[l.location] || 0) + l.qty; (holds[l.location] ||= new Set()).add(l.sku); });
+    const free = {}; locs.forEach(l => { free[l.code] = Math.max(0, l.capacity - (total[l.code] || 0)); });
+    const isHaz = sku => !!(skus[sku] || {}).hazard_class;
+    const hazAt = code => [...(holds[code] || [])].some(isHaz);
+    const okFor = (sku, code) => { const others = [...(holds[code] || [])].filter(x => x !== sku);
+      return isHaz(sku) ? others.length === 0 : !hazAt(code); };
+    const zoneOf = Object.fromEntries(locs.map(l => [l.code, l.zone]));
+    return stock.lines.filter(l => l.zone === "RECV" && l.qty > 0).map(l => {
+      const has = code => (holds[code] || new Set()).has(l.sku);
+      const byRoom = (a, b) => free[b] - free[a];
+      const tiers = [
+        ["pick face", locs.filter(x => x.zone === "PICK" && has(x.code)).map(x => x.code)],
+        ["with this SKU", locs.filter(x => x.zone === "BULK" && has(x.code)).map(x => x.code).sort(byRoom)],
+        ["bulk", locs.filter(x => x.zone === "BULK" && !has(x.code)).map(x => x.code).sort(byRoom)],
+      ];
+      let need = l.qty; const to = [];
+      for (const [why, codes] of tiers) for (const code of codes) {
+        if (need <= 0) break;
+        if (!free[code] || !okFor(l.sku, code)) continue;
+        const take = Math.min(need, free[code]);
+        to.push({ loc: code, qty: take, why }); free[code] -= take; need -= take;
+        (holds[code] ||= new Set()).add(l.sku);
+      }
+      return { sku: l.sku, from: l.location, qty: l.qty, to, short: need, zone: zoneOf[l.location] };
+    });
   },
   paint(d) {
-    if (!d.details.length) return `<section class="card">${emptyState("inbound", "info", "No inbound loads",
+    const plan = this.putawayPlan(d.stock, d.locs, d.skus);
+    const waiting = plan.length ? `<section class="card putaway" id="putaway">
+        <div class="card-head"><div><h2>Waiting to be put away</h2>
+          <div class="sub">${plural(plan.reduce((n, x) => n + x.qty, 0), "unit")} in the receiving bays · suggested by room, SKU and dangerous-goods rules</div></div></div>
+        <ul class="pa-list">${plan.map(x => { const s = d.skus[x.sku] || {}, first = x.to[0];
+          return `<li>
+            <div class="pa-item"><div class="sku">${esc(x.sku)}${haz(s.hazard_class)}</div><div class="desc">${esc(s.description || "")}</div></div>
+            <div class="pa-from"><span class="loc">${esc(x.from)}</span><b>${fmt(x.qty)}</b></div>
+            <div class="pa-to">${x.to.map(t => `<span class="pa-chip"><span class="loc">${esc(t.loc)}</span> ×${fmt(t.qty)} <small>${esc(t.why)}</small></span>`).join("")}
+              ${x.short ? `<span class="pa-short">${ic("alert")}No room for ${fmt(x.short)}</span>` : ""}</div>
+            <div class="pa-act">${first ? `<button type="button" class="btn btn-primary btn-sm" data-action="move" data-sku="${esc(x.sku)}" data-loc="${esc(x.from)}"
+                data-qty="${x.qty}" data-to="${esc(first.loc)}" data-default="${first.qty}">${ic("move")}Put away</button>` : ""}</div>
+          </li>`; }).join("")}</ul>
+      </section>` : "";
+    if (!d.details.length) return waiting + `<section class="card">${emptyState("inbound", "info", "No inbound loads",
       "When a carrier books a delivery it appears here, ready to receive line by line.")}</section>`;
-    return `<div class="stack">${d.details.map(r => {
+    return `<div class="stack">${waiting}${d.details.map(r => {
       const exp = r.lines.reduce((n, l) => n + l.qty_expected, 0);
       const got = r.lines.reduce((n, l) => n + l.qty_received, 0);
       const p = pct(got, exp);
@@ -39,8 +94,7 @@ views.inbound = {
                    <button type="button" class="btn btn-primary btn-sm" data-action="receive" data-id="${esc(r.id)}" data-line="${l.line_no}" data-max="${left}">${ic("check")}Receive</button></span>`
                 : `<span class="done">${ic("check")}Fully received</span>`}</td>
             </tr>`; }).join("")}</tbody></table></div>
-        ${got > 0 ? `<div class="doc-foot"><span class="hint">${ic("move")}Received stock lands in <span class="loc">RECV-01</span> — put it away from the Stock view.</span>
-          <a class="btn btn-secondary btn-sm" href="#stock">${ic("stock")}Go to stock</a></div>` : ""}
+        ${got > 0 ? `<div class="doc-foot"><span class="hint">${ic("move")}Received stock lands in <span class="loc">RECV-01</span> — see <b>Waiting to be put away</b> above.</span></div>` : ""}
       </article>`; }).join("")}</div>`;
   },
 };

@@ -289,6 +289,16 @@ dialog.palette::backdrop{background:rgba(6,17,29,.55);backdrop-filter:blur(3px)}
 .pal-foot{display:flex;gap:16px;padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--faint)}
 .flash{animation:flash 1.6s ease}
 
+/* Inbound putaway suggestions (5 Dec) */
+.pa-list{list-style:none;margin:0;padding:4px 20px 10px}
+.pa-list li{display:grid;grid-template-columns:minmax(160px,1.1fr) 120px minmax(0,2fr) auto;gap:10px 18px;align-items:center;padding:12px 0}
+.pa-list li:not(:last-child){border-bottom:1px solid var(--line)}
+.pa-from{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.pa-to{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.pa-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line);font-size:12.5px;font-variant-numeric:tabular-nums}
+.pa-chip small{color:var(--muted);font-size:11px;margin-left:2px}
+.pa-short{display:inline-flex;align-items:center;gap:5px;color:var(--bad);font-size:12.5px;font-weight:600}
+.pa-short .ic{width:14px;height:14px}
 /* Slice 2 (5 Dec): SKU panel, pick plans, ledger range + export */
 button.sku-open{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;border-bottom:1px dashed var(--line-strong)}
 button.sku-open:hover{color:var(--primary);border-bottom-color:currentColor}
@@ -604,6 +614,8 @@ dialog#modal::backdrop{background:rgba(6,17,29,.55);backdrop-filter:blur(3px)}
 /* Phone: a thumb-reachable bottom bar. Warehouse staff use handhelds. */
 @media (max-width:719px){
   .find-btn{min-width:0;width:40px;padding:0;justify-content:center}
+  .pa-list li{grid-template-columns:minmax(0,1fr) auto}
+  .pa-to{grid-column:1 / -1}
   dialog.drawer{width:100%;height:92%;margin:auto 0 0;border-radius:18px 18px 0 0;animation:sheet .22s ease}
   .ledger-tools{margin-left:0;width:100%}
   .k-spark{flex-direction:column;align-items:flex-start;gap:8px}

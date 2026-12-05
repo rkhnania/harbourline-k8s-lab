@@ -279,6 +279,34 @@ async def capacity_suite(b):
     await snap(page, "capacity-overview", full_page=True)
     await ctx.close()
 
+
+# --------------------------------------- putaway suggestions (5 Dec): room, SKU, dangerous goods
+async def putaway_suite(b):
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900})
+    await ctx.add_init_script("localStorage.setItem('plimsoll.operator', 'Ramsin')")
+    page = await ctx.new_page(); await watch(page, "putaway")
+    await page.goto(BASE + "__reset"); await page.goto(BASE + "#inbound"); await page.wait_for_selector('[data-action="receive"]')
+    ok(await page.locator("#putaway").count() == 0, "putaway: no panel while the receiving bays are empty")
+    await page.locator('[data-action="receive"]').first.click(); await page.wait_for_selector("#putaway .pa-chip")
+    chips = [" ".join(c.split()) for c in await page.locator("#putaway li:first-child .pa-chip").all_inner_texts()]
+    # 300 cartons: pick face B-01-02 has room for 80, bulk A-01-02 (holds this SKU) 200,
+    # then the roomiest bulk WITHOUT dangerous goods - A-01-01, not A-02-01 (lithium cells).
+    ok(chips == ["B-01-02 ×80 pick face", "A-01-02 ×200 with this SKU", "A-01-01 ×20 bulk"], f"putaway: face, then bulk with the SKU, then roomiest safe bulk ({chips})")
+    await page.click('#putaway [data-action="move"]'); await page.wait_for_selector("dialog#modal[open]")
+    ok(await page.input_value('dialog#modal select[name="to"]') == "B-01-02" and await page.input_value('dialog#modal input[name="qty"]') == "80",
+       "putaway: Put away opens the move with the first suggestion")
+    await page.click("#modal-ok"); await page.wait_for_selector(".toast.success"); await page.wait_for_timeout(500)
+    chips = [" ".join(c.split()) for c in await page.locator("#putaway li:first-child .pa-chip").all_inner_texts()]
+    ok(chips[0].startswith("A-01-02 ×200"), f"putaway: the plan moves on to what is left ({chips[:1]})")
+    await snap(page, "putaway-inbound", full_page=True)
+    plan = await page.evaluate("""() => views.inbound.putawayPlan(
+        {lines: [{sku: 'DG', location: 'R', zone: 'RECV', qty: 50}, {sku: 'X', location: 'B1', zone: 'BULK', qty: 10}]},
+        [{code: 'R', zone: 'RECV', capacity: 100}, {code: 'B1', zone: 'BULK', capacity: 500}, {code: 'B2', zone: 'BULK', capacity: 30}],
+        {DG: {hazard_class: 'UN3480'}, X: {}})""")
+    ok(plan[0]["to"] == [{"loc": "B2", "qty": 30, "why": "bulk"}] and plan[0]["short"] == 20,
+       "putaway: dangerous goods never go in with other stock; a shortfall is said, not hidden")
+    await ctx.close()
+
 # ---------------------------------------------------------------- sign-in (R0.4c)
 def _b64url(b):
     import base64
@@ -537,6 +565,7 @@ async def main():
         await uplift_suite(b)
         await slice2_suite(b)
         await capacity_suite(b)
+        await putaway_suite(b)
         await signin_suite(b)
         await b.close()
     print("\n".join(log)); print("\n".join(problems) if problems else "\nNO PROBLEMS")
