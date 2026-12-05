@@ -6,7 +6,7 @@ replicaCount: 3
 
 image:
   repository: ghcr.io/rkhnania/harbourline-api
-  tag: "0451f13"
+  tag: "ade9f89"
 
 envFrom:
   - configMapRef:
