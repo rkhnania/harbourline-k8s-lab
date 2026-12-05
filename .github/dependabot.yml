@@ -1,0 +1,35 @@
+# Keeps every pinned dependency current by pull request (added 5 Dec 2026).
+#
+# The workflows pin each action to a full commit SHA with the version as a
+# comment - a tag can be moved, a SHA cannot. The cost of pinning is that
+# nothing updates itself; on 5 Dec the pins were three majors behind and every
+# run warned that they targeted Node 20. Dependabot understands the
+# "@<sha> # vX.Y.Z" form and raises a PR that updates both, so an upgrade is
+# a reviewed change that CI tests before it merges - never a silent drift.
+#
+# Weekly, Monday morning Sydney time, grouped per ecosystem so it is one PR
+# to review rather than one per package.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Australia/Sydney }
+    groups:
+      actions: { patterns: ["*"] }
+    commit-message: { prefix: "ci" }
+
+  - package-ecosystem: pip
+    directories: [/api, /reports, /deck, /web/tests]
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Australia/Sydney }
+    groups:
+      python: { patterns: ["*"] }
+    commit-message: { prefix: "deps" }
+
+  # Base images. The Dockerfiles say a digest pin plus Dependabot is the better
+  # answer to "apt-get upgrade breaks reproducibility" - this is half of it.
+  - package-ecosystem: docker
+    directories: [/api, /reports, /deck, /web]
+    schedule: { interval: weekly, day: monday, time: "07:00", timezone: Australia/Sydney }
+    groups:
+      images: { patterns: ["*"] }
+    commit-message: { prefix: "deps" }
