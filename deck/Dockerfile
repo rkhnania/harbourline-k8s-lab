@@ -1,6 +1,6 @@
 # Plimsoll Deck - RF gun gateway. Standard library only, so there is no
 # dependency stage and nothing to install.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # Apply the base image's outstanding security patches.
 #
