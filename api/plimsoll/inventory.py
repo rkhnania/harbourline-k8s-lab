@@ -1,9 +1,13 @@
 """Stock, master data reads, the movement ledger, and moves between locations."""
 
+import os
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
 from flask import Blueprint, jsonify, request
 
 from . import db
-from .conventions import page, paginate
+from .conventions import BadParameter, page, paginate
 from .auth import requires
 from .idempotency import idempotent
 
@@ -49,12 +53,58 @@ def locations():
         return jsonify(cur.fetchall())
 
 
+WAREHOUSE_TZ = os.getenv("WAREHOUSE_TZ", "Australia/Sydney")
+REASONS = {"RECEIPT", "PUTAWAY", "PICK", "DISPATCH", "ADJUST"}
+
+
+def _instant(name, raw, end_of_day=False):
+    """An ISO date or date-time from the query string, as an aware datetime.
+
+    A bare date is a day in the WAREHOUSE's time zone, not UTC: "since
+    2026-12-05" means from midnight in Sydney, which is 13:00 the day before
+    in UTC. For `until` a bare date includes that whole day, so a range of
+    since=D&until=D is one warehouse day - the way a person reads it.
+    """
+    try:
+        if len(raw) == 10:
+            d = date.fromisoformat(raw) + timedelta(days=1 if end_of_day else 0)
+            return datetime.combine(d, time.min, ZoneInfo(WAREHOUSE_TZ))
+        t = datetime.fromisoformat(raw)
+        return t if t.tzinfo else t.replace(tzinfo=ZoneInfo(WAREHOUSE_TZ))
+    except ValueError:
+        raise BadParameter(name, "must be an ISO date (2026-12-05) or date-time")
+
+
 @bp.route("/movements")
 def movements():
-    # Newest 50 by default, as before; ?limit= up to 500 and ?offset= to page.
+    """The ledger, newest first. Newest 50 by default; ?limit= up to 500 and
+    ?offset= to page. Optional filters, combinable (R0.5 Portal ledger, CSV
+    export and SKU panel):
+
+        sku=        one SKU
+        location=   either end of the movement
+        reason=     RECEIPT | PUTAWAY | PICK | DISPATCH | ADJUST
+        since=      inclusive; ISO date (warehouse day) or date-time
+        until=      exclusive for a date-time; a bare date includes that day
+    """
+    a = request.args
+    where, params = [], []
+    if a.get("sku"):
+        where.append("sku = %s"); params.append(a["sku"])
+    if a.get("location"):
+        where.append("(from_location = %s OR to_location = %s)"); params += [a["location"]] * 2
+    if a.get("reason"):
+        if a["reason"] not in REASONS:
+            raise BadParameter("reason", "must be one of " + ", ".join(sorted(REASONS)))
+        where.append("reason = %s"); params.append(a["reason"])
+    if a.get("since"):
+        where.append("occurred_at >= %s"); params.append(_instant("since", a["since"]))
+    if a.get("until"):
+        where.append("occurred_at < %s"); params.append(_instant("until", a["until"], end_of_day=True))
     sql, params = paginate(
-        "SELECT id, occurred_at, sku, from_location, to_location, qty, "
-        "reason, actor FROM movements ORDER BY id DESC", [], *page(default_limit=50))
+        "SELECT id, occurred_at, sku, from_location, to_location, qty, reason, actor "
+        "FROM movements" + (" WHERE " + " AND ".join(where) if where else "") +
+        " ORDER BY id DESC", params, *page(default_limit=50))
     with db.connect() as conn, conn.cursor() as cur:
         cur.execute(sql, params)
         return jsonify(cur.fetchall())

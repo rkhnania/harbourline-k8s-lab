@@ -74,7 +74,14 @@ SPEC = {
             {"name": "location", "in": "query", "schema": _STR}]),
         "/skus": _get("SKU master data", "inventory", _PAGE),
         "/locations": _get("Locations with zone and capacity", "inventory", _PAGE),
-        "/movements": _get("The ledger, newest first (default 50)", "inventory", _PAGE),
+        "/movements": _get("The ledger, newest first (default 50). since/until: ISO date "
+                           "(a warehouse day, Australia/Sydney) or date-time", "inventory", _PAGE + [
+            {"name": n, "in": "query", "schema": sch, "description": d} for n, sch, d in (
+                ("sku", _STR, "One SKU"),
+                ("location", _STR, "Either end of the movement"),
+                ("reason", {"type": "string", "enum": ["RECEIPT", "PUTAWAY", "PICK", "DISPATCH", "ADJUST"]}, "Movement type"),
+                ("since", _STR, "Inclusive"),
+                ("until", _STR, "Exclusive; a bare date includes that whole day"))]),
         "/putaway": _verb("Move stock between locations", "inventory", _obj(
             ("sku", "from", "to", "qty"), sku=_STR, **{"from": _STR, "to": _STR}, qty=_INT,
             actor=_STR)),

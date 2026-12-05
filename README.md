@@ -115,6 +115,14 @@ third party moves.
   **pick faces** lowest first, each with a one-click replenish from bulk.
 - **Search anywhere** (`Ctrl K` or `/`): SKUs, locations, orders and receipts,
   straight to the document.
+- **A panel per SKU**: every location it is in, its own 30-day history and its
+  latest movements, one click from any stock line.
+- **Pick lists**: each open order line says which locations to pick from, by
+  Core's own rule (pick face first, then the smallest bulk holding), allocated
+  oldest order first so two orders never claim the same units — and a
+  shortfall is shown before anyone walks to an empty bay.
+- **The ledger by period** (today / 7 / 30 days / all), paged from Core, and
+  **exported to CSV** in the browser with the same filters.
 - **Sign-in required.** Keycloak single sign-on (OIDC, PKCE): signed out, the
   Portal shows a sign-in screen and calls nothing. Every movement is written to
   the ledger as `user/<username>` — taken from the verified token, in the same
@@ -134,7 +142,7 @@ third party moves.
 ![Dark mode and tablet](docs/images/portal-dark-and-tablet.png)
 ![Phone](docs/images/portal-phone.png)
 
-**Tested in a browser on every push**: 117 checks in headless Chromium against a
+**Tested in a browser on every push**: 129 checks in headless Chromium against a
 stand-in for Core and Insight that mirrors their refusal bodies and date format
 — navigation, every warehouse verb, validation, the audit turning
 OUT-OF-BALANCE, dark mode, and no horizontal scrolling on any view at tablet or

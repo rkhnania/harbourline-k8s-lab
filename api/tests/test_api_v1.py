@@ -42,3 +42,59 @@ def test_bad_paging_parameters_are_a_400_not_a_500(client, wms):
         r = client.get("/v1/movements?" + qs)
         assert r.status_code == 400, qs
         assert r.get_json()["error"] == "invalid query parameter"
+
+
+# -------------------------------------------- ledger filters (Portal slice 2)
+
+import os
+
+import pytest
+
+
+@pytest.fixture
+def db():
+    """A raw connection, to back-date movements - there is (rightly) no API for it."""
+    import psycopg
+    conn = psycopg.connect(
+        f"host={os.environ['DB_HOST']} port={os.environ['DB_PORT']} user={os.environ['DB_USER']} "
+        f"password={os.environ['DB_PASSWORD']} dbname={os.environ['DB_NAME']} connect_timeout=3")
+    yield conn
+    conn.close()
+
+
+def _ids(client, qs):
+    r = client.get("/v1/movements?" + qs)
+    assert r.status_code == 200, (qs, r.get_json())
+    return {m["sku"] for m in r.get_json()}, len(r.get_json())
+
+
+def test_movements_filter_by_sku_location_and_reason(client, wms, db):
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO movements (sku, from_location, to_location, qty, reason, actor) "
+                    "VALUES ('TEST-A', 'BULK-1', 'PICK-1', 5, 'PUTAWAY', 't')")
+    db.commit()
+    assert _ids(client, "sku=TEST-A") == ({"TEST-A"}, 3)
+    assert _ids(client, "location=PICK-1")[1] == 2          # opening balance + the putaway INTO it
+    assert _ids(client, "location=BULK-1&reason=PUTAWAY")[1] == 1   # the putaway OUT of it
+    assert _ids(client, "sku=NOPE") == (set(), 0)
+
+
+def test_movements_since_until_are_warehouse_days(client, wms, db):
+    """A bare date is a Sydney day: 23:30 UTC on 4 Dec is 10:30 on 5 Dec in
+    Sydney, so it belongs to 5 Dec, and until=5 Dec includes all of 5 Dec."""
+    with db.cursor() as cur:
+        cur.execute("UPDATE movements SET occurred_at = '2026-11-01T00:00:00Z'")
+        cur.execute("INSERT INTO movements (sku, to_location, qty, reason, actor, occurred_at) "
+                    "VALUES ('TEST-B', 'RECV-01', 7, 'RECEIPT', 't', '2026-12-04T23:30:00Z')")
+    db.commit()
+    assert _ids(client, "since=2026-12-05")[1] == 1
+    assert _ids(client, "since=2026-12-05&until=2026-12-05")[1] == 1
+    assert _ids(client, "until=2026-12-04")[1] == 2           # only the November openings
+    assert _ids(client, "since=2026-12-04T23:00:00Z&until=2026-12-05T00:00:00Z")[1] == 1
+
+
+def test_movement_filters_refuse_what_they_cannot_read(client, wms):
+    for qs in ("reason=STOLEN", "since=yesterday", "until=2026-13-01"):
+        r = client.get("/v1/movements?" + qs)
+        assert r.status_code == 400, qs
+        assert r.get_json()["error"] == "invalid query parameter"

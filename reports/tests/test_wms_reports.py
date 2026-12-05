@@ -164,3 +164,11 @@ def test_daily_refuses_a_window_it_will_not_compute(client):
     for bad in ("0", "91", "-3", "x", "7.5"):
         r = client.get(f"/reports/daily?days={bad}")
         assert r.status_code == 400, bad
+
+
+def test_daily_for_one_sku_counts_only_that_sku(client, warehouse):
+    a = client.get("/reports/daily?days=2&sku=TEST-A").get_json()
+    b = client.get("/reports/daily?days=2&sku=TEST-B").get_json()
+    assert a["sku"] == "TEST-A"
+    assert a["days"][-1]["on_hand"] == 120 and b["days"][-1]["on_hand"] == 5
+    assert a["days"][-1]["put_away"] == 10 and b["days"][-1]["put_away"] == 0

@@ -77,7 +77,17 @@ class H(SimpleHTTPRequestHandler):
         if p=="/api/stock": return s.j(stock_lines(q.get("sku"),q.get("location")))
         if p=="/api/skus": return s.j(SKUS)
         if p=="/api/locations": return s.j(LOCS)
-        if p=="/api/movements": return s.j(list(reversed(S["moves"]))[:int(q.get("limit",50))])
+        if p=="/api/movements":
+            # Same filters as Core: sku, location (either end), reason, since/until (date = that day).
+            def day(v,end=False):
+                d=datetime.fromisoformat(v) if len(v)>10 else datetime.fromisoformat(v+"T00:00:00")+timedelta(days=1 if end else 0)
+                return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+            out=[m for m in reversed(S["moves"]) if (not q.get("sku") or m["sku"]==q["sku"])
+                 and (not q.get("location") or q["location"] in (m["from_location"],m["to_location"]))
+                 and (not q.get("reason") or m["reason"]==q["reason"])
+                 and (not q.get("since") or parsedate_to_datetime(m["occurred_at"])>=day(q["since"]))
+                 and (not q.get("until") or parsedate_to_datetime(m["occurred_at"])<day(q["until"],True))]
+            off=int(q.get("offset",0)); return s.j(out[off:off+int(q.get("limit",50))])
         if p=="/api/receipts": return s.j([{"id":r["id"],"carrier":r["carrier"],"status":r["status"],"arrived_at":r["arrived_at"],
              "expected":sum(l["qty_expected"] for l in r["lines"]),"received":sum(l["qty_received"] for l in r["lines"])} for r in S["receipts"].values()])
         if p.startswith("/api/receipts/"): r=S["receipts"].get(p.split("/")[3]); return s.j(r) if r else s.j({"error":"no such receipt"},404)
@@ -102,6 +112,7 @@ class H(SimpleHTTPRequestHandler):
             today=NOW.date(); first=today-timedelta(days=n-1); rows=[]; on=0
             per={}
             for m in S["moves"]:
+                if q.get("sku") and m["sku"]!=q["sku"]: continue
                 d=parsedate_to_datetime(m["occurred_at"]).date(); delta=(m["qty"] if m["to_location"] else 0)-(m["qty"] if m["from_location"] else 0)
                 if d<first: on+=delta; continue
                 r=per.setdefault(d,{"received":0,"put_away":0,"picked":0,"dispatched":0,"adjusted":0,"movements":0,"net":0})

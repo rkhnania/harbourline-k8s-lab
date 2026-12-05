@@ -181,13 +181,15 @@ def daily():
     It is the ledger's number, not the balance table's - when the two disagree,
     /reports/reconciliation is the report that says so.
 
-    ?days=N, 1..90, default 14.
+    ?days=N, 1..90, default 14. ?sku= narrows it to one SKU (the Portal's
+    SKU panel): the same arithmetic over that SKU's movements only.
     """
     from flask import request
     raw = request.args.get("days", "14")
     if not raw.isdigit() or not 1 <= int(raw) <= 90:
         return jsonify(error="days must be a whole number from 1 to 90"), 400
     days = int(raw)
+    sku = request.args.get("sku") or None
     try:
         with psycopg.connect(CONNINFO) as conn, conn.cursor() as cur:
             cur.execute("""
@@ -196,6 +198,7 @@ def daily():
                            CASE WHEN to_location   IS NOT NULL THEN qty ELSE 0 END
                          - CASE WHEN from_location IS NOT NULL THEN qty ELSE 0 END AS delta
                     FROM movements
+                    WHERE %(sku)s::text IS NULL OR sku = %(sku)s
                 ),
                 window_days AS (
                     SELECT generate_series(
@@ -225,13 +228,13 @@ def daily():
                          + sum(coalesce(p.net, 0)) OVER (ORDER BY w.day) AS on_hand
                 FROM window_days w LEFT JOIN per_day p ON p.day = w.day
                 ORDER BY w.day;
-            """, {"tz": WAREHOUSE_TZ, "days": days})
+            """, {"tz": WAREHOUSE_TZ, "days": days, "sku": sku})
             rows = [
                 {"date": r[0].isoformat(), "received": r[1], "put_away": r[2], "picked": r[3],
                  "dispatched": r[4], "adjusted": r[5], "movements": r[6], "on_hand": int(r[7])}
                 for r in cur.fetchall()
             ]
-        return jsonify(host=socket.gethostname(), tz=WAREHOUSE_TZ, days=rows)
+        return jsonify(host=socket.gethostname(), tz=WAREHOUSE_TZ, sku=sku, days=rows)
     except Exception as e:
         return jsonify(error=str(e)), 500
 

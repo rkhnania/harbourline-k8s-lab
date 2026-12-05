@@ -309,6 +309,37 @@ dialog.palette::backdrop{background:rgba(6,17,29,.55);backdrop-filter:blur(3px)}
 .pal-empty{padding:28px 16px;text-align:center;color:var(--muted);font-size:13.5px}
 .pal-foot{display:flex;gap:16px;padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--faint)}
 .flash{animation:flash 1.6s ease}
+
+/* Slice 2 (5 Dec): SKU panel, pick plans, ledger range + export */
+button.sku-open{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;border-bottom:1px dashed var(--line-strong)}
+button.sku-open:hover{color:var(--primary);border-bottom-color:currentColor}
+button.sku-open:focus-visible{box-shadow:var(--ring);border-radius:4px}
+dialog.drawer{margin:0 0 0 auto;height:100%;max-height:100%;width:480px;max-width:100vw;border:0;padding:0;
+  background:var(--surface);color:var(--ink);box-shadow:var(--shadow-3);animation:drawer .22s ease}
+dialog.drawer::backdrop{background:rgba(6,17,29,.45);backdrop-filter:blur(2px)}
+@keyframes drawer{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+.dr-head{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;gap:14px;padding:20px 20px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.dr-head h2{margin:0;font:700 16px var(--mono);letter-spacing:.01em}
+.dr-head p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.dr-head .icon-btn{margin-left:auto;flex:none}
+.dr-sec{padding:16px 20px;border-bottom:1px solid var(--line)}
+.dr-sec h3{margin:0 0 10px;font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.dr-total{display:flex;align-items:baseline;gap:8px;font-size:28px;font-weight:780;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.dr-total small{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0}
+.dr-locs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.dr-locs li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;font-size:13px}
+.dr-locs .q{font-weight:650;font-variant-numeric:tabular-nums;text-align:right}
+.dr-moves{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:13px}
+.dr-moves li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center}
+.dr-moves .f-ico{width:28px;height:28px;border-radius:8px}
+.dr-moves .f-ico .ic{width:14px;height:14px}
+.dr-moves .t{color:var(--faint);font-size:12px}
+#sku-trend{height:170px}
+.plan{margin-top:4px;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.plan .loc{font:650 11.5px var(--mono);color:var(--ink-2);background:var(--surface-3);padding:1px 6px;border-radius:5px}
+.plan.short{color:var(--bad);font-weight:600}
+.ledger-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-left:auto}
+.more{display:flex;justify-content:center;padding:14px}
 @keyframes flash{0%,40%{box-shadow:0 0 0 3px var(--primary)}100%{box-shadow:var(--shadow-1)}}
 
 /* tones - shared by pills, zone tags and icon tiles */
@@ -594,6 +625,8 @@ dialog#modal::backdrop{background:rgba(6,17,29,.55);backdrop-filter:blur(3px)}
 /* Phone: a thumb-reachable bottom bar. Warehouse staff use handhelds. */
 @media (max-width:719px){
   .find-btn{min-width:0;width:40px;padding:0;justify-content:center}
+  dialog.drawer{width:100%;height:92%;margin:auto 0 0;border-radius:18px 18px 0 0;animation:sheet .22s ease}
+  .ledger-tools{margin-left:0;width:100%}
   .k-spark{flex-direction:column;align-items:flex-start;gap:8px}
   .card-head:has(.seg){flex-wrap:wrap}
   .find-btn span,.find-btn kbd{display:none}
@@ -697,6 +730,8 @@ dialog#modal::backdrop{background:rgba(6,17,29,.55);backdrop-filter:blur(3px)}
   <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 4.8-9 4.8-9-4.8L12 3Z"/><path d="m3 12.2 9 4.8 9-4.8M3 16.6l9 4.8 9-4.8"/></symbol>
   <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.3l-1.9-5.5-5.6-1.9L10.1 9 12 3.5Z"/></symbol>
 </defs></svg>
+
+<dialog id="drawer" class="drawer" aria-labelledby="drawer-title"><div id="drawer-body"></div></dialog>
 
 <dialog id="palette" class="palette" aria-label="Search Plimsoll">
   <div class="pal-card">
@@ -1209,7 +1244,7 @@ async function accountMenu() {
 }
 
 // -------------------------------------------------------------------- views
-const ui = { stockZone: "ALL", stockQuery: "", hideEmpty: true, ledgerReason: "ALL", ledgerQuery: "", outTab: "open", trendDays: 14, focus: null };
+const ui = { stockZone: "ALL", stockQuery: "", hideEmpty: true, ledgerReason: "ALL", ledgerQuery: "", outTab: "open", trendDays: 14, focus: null, ledgerRange: "30" };
 
 const emptyState = (icon, tone, title, text, action = "") =>
   `<div class="empty"><div class="e-ico t-${tone}">${ic(icon)}</div><h3>${esc(title)}</h3><p>${esc(text)}</p>${action}</div>`;
@@ -1459,7 +1494,7 @@ const views = {
         <thead><tr><th>Item</th><th>Location</th><th>Zone</th><th class="num">On hand</th><th class="act"><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>${rows.map(l => { const s = d.skus[l.sku] || {};
           return `<tr class="${l.qty ? "" : "is-empty"}">
-            <td class="full" data-label="Item"><div class="sku">${esc(l.sku)}${haz(s.hazard_class)}</div><div class="desc">${esc(s.description || "")}</div></td>
+            <td class="full" data-label="Item"><div class="sku"><button type="button" class="sku-open" data-skupanel="${esc(l.sku)}" title="History and locations for ${esc(l.sku)}">${esc(l.sku)}</button>${haz(s.hazard_class)}</div><div class="desc">${esc(s.description || "")}</div></td>
             <td data-label="Location"><span class="loc">${esc(l.location)}</span></td>
             <td data-label="Zone">${zoneTag(l.zone)}</td>
             <td class="num" data-label="On hand"><span class="qty">${fmt(l.qty)}</span><span class="uom">${esc(s.uom || "")}</span></td>
@@ -1516,23 +1551,46 @@ const views = {
   outbound: {
     title: "Outbound", sub: "Pick and dispatch customer orders",
     async load() {
-      const [list, skus] = await Promise.all([get("/api/orders"), skuMap()]);
+      const [list, skus, stock] = await Promise.all([get("/api/orders"), skuMap(), get("/api/stock")]);
       const details = await Promise.all(list.map(o => get(`/api/orders/${encodeURIComponent(o.id)}`)));
-      return { list, details, skus };
+      return { list, details, skus, stock };
     },
     paint(d) {
       const open = d.details.filter(o => o.status !== "DISPATCHED");
+      const plan = this.plan(open, d.stock);
       const shipped = d.details.filter(o => o.status === "DISPATCHED");
       const tab = (k, label, n) => `<button type="button" role="tab" data-outtab="${k}" aria-selected="${ui.outTab === k}">${label}<span class="n">${fmt(n)}</span></button>`;
       const list = ui.outTab === "open" ? open : shipped;
       const body = list.length
-        ? `<div class="stack">${list.map(o => ui.outTab === "open" ? this.openCard(o, d.skus) : this.shippedCard(o, d.skus)).join("")}</div>`
+        ? `<div class="stack">${list.map(o => ui.outTab === "open" ? this.openCard(o, d.skus, plan) : this.shippedCard(o, d.skus)).join("")}</div>`
         : `<section class="card">${ui.outTab === "open"
             ? emptyState("check", "ok", "No open orders", "Every order has been picked and dispatched.")
             : emptyState("outbound", "slate", "Nothing shipped yet", "Dispatched orders appear here with their shipment reference.")}</section>`;
       return `<div style="margin-bottom:16px"><div class="seg" role="tablist" aria-label="Order status">${tab("open", "Open", open.length)}${tab("shipped", "Shipped", shipped.length)}</div></div>${body}`;
     },
-    openCard(o, skus) {
+    // Where each outstanding line will come from, by Core's own rule (the pick
+    // face first, then the smallest bulk holding - fulfilment.py), allocated
+    // oldest order first against one shared copy of the stock, so two orders
+    // never both claim the same units. A plan, not a reservation: Core
+    // re-allocates at pick time, and refuses if the stock has gone.
+    plan(open, stock) {
+      const left = {};
+      stock.lines.filter(l => (l.zone === "PICK" || l.zone === "BULK") && l.qty > 0)
+        .forEach(l => (left[l.sku] ||= []).push({ loc: l.location, zone: l.zone, qty: l.qty }));
+      Object.values(left).forEach(a => a.sort((x, y) => (y.zone === "PICK") - (x.zone === "PICK") || x.qty - y.qty));
+      const out = {};
+      [...open].sort((a, b) => (parseDate(a.created_at) || 0) - (parseDate(b.created_at) || 0)).forEach(o => o.lines.forEach(l => {
+        let need = l.qty - l.qty_picked; const from = [];
+        for (const src of left[l.sku] || []) {
+          if (need <= 0) break;
+          const take = Math.min(need, src.qty); if (!take) continue;
+          from.push({ loc: src.loc, qty: take }); src.qty -= take; need -= take;
+        }
+        out[`${o.id}#${l.line_no}`] = { from, short: Math.max(0, need) };
+      }));
+      return out;
+    },
+    openCard(o, skus, plan = {}) {
       const ord = o.lines.reduce((n, l) => n + l.qty, 0), pk = o.lines.reduce((n, l) => n + l.qty_picked, 0), p = pct(pk, ord);
       const ready = o.status === "PICKED";
       return `<article class="card" data-doc="${esc(o.id)}">
@@ -1548,7 +1606,9 @@ const views = {
           <tbody>${o.lines.map(l => { const s = skus[l.sku] || {}; const left = l.qty - l.qty_picked;
             return `<tr>
               <td data-label="Line"><span class="loc">#${l.line_no}</span></td>
-              <td class="full" data-label="Item"><div class="sku">${esc(l.sku)}${haz(s.hazard_class)}</div><div class="desc">${esc(s.description || "")}</div></td>
+              <td class="full" data-label="Item"><div class="sku">${esc(l.sku)}${haz(s.hazard_class)}</div><div class="desc">${esc(s.description || "")}</div>
+                ${left > 0 ? (pl => pl ? `${pl.from.length ? `<div class="plan">Pick from ${pl.from.map(f => `<span><span class="loc">${esc(f.loc)}</span> ×${fmt(f.qty)}</span>`).join("")}</div>` : ""}${pl.short
+                  ? `<div class="plan short">${ic("alert")}Short by ${fmt(pl.short)} — not enough on the pick face or in bulk</div>` : ""}` : "")(plan[`${o.id}#${l.line_no}`]) : ""}</td>
               <td class="num" data-label="Ordered">${fmt(l.qty)}</td>
               <td class="num" data-label="Picked"><span class="qty">${fmt(l.qty_picked)}</span></td>
               <td class="act">${left > 0
@@ -1580,8 +1640,8 @@ const views = {
   ledger: {
     title: "Ledger", sub: "Every stock movement, append-only",
     async load() {
-      const [moves, skus] = await Promise.all([get("/api/movements?limit=200"), skuMap()]);
-      return { moves, skus };
+      const [moves, skus] = await Promise.all([get(`/api/movements?limit=${LEDGER_PAGE}${ledgerSince()}`), skuMap()]);
+      return { moves, skus, more: moves.length === LEDGER_PAGE };
     },
     paint(d) {
       const n = { ALL: d.moves.length }; d.moves.forEach(m => { n[m.reason] = (n[m.reason] || 0) + 1; });
@@ -1594,8 +1654,14 @@ const views = {
           <div class="chips" role="group" aria-label="Filter by movement type">
             ${chip("ALL", "All")}${Object.keys(REASONS).map(r => chip(r, REASONS[r].label)).join("")}
           </div>
+          <div class="ledger-tools">
+            <div class="seg sm" role="tablist" aria-label="Period">${[["1", "Today"], ["7", "7d"], ["30", "30d"], ["all", "All"]].map(([k, l]) =>
+              `<button type="button" role="tab" data-range="${k}" aria-selected="${ui.ledgerRange === k}">${l}</button>`).join("")}</div>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="export">${ic("ledger")}Export CSV</button>
+          </div>
         </div>
         <div id="rows">${this.rows(d)}</div>
+        ${d.more ? `<div class="more"><button type="button" class="btn btn-ghost btn-sm" data-action="more">Load older movements</button></div>` : ""}
       </section>`;
     },
     rows(d) {
@@ -1618,7 +1684,7 @@ const views = {
             <td class="num" data-label="Qty"><span class="qty ${sign}">${sign === "plus" ? "+" : sign === "minus" ? "−" : ""}${fmt(m.qty)}</span></td>
             <td data-label="By">${whoCell(m.actor)}</td>
           </tr>`; }).join("")}</tbody></table></div>
-        <div class="tbl-foot"><span>Showing <b>${fmt(rows.length)}</b> of ${plural(d.moves.length, "movement")}</span><span>Newest first · append-only</span></div>`;
+        <div class="tbl-foot"><span>Showing <b>${fmt(rows.length)}</b> of ${plural(d.moves.length, "movement")}${d.more ? " loaded" : ""}</span><span>${esc(LEDGER_RANGE_LABEL[ui.ledgerRange])} · newest first · append-only</span></div>`;
     },
   },
 
@@ -1756,6 +1822,100 @@ let resizeTimer;
 window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => {
   if (!gate.on && viewData && views[current].after) views[current].after(viewData); }, 150); });
 
+// ------------------------------------------------- ledger range and export
+const LEDGER_PAGE = 200;
+const LEDGER_RANGE_LABEL = { "1": "Today", "7": "Last 7 days", "30": "Last 30 days", all: "All time" };
+// A bare date is a warehouse day to Core (Australia/Sydney), and the Portal
+// is used in the warehouse, so the browser's own calendar day is the right one.
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function ledgerSince() {
+  if (ui.ledgerRange === "all") return "";
+  const d = new Date(); d.setDate(d.getDate() - (Number(ui.ledgerRange) - 1));
+  return `&since=${isoDay(d)}`;
+}
+async function ledgerMore(btn) {
+  busy(btn, true);
+  try {
+    const next = await get(`/api/movements?limit=${LEDGER_PAGE}&offset=${viewData.moves.length}${ledgerSince()}`);
+    viewData.moves.push(...next); viewData.more = next.length === LEDGER_PAGE;
+    $("#view").innerHTML = `<div>${views.ledger.paint(viewData)}</div>`;    // repaint; reloading would drop the older pages
+  } catch (e) { toast("error", "Couldn't load more", e.message); busy(btn, false); }
+}
+const csvCell = v => { const t = v == null ? "" : String(v); return /[",\n\r]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+// Everything in the period that matches the type and search on screen, paged
+// from Core 500 at a time. Built in the browser: the ledger never leaves the
+// building on anyone else's server.
+async function ledgerExport(btn) {
+  busy(btn, true);
+  try {
+    const reason = ui.ledgerReason === "ALL" ? "" : `&reason=${ui.ledgerReason}`;
+    const all = [];
+    for (let off = 0; off < 20000; off += 500) {
+      const page = await get(`/api/movements?limit=500&offset=${off}${ledgerSince()}${reason}`);
+      all.push(...page); if (page.length < 500) break;
+    }
+    const skus = await skuMap(), q = ui.ledgerQuery.trim().toLowerCase();
+    const rows = all.filter(m => !q || [m.sku, m.from_location, m.to_location, parseActor(m.actor).who, m.actor].join(" ").toLowerCase().includes(q));
+    const head = ["id", "occurred_at", "reason", "sku", "description", "qty", "signed_qty", "from_location", "to_location", "actor"];
+    const lines = rows.map(m => { const d = parseDate(m.occurred_at);
+      const signed = !m.from_location ? m.qty : !m.to_location ? -m.qty : 0;
+      return [m.id, d ? d.toISOString() : m.occurred_at, m.reason, m.sku, (skus[m.sku] || {}).description, m.qty, signed,
+              m.from_location, m.to_location, m.actor].map(csvCell).join(","); });
+    const blob = new Blob(["﻿" + [head.join(","), ...lines].join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `plimsoll-ledger-${ui.ledgerRange === "all" ? "all" : `${ui.ledgerRange}d`}-${isoDay(new Date())}.csv`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast("success", `Exported ${plural(rows.length, "movement")}`, `${LEDGER_RANGE_LABEL[ui.ledgerRange]}${ui.ledgerReason === "ALL" ? "" : ` · ${REASONS[ui.ledgerReason].label}`}${q ? ` · “${ui.ledgerQuery.trim()}”` : ""}`);
+  } catch (e) { toast("error", "Export failed", e.message); }
+  finally { busy(btn, false); }
+}
+
+// ------------------------------------------------------------ SKU panel
+// Everything about one SKU in one place: where it is, how it has moved, and
+// its own on-hand history from the ledger.
+async function openSku(sku) {
+  if (gate.on) return;
+  const dlg = $("#drawer"), body = $("#drawer-body");
+  body.innerHTML = `<div class="dr-head"><div><h2 id="drawer-title">${esc(sku)}</h2><p>Loading…</p></div>
+    <button type="button" class="icon-btn" data-close aria-label="Close">${ic("x")}</button></div>
+    <div class="dr-sec"><div class="sk" style="height:28px;width:40%"></div><div class="sk" style="height:90px;margin-top:14px"></div></div>`;
+  if (!dlg.open) dlg.showModal();
+  let skus, stock, daily, moves;
+  try {
+    [skus, stock, daily, moves] = await Promise.all([skuMap(), get(`/api/stock?sku=${encodeURIComponent(sku)}`),
+      get(`/reports/daily?days=30&sku=${encodeURIComponent(sku)}`).then(r => r.days, () => null),
+      get(`/api/movements?sku=${encodeURIComponent(sku)}&limit=8`)]);
+  } catch (e) { body.querySelector(".dr-sec").innerHTML = emptyState("alert", "bad", "Couldn't load this SKU", e.message); return; }
+  const s = skus[sku] || {}, lines = stock.lines.filter(l => l.qty > 0);
+  body.innerHTML = `<div class="dr-head"><div><h2 id="drawer-title">${esc(sku)}${haz(s.hazard_class)}</h2><p>${esc(s.description || "")}${s.uom ? ` · ${esc(s.uom)}` : ""}</p></div>
+      <button type="button" class="icon-btn" data-close aria-label="Close">${ic("x")}</button></div>
+    <div class="dr-sec"><h3>On hand</h3>
+      <div class="dr-total">${fmt(stock.on_hand)}<small>${esc(s.uom || "units")} in ${plural(lines.length, "location")}</small></div>
+      ${lines.length ? `<ul class="dr-locs" style="margin-top:12px">${lines.map(l => `<li><span><span class="loc">${esc(l.location)}</span> ${zoneTag(l.zone)}</span>
+          <span class="q">${fmt(l.qty)}</span>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="move" data-sku="${esc(sku)}" data-loc="${esc(l.location)}" data-qty="${l.qty}">${ic("move")}Move</button></li>`).join("")}</ul>` : ""}
+    </div>
+    <div class="dr-sec"><h3>Last 30 days</h3>
+      ${daily ? `<div class="trend" id="sku-trend" tabindex="0" role="img" aria-label="${esc(sku)} on hand over 30 days, from ${fmt(daily[0].on_hand)} to ${fmt(daily[daily.length - 1].on_hand)}"></div>`
+              : `<p class="muted" style="margin:0">History unavailable - Insight did not answer.</p>`}</div>
+    <div class="dr-sec" style="border-bottom:0"><h3>Recent movements</h3>
+      ${moves.length ? `<ul class="dr-moves">${moves.map(m => { const R = REASONS[m.reason] || { tone: "slate", icon: "adjust", label: m.reason };
+          return `<li><span class="f-ico t-${R.tone}">${ic(R.icon)}</span>
+            <span>${esc(R.label)} <b>${fmt(m.qty)}</b> ${m.from_location ? `<span class="loc">${esc(m.from_location)}</span>` : ""}${m.from_location && m.to_location ? " → " : ""}${m.to_location ? `<span class="loc">${esc(m.to_location)}</span>` : ""}
+              <span class="desc" style="display:block">${esc(parseActor(m.actor).who)}</span></span>
+            <span class="t">${timeTag(m.occurred_at)}</span></li>`; }).join("")}</ul>
+        <p style="margin:14px 0 0"><a class="link" href="#ledger" data-ledger-sku="${esc(sku)}">Full history in the ledger ${ic("chevron")}</a></p>`
+        : `<p class="muted" style="margin:0">No movements yet.</p>`}</div>`;
+  const t = $("#sku-trend"); if (t && daily) drawTrend(t, daily);
+}
+$("#drawer").addEventListener("click", e => {
+  if (e.target.id === "drawer" || e.target.closest("[data-close]")) return void $("#drawer").close();
+  const lk = e.target.closest("[data-ledger-sku]");
+  if (lk) { e.preventDefault(); ui.ledgerQuery = lk.dataset.ledgerSku; ui.ledgerRange = "all"; ui.ledgerReason = "ALL";
+    $("#drawer").close(); if (current === "ledger") renderView({ quiet: true }); else location.hash = "#ledger"; }
+});
+
 // ---------------------------------------------------------- global search
 // Ctrl+K (or /) from anywhere. Everything it searches is already served by
 // Core: SKUs, locations, orders, receipts. Fetched when opened, so it is
@@ -1774,7 +1934,7 @@ const finder = {
         ...receipts.map(r => ({ kind: "Receipts", icon: "inbound", tone: "info", id: r.id, label: r.carrier,
           meta: (RECEIPT_STATUS[r.status] || { label: r.status }).label, go: () => openDoc("inbound", r.id) })),
         ...Object.values(skus).map(s => ({ kind: "SKUs", icon: "stock", tone: "teal", id: s.sku, label: s.description,
-          meta: s.hazard_class || s.uom || "", go: () => findStock(s.sku) })),
+          meta: s.hazard_class || s.uom || "", go: () => { findStock(s.sku); openSku(s.sku); } })),
         ...locs.map(l => ({ kind: "Locations", icon: "layers", tone: (ZONES[l.zone] || {}).tone || "slate", id: l.code,
           label: (ZONES[l.zone] || { name: l.zone }).name, meta: `capacity ${fmt(l.capacity)}`, go: () => findStock(l.code) })),
       ];
@@ -2015,11 +2175,18 @@ document.addEventListener("click", e => {
     if (a === "operator") return void (auth.user() ? accountMenu() : editOperator(false));
     if (a === "signin") return void auth.login();
     if (a === "find") return void finder.open();
+    if (a === "export") return void ledgerExport(act);
+    if (a === "more") return void ledgerMore(act);
+    if (a === "move" && act.closest("#drawer")) $("#drawer").close();
     if (a === "receive") return void doReceive(act);
     if (a === "pick") return void doPick(act);
     if (a === "move") return void doMove(act);
     if (a === "dispatch") return void doDispatch(act);
   }
+  const sp = e.target.closest("[data-skupanel]");
+  if (sp) return void openSku(sp.dataset.skupanel);
+  const rg = e.target.closest("[data-range]");
+  if (rg) { ui.ledgerRange = rg.dataset.range; return void renderView({ quiet: true }); }
   const tr = e.target.closest("[data-trend]");
   if (tr && viewData && viewData.daily) {
     ui.trendDays = Number(tr.dataset.trend);

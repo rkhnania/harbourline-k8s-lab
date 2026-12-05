@@ -128,6 +128,75 @@ async def uplift_suite(b):
     ok(await overflow(page) <= 0, "search: fits a phone")
     await ctx.close()
 
+
+# ------------------------------------------- slice 2 (5 Dec): SKU panel, pick plans, ledger
+async def slice2_suite(b):
+    ctx = await b.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
+    await ctx.add_init_script("localStorage.setItem('plimsoll.operator', 'Ramsin')")
+    page = await ctx.new_page(); await watch(page, "slice2")
+    await page.goto(BASE + "__reset"); await page.goto(BASE + "#stock"); await page.wait_for_selector("#stock-q")
+
+    # SKU panel
+    await page.locator('[data-skupanel="HL-PAL-0001"]').first.click()
+    await page.wait_for_selector("#drawer[open] #sku-trend svg")
+    txt = await page.inner_text("#drawer")
+    ok("276" in txt and "2 locations" in txt, "sku panel: total and locations")
+    ok(await page.locator("#drawer .dr-moves li").count() >= 3, "sku panel: recent movements for this SKU only")
+    await snap(page, "slice2-sku-panel")
+    await page.click("#drawer [data-ledger-sku]"); await page.wait_for_selector("#ledger-q")
+    ok(await page.input_value("#ledger-q") == "HL-PAL-0001" and await page.get_attribute('[data-range="all"]', "aria-selected") == "true",
+       "sku panel: full history opens the ledger, all time, filtered to the SKU")
+    await page.goto(BASE + "#stock"); await page.wait_for_selector("#stock-q")
+    await page.locator('[data-skupanel="HL-CRT-0002"]').first.click(); await page.wait_for_selector("#drawer[open] .dr-locs")
+    await page.locator('#drawer [data-action="move"]').first.click(); await page.wait_for_selector("dialog#modal[open]")
+    ok(not await page.evaluate("document.querySelector('#drawer').open"), "sku panel: Move hands over to the move dialog")
+    await page.keyboard.press("Escape")
+
+    # Pick plans: Core's rule - pick face first, then the smallest bulk holding.
+    await page.goto(BASE + "#outbound"); await page.wait_for_selector('article[data-doc="ORD-7001"] .plan')
+    plans = [" ".join(t.split()) for t in await page.locator('article[data-doc="ORD-7001"] .plan').all_inner_texts()]
+    ok(plans[0] == "Pick from B-01-01 ×36 A-01-01 ×12", f"pick plan: face first, then bulk ({plans[0]!r})")
+    ok(plans[1] == "Pick from B-01-02 ×80", f"pick plan: second line from its own face ({plans[1]!r})")
+    short = await page.evaluate("""() => views.outbound.plan(
+        [{id:'A',created_at:'Mon, 01 Dec 2026 00:00:00 GMT',lines:[{line_no:1,sku:'X',qty:10,qty_picked:0}]},
+         {id:'B',created_at:'Tue, 02 Dec 2026 00:00:00 GMT',lines:[{line_no:1,sku:'X',qty:10,qty_picked:0}]}],
+        {lines:[{sku:'X',location:'P',zone:'PICK',qty:6},{sku:'X',location:'K',zone:'BULK',qty:8}]})""")
+    ok(short["A#1"]["short"] == 0 and short["B#1"]["short"] == 6 and short["B#1"]["from"] == [{"loc": "K", "qty": 4}],
+       "pick plan: oldest order first; a later order shows its shortfall instead of double-counting")
+    await snap(page, "slice2-outbound")
+
+    # Ledger: period, export
+    await page.goto(BASE + "#ledger"); await page.wait_for_selector("#rows tbody tr")
+    # The SKU panel left the ledger searching HL-PAL-0001 over all time: start clean.
+    await page.fill("#ledger-q", ""); await page.click('[data-range="30"]'); await page.wait_for_timeout(400)
+    n30 = await page.locator("#rows tbody tr").count()
+    await page.click('[data-range="7"]'); await page.wait_for_timeout(400)
+    n7 = await page.locator("#rows tbody tr").count()
+    await page.click('[data-range="1"]'); await page.wait_for_timeout(400)
+    ok(n30 == 18 and n7 == 6 and "No movements match" in await page.inner_text("#rows"),
+       f"ledger: 30d / 7d / today come from Core's since filter ({n30}/{n7}/0)")
+    await page.click('[data-range="all"]'); await page.wait_for_timeout(400)
+    await page.click('[data-reason="DISPATCH"]')
+    async with page.expect_download() as dl:
+        await page.click('[data-action="export"]')
+    import csv
+    f = await (await dl.value).path(); raw = list(csv.reader(open(f, encoding="utf-8-sig", newline="")))
+    ok(raw[0][:4] == ["id", "occurred_at", "reason", "sku"] and len(raw) == 4 and all(r[2] == "DISPATCH" for r in raw[1:]),
+       f"ledger: CSV export honours period and type ({len(raw) - 1} rows)")
+    ok(all(int(r[6]) == -int(r[5]) for r in raw[1:]), "ledger: CSV signed quantity is negative for dispatch")
+    ok(await page.evaluate("csvCell('=SUM(A1)')") == '"=SUM(A1)"', "ledger: CSV neutralises spreadsheet formulas")
+    await ctx.close()
+
+    # Phone: the panel is a bottom sheet that fits.
+    ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    page = await ctx.new_page(); await watch(page, "slice2-phone")
+    await page.goto(BASE + "#stock"); await page.wait_for_selector("#stock-q")
+    await page.locator('[data-skupanel]').first.click(); await page.wait_for_selector("#drawer[open] .dr-locs")
+    w = await page.evaluate("document.querySelector('#drawer').getBoundingClientRect().width")
+    ok(w <= 390 and await overflow(page) <= 0, f"sku panel: phone bottom sheet fits ({w}px)")
+    await snap(page, "slice2-sku-panel-phone")
+    await ctx.close()
+
 # ---------------------------------------------------------------- sign-in (R0.4c)
 def _b64url(b):
     import base64
@@ -382,6 +451,7 @@ async def main():
                 await snap(page, "phone-move-sheet")
             await ctx.close()
         await uplift_suite(b)
+        await slice2_suite(b)
         await signin_suite(b)
         await b.close()
     print("\n".join(log)); print("\n".join(problems) if problems else "\nNO PROBLEMS")
