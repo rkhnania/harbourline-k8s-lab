@@ -40,6 +40,7 @@ SCREENS = [  # (frame name, route, setup action, signed in?)
     ("Audit", "audit", None, True),
     ("Move stock dialog", "stock", '[data-action="move"]', True),
     ("Account dialog", "overview", "#operator", True),
+    ("Search", "overview", "#find", True),
 ]
 
 def b64(o): return base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip("=")
@@ -98,7 +99,7 @@ async def main():
                     await page.wait_for_timeout(900)
                     if action:
                         await page.locator(action + ':visible').first.click(timeout=8000)
-                        await page.wait_for_selector("dialog#modal[open]", timeout=8000); await page.wait_for_timeout(400)
+                        await page.wait_for_selector("dialog[open]", timeout=8000); await page.wait_for_timeout(400)
                         await page.evaluate("document.activeElement && document.activeElement.blur()")
                     if css is None:
                         css = await page.evaluate(FLATTEN_CSS)

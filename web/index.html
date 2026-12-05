@@ -1715,7 +1715,7 @@ function drawTrend(el, days) {
   const long = new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short" });
   const dayOf = iso => new Date(iso + "T00:00");
   const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor((W - P.l - P.r) / 70))));
-  const xl = days.map((x, i) => (i % every === 0 || i === days.length - 1) && !(i !== days.length - 1 && days.length - 1 - i < every / 2)
+  const xl = days.map((x, i) => (i % every === 0 || i === days.length - 1) && !(i !== days.length - 1 && days.length - 1 - i < every)
     ? `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${esc(short.format(dayOf(x.date)))}</text>` : "").join("");
   const path = vals.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join("");
   const li = vals.length - 1;
