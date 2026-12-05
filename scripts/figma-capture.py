@@ -92,7 +92,7 @@ async def main():
             for bp, (w, h) in BPS.items():
                 css, frames = None, []
                 for name, route, action, signed in SCREENS:
-                    ctx = await b.new_context(viewport={"width": w, "height": h})
+                    ctx = await b.new_context(viewport={"width": w, "height": h}, bypass_csp=True)
                     await ctx.add_init_script(OIDC + (TOKENS if signed else ""))
                     page = await ctx.new_page()
                     await page.goto(BASE + "__reset"); await page.goto(BASE + f"#{route}")

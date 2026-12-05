@@ -1,0 +1,203 @@
+"use strict";
+/* Plimsoll Portal - view: overview
+   load() fetches, paint() returns HTML; optional after() runs once it is in the page.
+*/
+
+// --------------------------------------------------------------- overview
+views.overview = {
+  title: "Overview", sub: "Live position of the warehouse",
+  async load() {
+    const [stock, orders, receipts, moves, rec, locs] = await Promise.all([
+      get("/api/stock"), get("/api/orders"), get("/api/receipts"),
+      get("/api/movements?limit=10"), get("/reports/reconciliation"), locList()]);
+    // Trends are an addition, not a dependency: if Insight's daily report is
+    // unavailable the Overview still loads, just without its charts.
+    const daily = await get("/reports/daily?days=30").then(r => r.days, () => null);
+    return { stock, orders, receipts, moves, rec, locs, daily, skus: await skuMap() };
+  },
+  paint(d) {
+    const open = d.orders.filter(o => o.status !== "DISPATCHED");
+    const toPick = open.reduce((n, o) => n + Math.max(0, o.ordered - o.picked), 0);
+    const ready = open.filter(o => o.status === "PICKED").length;
+    const due = d.receipts.filter(r => r.expected > r.received);
+    const dueUnits = due.reduce((n, r) => n + (r.expected - r.received), 0);
+    const lines = d.stock.lines.filter(l => l.qty > 0);
+    const skuCount = new Set(lines.map(l => l.sku)).size;
+
+    const capBy = {}, qtyBy = {}, locsBy = {};
+    d.locs.forEach(l => { capBy[l.zone] = (capBy[l.zone] || 0) + l.capacity; locsBy[l.zone] = (locsBy[l.zone] || 0) + 1; });
+    d.stock.lines.forEach(l => { qtyBy[l.zone] = (qtyBy[l.zone] || 0) + l.qty; });
+    const capOf = Object.fromEntries(d.locs.map(l => [l.code, l.capacity]));
+
+    // The work queue: what needs a human next, in the order it matters.
+    const queue = [];
+    if (!d.rec.balanced) queue.push({ href: "#audit", icon: "audit-bad", tone: "bad",
+      title: `${plural(d.rec.discrepancy_count, "stock discrepancy", "stock discrepancies")}`,
+      meta: "Stock changed without a ledger movement — count these locations" });
+    d.orders.filter(o => o.status === "PICKED").forEach(o => queue.push({ href: "#outbound", icon: "send", tone: "warn",
+      title: `Dispatch ${o.id}`, meta: `${o.customer} · fully picked, ready to ship` }));
+    open.filter(o => o.status !== "PICKED").forEach(o => queue.push({ href: "#outbound", icon: "pick", tone: "teal",
+      title: `Pick ${o.id}`, meta: `${o.customer} · ${plural(o.ordered - o.picked, "unit")} to pick` }));
+    due.forEach(r => queue.push({ href: "#inbound", icon: "inbound", tone: "info",
+      title: `Receive ${r.id}`, meta: `${r.carrier} · ${plural(r.expected - r.received, "unit")} outstanding` }));
+    d.stock.lines.filter(l => l.zone === "PICK" && l.qty <= 0.1 * (capOf[l.location] || 0)).forEach(l =>
+      queue.push({ href: "#stock", icon: "layers", tone: "violet",
+        title: `Replenish ${l.location}`, meta: `${l.sku} · ${l.qty ? `only ${fmt(l.qty)} left` : "empty"} on the pick face` }));
+
+    // Pick faces, lowest first. Replenishment comes from the bulk location
+    // holding the most of that SKU - the move a supervisor would ask for.
+    const faces = d.locs.filter(l => l.zone === "PICK").map(l => {
+      const here = d.stock.lines.filter(x => x.location === l.code);
+      const qty = here.reduce((n, x) => n + x.qty, 0), sku = here.length ? here[0].sku : null;
+      const src = sku ? d.stock.lines.filter(x => x.sku === sku && x.zone === "BULK" && x.qty > 0).sort((a, b) => b.qty - a.qty)[0] : null;
+      return { code: l.code, cap: l.capacity, qty, sku, src, p: pct(qty, l.capacity) };
+    }).sort((a, b) => a.p - b.p);
+    const lowCount = faces.filter(f => f.p <= 10).length;
+    const lowRows = faces.slice(0, 4).map(f => {
+      const state = f.qty === 0 ? { label: "Empty", tone: "bad" } : f.p <= 10 ? { label: "Low", tone: "warn" } : { label: `${Math.round(f.p)}%`, tone: "slate" };
+      const s = f.sku ? d.skus[f.sku] || {} : {};
+      const act = f.src
+        ? `<button type="button" class="btn btn-secondary btn-sm" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.src.location)}" data-qty="${f.src.qty}" data-to="${esc(f.code)}">${ic("move")}Replenish</button>`
+        : `<span class="l-act">${f.sku ? "No bulk stock" : "No SKU assigned"}</span>`;
+      return `<li><div style="min-width:0"><div class="l-top"><span class="mono">${esc(f.code)}</span>${pill(state)}</div>
+          <div class="l-sub">${f.sku ? `<span class="mono">${esc(f.sku)}</span> · ${esc(s.description || "")}` : "Empty location"}</div></div>
+        ${act}
+        <div class="progress bar-${f.p <= 10 ? "warn" : "teal"}" role="progressbar" aria-label="${esc(f.code)} fill" aria-valuenow="${Math.round(f.p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${f.p}%"></span></div>
+      </li>`;
+    }).join("");
+
+    // On hand, last 7 days, from the ledger.
+    const wk = d.daily ? d.daily.slice(-7) : null;
+    const inWk = wk ? wk.reduce((n, x) => n + x.received, 0) : 0, outWk = wk ? wk.reduce((n, x) => n + x.dispatched, 0) : 0;
+    const who = (auth.user() || {}).name || operator;
+
+    const sentence = queue.length
+      ? `${plural(queue.length, "task needs", "tasks need")} attention across receiving, picking and despatch.`
+      : "Everything is up to date. No loads waiting, no orders to pick.";
+    const first = queue[0];
+
+    const zoneRows = Object.keys(ZONES).map(z => {
+      const q = qtyBy[z] || 0, c = capBy[z] || 0, p = pct(q, c), Z = ZONES[z];
+      return `<div class="zone-row">
+        <div><div class="zr-name"><i style="background:var(--${Z.tone === "teal" ? "brand-teal" : Z.tone})"></i>${esc(Z.name)}</div>
+             <div class="zr-sub">${plural(locsBy[z] || 0, "location")}</div></div>
+        <div class="progress lg bar-${Z.tone}" role="progressbar" aria-label="${esc(Z.name)} utilisation" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div>
+        <div class="zr-val"><b>${fmt(q)}</b> / ${fmt(c)}<span>${Math.round(p)}% of capacity</span></div>
+      </div>`;
+    }).join("");
+
+    const feed = d.moves.map(m => {
+      const R = REASONS[m.reason] || { label: m.reason, tone: "slate", icon: "adjust" };
+      const a = parseActor(m.actor);
+      const s = `<b>${fmt(m.qty)}</b> × <a class="mono" href="#stock" data-find="${esc(m.sku)}" title="Show ${esc(m.sku)} in Stock">${esc(m.sku)}</a>`;
+      const text = {
+        RECEIPT:  `Received ${s} into <span class="mono">${esc(m.to_location)}</span>`,
+        PUTAWAY:  `Moved ${s} <span class="mono">${esc(m.from_location)}</span> → <span class="mono">${esc(m.to_location)}</span>`,
+        PICK:     `Picked ${s} from <span class="mono">${esc(m.from_location)}</span>`,
+        DISPATCH: `Dispatched ${s}`,
+        ADJUST:   `${a.sys ? "Opening count" : "Adjusted"} ${s} at <span class="mono">${esc(m.to_location || m.from_location)}</span>`,
+      }[m.reason] || `${esc(m.reason)} ${s}`;
+      return `<li><div class="f-ico t-${R.tone}">${ic(R.icon)}</div>
+        <div><div class="f-text">${text}</div><div class="f-meta">${esc(a.who)}${a.via ? ` · ${esc(a.via)}` : ""}</div></div>
+        <div class="f-time">${timeTag(m.occurred_at)}</div></li>`;
+    }).join("");
+
+    return `
+      <section class="hero" aria-label="Summary">
+        ${PLIMSOLL_MARK}
+        <div class="eyebrow">${esc(new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long" }).format(new Date()))}</div>
+        <h2>${esc(greeting())}${who ? `, ${esc(who)}` : ""}.</h2>
+        <p>${esc(sentence)}</p>
+        <div class="hero-actions">
+          ${first ? `<a class="btn btn-light" href="${first.href}">${ic(first.icon)}${esc(first.title)}</a>` : ""}
+          <a class="btn btn-glass" href="#stock">${ic("stock")}View stock</a>
+        </div>
+      </section>
+
+      <div class="kpis">
+        <a class="card kpi" href="#stock">
+          <div class="k-top">On hand<span class="k-ico t-teal">${ic("stock")}</span></div>
+          <div class="k-val">${fmt(d.stock.on_hand)}<small>units</small></div>
+          ${wk ? `<div class="k-spark"><div class="k-foot"><span class="delta">+${fmt(inWk)} in · −${fmt(outWk)} out</span><br>last 7 days</div>
+            <div class="spark" data-spark aria-hidden="true"></div></div>`
+               : `<div class="k-foot">${plural(skuCount, "SKU")} across ${plural(lines.length, "location")}</div>`}
+        </a>
+        <a class="card kpi" href="#outbound">
+          <div class="k-top">Open orders<span class="k-ico t-warn">${ic("outbound")}</span></div>
+          <div class="k-val">${fmt(open.length)}</div>
+          <div class="k-foot">${open.length ? `${plural(toPick, "unit")} to pick${ready ? ` · ${fmt(ready)} ready to ship` : ""}` : "No orders waiting"}</div>
+        </a>
+        <a class="card kpi" href="#inbound">
+          <div class="k-top">Inbound due<span class="k-ico t-info">${ic("inbound")}</span></div>
+          <div class="k-val">${fmt(dueUnits)}<small>units</small></div>
+          <div class="k-foot">${due.length ? `${plural(due.length, "load")} awaiting receipt` : "No loads due"}</div>
+        </a>
+        <a class="card kpi ${d.rec.balanced ? "ok" : "bad"}" href="#audit">
+          <div class="k-top">Ledger integrity<span class="k-ico ${d.rec.balanced ? "t-ok" : "t-bad"}">${ic(d.rec.balanced ? "audit" : "audit-bad")}</span></div>
+          <div class="k-val">${d.rec.balanced ? "In balance" : fmt(d.rec.discrepancy_count)}</div>
+          <div class="k-foot">${d.rec.balanced ? "Stock matches the movement ledger" : "discrepancies between ledger and stock"}</div>
+        </a>
+      </div>
+
+      <div class="two-col">
+        <section class="card">
+          <div class="card-head"><div><h2>Stock on hand</h2><div class="sub">Units in the building at the end of each day, rebuilt from the ledger</div></div>
+            ${d.daily ? `<div class="seg sm" role="tablist" aria-label="Period">${[7, 14, 30].map(n =>
+              `<button type="button" role="tab" data-trend="${n}" aria-selected="${ui.trendDays === n}">${n}d</button>`).join("")}</div>` : ""}</div>
+          ${d.daily ? `<div class="trend-body" id="trend-body">${this.trendSummary(d.daily)}</div>`
+                    : emptyState("clock", "slate", "Trend unavailable", "Insight's daily report did not answer. The rest of the Overview is live.")}
+        </section>
+        <section class="card">
+          <div class="card-head"><div><h2>Pick faces</h2><div class="sub">${lowCount ? `${plural(lowCount, "face")} at 10% or less` : "Lowest first, none below 10%"}</div></div>
+            <a class="link" href="#stock">Stock ${ic("chevron")}</a></div>
+          ${faces.length ? `<ul class="low">${lowRows}</ul>` : emptyState("layers", "slate", "No pick faces", "Locations in the PICK zone appear here.")}
+        </section>
+      </div>
+
+      <div class="two-col">
+        <section class="card">
+          <div class="card-head"><div><h2>Zone utilisation</h2><div class="sub">Units held against location capacity</div></div>
+            <a class="link" href="#stock">Stock ${ic("chevron")}</a></div>
+          <div class="zones">${zoneRows}</div>
+        </section>
+        <section class="card">
+          <div class="card-head"><div><h2>Work queue</h2><div class="sub">What needs a person next</div></div></div>
+          ${queue.length
+            ? `<ul class="queue">${queue.slice(0, 6).map(q => `<li><a class="q-item" href="${q.href}">
+                 <span class="q-ico t-${q.tone}">${ic(q.icon)}</span>
+                 <span><span class="q-title" style="display:block">${esc(q.title)}</span><span class="q-meta">${esc(q.meta)}</span></span>
+                 <span class="q-go">${ic("chevron")}</span></a></li>`).join("")}</ul>`
+            : emptyState("check", "ok", "All caught up", "No loads to receive, no orders to pick, and the ledger balances.")}
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><div><h2>Recent activity</h2><div class="sub">The latest movements written to the ledger</div></div>
+          <a class="link" href="#ledger">Full ledger ${ic("chevron")}</a></div>
+        ${feed ? `<ul class="feed">${feed}</ul>` : emptyState("ledger", "slate", "No movements yet", "Receive, move, pick or dispatch stock and it will appear here.")}
+      </section>`;
+  },
+  trendSummary(all) {
+    const days = all.slice(-ui.trendDays);
+    const sum = k => days.reduce((n, x) => n + x[k], 0);
+    const first = days[0].on_hand, last = days[days.length - 1].on_hand, ch = last - first;
+    const fmtDay = iso => new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short" }).format(new Date(iso + "T00:00"));
+    return `<div class="trend" id="trend" tabindex="0" role="img"
+        aria-label="Units on hand over the last ${days.length} days: ${fmt(first)} to ${fmt(last)}. Use left and right arrows to read each day."></div>
+      <div class="trend-sum">
+        <span><b>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch))}</b> over ${days.length} days</span>
+        <span>Received <b>${fmt(sum("received"))}</b></span>
+        <span>Dispatched <b>${fmt(sum("dispatched"))}</b></span>
+        <span><b>${fmt(sum("movements"))}</b> movements</span>
+      </div>
+      <details class="trend-table"><summary>Show as table</summary>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Day</th><th class="num">Received</th><th class="num">Dispatched</th><th class="num">On hand</th></tr></thead>
+        <tbody>${days.slice().reverse().map(x => `<tr><td>${esc(fmtDay(x.date))}</td><td class="num">${fmt(x.received)}</td><td class="num">${fmt(x.dispatched)}</td><td class="num">${fmt(x.on_hand)}</td></tr>`).join("")}</tbody></table></div>
+      </details>`;
+  },
+  after(d) {
+    if (!d.daily) return;
+    const sp = $("[data-spark]"); if (sp) sp.innerHTML = sparkSvg(d.daily.slice(-14).map(x => x.on_hand));
+    const t = $("#trend"); if (t) drawTrend(t, d.daily.slice(-ui.trendDays));
+  },
+};

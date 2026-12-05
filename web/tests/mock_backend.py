@@ -64,8 +64,17 @@ def recon():
         if b!=l: d.append({"sku":k[0],"location":k[1],"balance":b,"ledger":l,"difference":b-l})
     return {"host":"harbourline-reports-7d9c-x2k4p","balanced":not d,"verdict":"OUT-OF-BALANCE" if d else "IN-BALANCE","discrepancy_count":len(d),"discrepancies":d}
 
+# The production Content-Security-Policy, read from web/nginx.conf rather than
+# copied, with the Keycloak origin the sign-in tests use. Any violation the
+# cluster would block is a console error here, and a console error fails a test.
+import os, re
+_conf = open(os.path.join(sys.argv[1], "nginx.conf"), encoding="utf-8").read()
+CSP = re.search(r'add_header Content-Security-Policy "([^"]+)"', _conf).group(1).replace("$kc_origin", "http://kc.test")
+
 class H(SimpleHTTPRequestHandler):
     def __init__(s,*a,**k): super().__init__(*a,directory=sys.argv[1],**k)
+    def end_headers(s):
+        s.send_header("Content-Security-Policy", CSP); super().end_headers()
     def log_message(s,*a): pass
     def j(s,obj,code=200):
         b=json.dumps(obj).encode(); s.send_response(code); s.send_header("Content-Type","application/json"); s.send_header("Content-Length",str(len(b))); s.end_headers(); s.wfile.write(b)

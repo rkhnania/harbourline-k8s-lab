@@ -103,10 +103,13 @@ is more useful than a diagram where everything fits.
 ![Plimsoll Portal — Overview](docs/images/portal-overview.png)
 
 The operator's console for the whole warehouse loop — **receive → putaway →
-pick → dispatch** — with a button for every verb. One static HTML file served by
-nginx, **no framework, no build step, no external requests**: no CDN, no web
-fonts, icons drawn inline. Nothing for Trivy to scan and nothing to break when a
-third party moves.
+pick → dispatch** — with a button for every verb. Plain HTML, one stylesheet and
+a script per concern (`web/js/`: sign-in, API, charts, search, one file per
+view), served by nginx with **no framework, no build step, no external
+requests**: no CDN, no web fonts, icons drawn inline. Nothing for Trivy to scan
+and nothing to break when a third party moves. With no inline code, nginx sends
+a strict **Content-Security-Policy** (`script-src 'self'`), and the UI tests run
+under that same policy.
 
 - **Overview** leads with a work queue: discrepancies first, then orders ready
   to dispatch, picks, receipts due and pick faces running low. Beside it, **stock
@@ -142,7 +145,7 @@ third party moves.
 ![Dark mode and tablet](docs/images/portal-dark-and-tablet.png)
 ![Phone](docs/images/portal-phone.png)
 
-**Tested in a browser on every push**: 129 checks in headless Chromium against a
+**Tested in a browser on every push**: 132 checks in headless Chromium against a
 stand-in for Core and Insight that mirrors their refusal bodies and date format
 — navigation, every warehouse verb, validation, the audit turning
 OUT-OF-BALANCE, dark mode, and no horizontal scrolling on any view at tablet or

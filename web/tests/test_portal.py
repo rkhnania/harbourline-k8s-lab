@@ -42,7 +42,7 @@ async def overflow(page): return await page.evaluate("document.documentElement.s
 
 # ------------------------------------------------- UI uplift (5 Dec): trends, pick faces, search
 async def uplift_suite(b):
-    ctx = await b.new_context(viewport={"width": 1440, "height": 900})
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900})
     await ctx.add_init_script("localStorage.setItem('plimsoll.operator', 'Ramsin')")
     page = await ctx.new_page(); await watch(page, "uplift", allow=("status of 500",))
     await page.goto(BASE + "__reset"); await page.goto(BASE + "#overview")
@@ -105,7 +105,7 @@ async def uplift_suite(b):
     await ctx.close()
 
     # Insight's daily report down: the Overview still loads.
-    ctx = await b.new_context(viewport={"width": 1440, "height": 900})
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900})
     page = await ctx.new_page(); await watch(page, "uplift-degraded", allow=("status of 500",))
     await page.route("**/reports/daily*", lambda r: r.fulfill(status=500, json={"error": "boom"}))
     await page.goto(BASE + "#overview"); await page.wait_for_selector(".kpis")
@@ -115,7 +115,7 @@ async def uplift_suite(b):
     await ctx.close()
 
     # Phone: search is an icon, the chart fits, nothing scrolls sideways.
-    ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}, device_scale_factor=2)
     page = await ctx.new_page(); await watch(page, "uplift-phone")
     await page.goto(BASE + "#overview"); await page.wait_for_selector("#trend svg")
     ok(await overflow(page) <= 0, "uplift: no horizontal overflow at 390px")
@@ -131,7 +131,7 @@ async def uplift_suite(b):
 
 # ------------------------------------------- slice 2 (5 Dec): SKU panel, pick plans, ledger
 async def slice2_suite(b):
-    ctx = await b.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900}, accept_downloads=True)
     await ctx.add_init_script("localStorage.setItem('plimsoll.operator', 'Ramsin')")
     page = await ctx.new_page(); await watch(page, "slice2")
     await page.goto(BASE + "__reset"); await page.goto(BASE + "#stock"); await page.wait_for_selector("#stock-q")
@@ -188,13 +188,47 @@ async def slice2_suite(b):
     await ctx.close()
 
     # Phone: the panel is a bottom sheet that fits.
-    ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}, device_scale_factor=2)
     page = await ctx.new_page(); await watch(page, "slice2-phone")
     await page.goto(BASE + "#stock"); await page.wait_for_selector("#stock-q")
     await page.locator('[data-skupanel]').first.click(); await page.wait_for_selector("#drawer[open] .dr-locs")
     w = await page.evaluate("document.querySelector('#drawer').getBoundingClientRect().width")
     ok(w <= 390 and await overflow(page) <= 0, f"sku panel: phone bottom sheet fits ({w}px)")
     await snap(page, "slice2-sku-panel-phone")
+    await ctx.close()
+
+
+# ----------------------------------------------- CSP (5 Dec): the production policy, enforced
+async def csp_suite(b):
+    """Every other suite bypasses CSP, because Playwright's wait_for_function
+    evaluates strings in the page and script-src 'self' rightly forbids that.
+    This one runs the real policy (mock_backend serves web/nginx.conf's) over
+    every view and dialog, and fails on any violation."""
+    LISTEN = "document.addEventListener('securitypolicyviolation', e => (window.__csp ||= []).push(e.violatedDirective + ' ' + (e.blockedURI || e.sample)))"
+    ctx = await b.new_context(viewport={"width": 1440, "height": 900})
+    await ctx.add_init_script(LISTEN + ";localStorage.setItem('plimsoll.operator','Ramsin')")
+    page = await ctx.new_page(); await watch(page, "csp")
+    head = (await page.request.get(BASE)).headers.get("content-security-policy", "")
+    ok("script-src 'self'" in head and "unsafe-inline" not in head.split("style-src-attr")[0], "csp: the page is served with script-src 'self' and no inline script")
+    await page.goto(BASE + "__reset")
+    for r in ROUTES:
+        await page.goto(BASE + f"#{r}"); await page.wait_for_selector('#view[aria-busy="false"] > div'); await page.wait_for_timeout(250)
+    await page.goto(BASE + "#overview"); await page.wait_for_selector("#trend svg")
+    await page.click("#find"); await page.wait_for_selector("#palette[open] .pal-item"); await page.keyboard.press("Escape")
+    await page.goto(BASE + "#stock"); await page.wait_for_selector("[data-skupanel]")
+    await page.locator("[data-skupanel]").first.click(); await page.wait_for_selector("#drawer[open] #sku-trend svg")
+    await page.locator('#drawer [data-action="move"]').first.click(); await page.wait_for_selector("dialog#modal[open]")
+    await page.keyboard.press("Escape")
+    v = await page.evaluate("window.__csp || []")
+    ok(v == [], f"csp: every view, the search, the SKU panel and the move dialog run with no violation {v[:3]}")
+    await ctx.close()
+    # The sign-in gate under the same policy, Keycloak configured.
+    ctx = await b.new_context(viewport={"width": 390, "height": 844})
+    await ctx.add_init_script(LISTEN + ';window.PLIMSOLL_OIDC = {issuer: "http://kc.test/realms/plimsoll", clientId: "plimsoll-portal"};')
+    page = await ctx.new_page(); await watch(page, "csp-gate")
+    await page.goto(BASE + "#overview"); await page.wait_for_selector("#gate:not([hidden])"); await page.wait_for_timeout(300)
+    v = await page.evaluate("window.__csp || []")
+    ok(v == [], f"csp: the sign-in gate runs with no violation {v[:3]}")
     await ctx.close()
 
 # ---------------------------------------------------------------- sign-in (R0.4c)
@@ -221,7 +255,7 @@ async def signin_suite(b):
     from urllib.parse import urlparse, parse_qs
     KC = "http://kc.test/realms/plimsoll/protocol/openid-connect"
     seen = {}
-    ctx = await b.new_context(viewport={"width": 1440, "height": 900})
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900})
     await ctx.add_init_script('window.PLIMSOLL_OIDC = {issuer: "http://kc.test/realms/plimsoll", clientId: "plimsoll-portal"};')
     page = await ctx.new_page(); await watch(page, "signin", allow=("status of 401",))
 
@@ -316,7 +350,7 @@ async def signin_suite(b):
     await ctx.close()
 
     # The gate on a phone: no sideways scroll, button within thumb reach.
-    ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 390, "height": 844}, device_scale_factor=2)
     await ctx.add_init_script('window.PLIMSOLL_OIDC = {issuer: "http://kc.test/realms/plimsoll", clientId: "plimsoll-portal"};')
     page = await ctx.new_page(); await watch(page, "gate-phone")
     await page.goto(BASE + "#overview"); await page.wait_for_selector("#gate:not([hidden])")
@@ -327,7 +361,7 @@ async def signin_suite(b):
     await ctx.close()
 
     # No Keycloak beside this host (e.g. the mock on 127.0.0.1): no button, old flow intact.
-    ctx = await b.new_context(viewport={"width": 1440, "height": 900}); page = await ctx.new_page()
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900}); page = await ctx.new_page()
     await page.goto(BASE + "#overview"); await page.wait_for_selector(".hero")
     ok(not await page.is_visible("#signin"), "sign-in: hidden where no Keycloak is configured")
     await ctx.close()
@@ -337,7 +371,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         # ---------------- desktop, light: functional flow
-        ctx = await b.new_context(viewport={"width":1440,"height":900}, color_scheme="light")
+        ctx = await b.new_context(bypass_csp=True, viewport={"width":1440,"height":900}, color_scheme="light")
         page = await ctx.new_page(); await watch(page,"desktop")
         await page.goto(BASE+"__reset"); await page.goto(BASE+"#overview")
         await page.wait_for_selector(".hero"); await page.wait_for_timeout(500)
@@ -425,8 +459,8 @@ async def main():
         await ctx.close()
 
         # ---------------- dark mode, desktop
-        await (await b.new_context()).close()
-        ctx = await b.new_context(viewport={"width":1440,"height":900}, color_scheme="dark")
+        await (await b.new_context(bypass_csp=True)).close()
+        ctx = await b.new_context(bypass_csp=True, viewport={"width":1440,"height":900}, color_scheme="dark")
         page = await ctx.new_page(); await watch(page,"dark")
         await page.goto(BASE+"__reset"); await page.goto(BASE+"#overview"); await page.wait_for_selector(".hero"); await page.wait_for_timeout(500)
         bg = await page.evaluate("getComputedStyle(document.body).backgroundColor"); ok(bg!="rgb(242, 245, 249)", f"dark mode body bg {bg}")
@@ -436,7 +470,7 @@ async def main():
 
         # ---------------- tablet + phone: overflow on every route
         for name, opts in [("tablet", {"viewport":{"width":900,"height":1100}}), ("phone", p.devices["iPhone 13"])]:
-            ctx = await b.new_context(**opts); page = await ctx.new_page(); await watch(page,name)
+            ctx = await b.new_context(bypass_csp=True, **opts); page = await ctx.new_page(); await watch(page,name)
             await page.goto(BASE+"__reset")
             for r in ROUTES:
                 await page.goto(BASE+"#"+r); await page.wait_for_function("document.querySelector('#view').getAttribute('aria-busy')==='false'"); await page.wait_for_timeout(350)
@@ -450,6 +484,7 @@ async def main():
                 await page.locator('[data-action="move"]').first.click(); await page.wait_for_selector("dialog#modal[open]"); await page.wait_for_timeout(300)
                 await snap(page, "phone-move-sheet")
             await ctx.close()
+        await csp_suite(b)
         await uplift_suite(b)
         await slice2_suite(b)
         await signin_suite(b)
