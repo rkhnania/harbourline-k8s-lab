@@ -221,7 +221,26 @@ jobs:
       # SonarCloud rather than inheriting "Sonar way", which is what moved
       # under us. The second is the better answer: a gate you own does not
       # change when the vendor's does.
+      # GitHub withholds repository secrets from Dependabot and fork pull
+      # requests, so there the scan cannot authenticate. Failing would block
+      # the build (which needs this job) for an ADVISORY check - Dependabot's
+      # first two PRs on 5 Dec 2026 were red for exactly that, with every test
+      # green. So: no token, no scan, and a notice saying why. The scan still
+      # runs on main once the change is merged.
+      - name: Is a Sonar token available?
+        id: token
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Sonar skipped::No SONAR_TOKEN in this run (GitHub withholds secrets from Dependabot and fork PRs). The scan runs on main after merge."
+          fi
+
       - name: SonarQube Cloud scan (advisory)
+        if: steps.token.outputs.present == 'true'
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           # The only secret this job sees. Never echoed, never written to a
