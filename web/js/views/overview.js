@@ -104,7 +104,7 @@ views.overview = {
 
     return `
       <section class="hero" aria-label="Summary">
-        ${PLIMSOLL_MARK}
+        ${HERO_MARK}
         <div class="eyebrow">${esc(new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long" }).format(new Date()))}</div>
         <h2>${esc(greeting())}${who ? `, ${esc(who)}` : ""}.</h2>
         <p>${esc(sentence)}</p>
