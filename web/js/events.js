@@ -58,6 +58,11 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", e => {
   if (e.target.id === "stock-empty") { ui.hideEmpty = e.target.checked; $("#rows").innerHTML = views.stock.rows(viewData); }
+  if (e.target.matches('#modal select[name="to"]')) {         // Move: cap at the destination's free space
+    const f = Number(e.target.selectedOptions[0].dataset.free), q = $('#modal input[name="qty"]'), avail = Number(q.dataset.avail);
+    q.max = Math.min(avail, f); if (Number(q.value) > Number(q.max)) q.value = q.max;
+    $("#move-hint").textContent = moveHint($("#move-hint").dataset.from, avail, e.target.value, f);
+  }
 });
 document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) { e.preventDefault(); if (!$("#palette").open) finder.open(); return; }

@@ -14,6 +14,8 @@ function explain(body, status, path) {
   if (body) {
     if (body.available !== undefined)   bits.push(`${fmt(body.available)} available`);
     if (body.outstanding !== undefined) bits.push(`${fmt(body.outstanding)} outstanding`);
+    if (body.constraint === "location_capacity" && body.free !== undefined)
+      bits.push(`${body.location} has room for ${fmt(body.free)} of ${fmt(body.capacity)}`);
     if (body.requested !== undefined)   bits.push(`${fmt(body.requested)} requested`);
     if (status === 409 && typeof body.status === "string" && ORDER_STATUS[body.status])
       bits.push(`order is ${ORDER_STATUS[body.status].label.toLowerCase()}`);

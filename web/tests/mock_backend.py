@@ -50,6 +50,13 @@ reset()
 def mv(sku,frm,to,q,reason,actor):
     S["moves"].append(dict(id=len(S["moves"])+1,occurred_at=ts(0),sku=sku,from_location=frm,to_location=to,qty=q,reason=reason,actor=actor))
 def add(sku,loc,q): S["stock"][(sku,loc)] = S["stock"].get((sku,loc),0)+q
+CAP = {l["code"]:l["capacity"] for l in LOCS}
+def full(loc,q):
+    """Core's location_capacity refusal (migration 003), body and all - or None."""
+    held=sum(v for (_,l),v in S["stock"].items() if l==loc)
+    if held+q<=CAP[loc]: return None
+    return {"error":"location full","constraint":"location_capacity","location":loc,"capacity":CAP[loc],
+            "held":held,"free":max(CAP[loc]-held,0),"requested":q}
 def stock_lines(sku=None,loc=None):
     out=[{"sku":k[0],"location":k[1],"zone":ZONE[k[1]],"qty":v} for k,v in sorted(S["stock"].items()) if (not sku or k[0]==sku) and (not loc or k[1]==loc)]
     return {"lines":out,"on_hand":sum(x["qty"] for x in out)}
@@ -82,6 +89,9 @@ class H(SimpleHTTPRequestHandler):
         u=urlparse(s.path); p=u.path; q={k:v[0] for k,v in parse_qs(u.query).items()}
         if p=="/__reset": reset(); return s.j({"ok":True})
         if p=="/__corrupt": add("HL-BAT-0003","A-02-01",7); return s.j({"ok":True})
+        # Stock that overfilled a face before the rule existed - booked in the
+        # ledger too, so the warehouse stays IN-BALANCE.
+        if p=="/__overfill": add("HL-PAL-0001","B-01-01",224); mv("HL-PAL-0001",None,"B-01-01",224,"ADJUST","seed/legacy"); return s.j({"ok":True})
         if p=="/api/health": return s.j({"status":"ok","host":"harbourline-api-6b984cd588-m5b6q","env":"kubernetes"})
         if p=="/api/stock": return s.j(stock_lines(q.get("sku"),q.get("location")))
         if p=="/api/skus": return s.j(SKUS)
@@ -139,6 +149,7 @@ class H(SimpleHTTPRequestHandler):
         if p.endswith("/receive"):
             r=S["receipts"].get(p.split("/")[3]); l=next((x for x in r["lines"] if x["line_no"]==b["line_no"]),None)
             if l["qty_received"]+b["qty"]>l["qty_expected"]: return s.j({"error":"rejected by database constraint","constraint":"no_silent_over_receipt"},409)
+            if full("RECV-01",b["qty"]): return s.j(full("RECV-01",b["qty"]),409)
             l["qty_received"]+=b["qty"]; add(l["sku"],"RECV-01",b["qty"]); mv(l["sku"],None,"RECV-01",b["qty"],"RECEIPT",actor)
             if r["status"]=="EXPECTED": r["status"]="ARRIVED"; r["arrived_at"]=ts(0)
             return s.j({"received":b["qty"],"sku":l["sku"],"into":"RECV-01","actor":actor},201)
@@ -146,6 +157,7 @@ class H(SimpleHTTPRequestHandler):
             k=(b["sku"],b["from"])
             if b["to"] not in ZONE: return s.j({"error":"unknown sku or location","constraint":"stock_location_fkey"},400)
             if S["stock"].get(k,0)<b["qty"]: return s.j({"error":"insufficient stock at source","sku":b["sku"],"location":b["from"],"requested":b["qty"]},409)
+            if full(b["to"],b["qty"]): return s.j(full(b["to"],b["qty"]),409)
             S["stock"][k]-=b["qty"]; add(b["sku"],b["to"],b["qty"]); mv(b["sku"],b["from"],b["to"],b["qty"],"PUTAWAY",actor)
             return s.j({"moved":b["qty"],"sku":b["sku"],"from":b["from"],"to":b["to"],"actor":actor},201)
         if p.endswith("/pick"):

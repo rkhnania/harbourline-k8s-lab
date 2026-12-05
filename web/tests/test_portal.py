@@ -55,10 +55,12 @@ async def uplift_suite(b):
     foot = await page.inner_text(".kpi .k-spark")
     # Mock history: receipts 12, 9 and 7 days ago; dispatches 5, 3 and 2 days
     # ago (200 + 60 + 150). "Last 7 days" is today and the six before it.
-    ok("+0 in" in foot and "−410 out" in foot, f"trend: KPI shows the last 7 days in/out ({foot.splitlines()[0]})")
+    ok("0 in · −410 out" in foot and "+0" not in foot, f"trend: KPI shows the last 7 days in/out ({foot.splitlines()[0]})")
     await page.click('[data-trend="30"]')
     pts = await page.evaluate("document.querySelector('#trend svg > path').getAttribute('d').split('L').length")
-    ok(pts == 30, f"trend: 30d toggle redraws with 30 points ({pts})")
+    # The mock ledger begins 20 days ago, so the 30-day line has 21 points - the
+    # days before are no record at all, not zero stock (marked "Ledger begins").
+    ok(pts == 21 and "Ledger begins" in await page.inner_text("#trend"), f"trend: 30d toggle redraws from the ledger's first day ({pts})")
     await page.click(".trend-table summary")
     ok(await page.locator(".trend-table tbody tr").count() == 30, "trend: table view carries every day")
     box = await page.locator("#trend").bounding_box()
@@ -229,6 +231,52 @@ async def csp_suite(b):
     await page.goto(BASE + "#overview"); await page.wait_for_selector("#gate:not([hidden])"); await page.wait_for_timeout(300)
     v = await page.evaluate("window.__csp || []")
     ok(v == [], f"csp: the sign-in gate runs with no violation {v[:3]}")
+    await ctx.close()
+
+
+# ------------------------------------------- capacity (5 Dec): Core refuses overfill; Portal tells the truth
+async def capacity_suite(b):
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900})
+    await ctx.add_init_script("localStorage.setItem('plimsoll.operator', 'Ramsin')")
+    page = await ctx.new_page(); await watch(page, "capacity", allow=("status of 409",))
+    await page.goto(BASE + "__reset"); await page.goto(BASE + "#stock"); await page.wait_for_selector("#stock-q")
+
+    # Move dialog: free space per destination, full ones disabled, quantity capped.
+    await page.locator('[data-action="move"][data-loc="A-01-01"]').click(); await page.wait_for_selector("dialog#modal[open]")
+    opt = await page.inner_text('dialog#modal option[value="B-01-01"]')
+    ok("room for 164" in opt, f"move: destinations show their free space ({opt.strip()})")
+    await page.select_option('dialog#modal select[name="to"]', "B-01-01")
+    ok(await page.input_value('dialog#modal input[name="qty"]') == "164" and "164" in await page.inner_text("#move-hint"),
+       "move: choosing a smaller face caps the quantity at its free space")
+    # The form already caps it; lift that so the request reaches Core, which must refuse it itself.
+    await page.evaluate("document.querySelector('#modal input[name=qty]').removeAttribute('max')")
+    await page.fill('dialog#modal input[name="qty"]', "200")
+    await page.click("#modal-ok"); await page.wait_for_selector("dialog#modal .modal-error:not([hidden])")
+    err = await page.inner_text("dialog#modal .modal-error")
+    ok("Location full" in err and "room for 164 of 200" in err, f"move: Core's refusal is shown with the numbers ({err.strip()[:70]})")
+    await page.keyboard.press("Escape")
+
+    # Legacy overfill: shown as it is, and queued to be moved out.
+    await page.goto(BASE + "__overfill"); await page.goto(BASE + "#overview"); await page.wait_for_selector(".low li")
+    first = await page.inner_text(".low li:first-child")
+    ok("B-01-01" in first and "130% · over capacity" in first, f"pick faces: over capacity shown honestly ({' '.join(first.split())[:50]})")
+    await page.click('.low li:first-child [data-action="move"]'); await page.wait_for_selector("dialog#modal[open]")
+    ok(await page.input_value('dialog#modal input[name="qty"]') == "60" and await page.input_value('dialog#modal select[name="to"]') == "A-01-01",
+       "pick faces: an overfilled face offers Move out of the excess, back to its bulk location")
+    await page.keyboard.press("Escape")
+    q = await page.inner_text(".queue")
+    ok("Over capacity: B-01-01" in q and "move 60 out" in q, "work queue: the overfilled face is a task")
+    await page.click('.queue a[data-find="B-01-01"]'); await page.wait_for_selector("#stock-q")
+    ok(await page.input_value("#stock-q") == "B-01-01", "work queue: the task opens Stock at that location")
+    await page.fill("#stock-q", "")                  # the task left Stock filtered to B-01-01
+    await page.locator('[data-action="move"][data-loc="A-01-01"]').click(); await page.wait_for_selector("dialog#modal[open]")
+    ok(await page.get_attribute('dialog#modal option[value="B-01-01"]', "disabled") is not None, "move: a full location cannot be chosen")
+    await page.keyboard.press("Escape")
+
+    # The chart starts where the ledger does.
+    await page.goto(BASE + "#overview"); await page.wait_for_selector("#trend svg"); await page.click('[data-trend="30"]')
+    ok("Ledger begins" in await page.inner_text("#trend"), "trend: the line starts at the ledger's first day, and says so")
+    await snap(page, "capacity-overview", full_page=True)
     await ctx.close()
 
 # ---------------------------------------------------------------- sign-in (R0.4c)
@@ -420,8 +468,9 @@ async def main():
         await page.goto(BASE+"#stock"); await page.wait_for_selector("#stock-q")
         row = page.locator("#rows tbody tr", has_text="RECV-01").first
         await row.locator('[data-action="move"]').click(); await page.wait_for_selector("dialog#modal[open] select[name=to]")
-        await page.select_option("dialog select[name=to]","A-01-02"); await snap(page, "06-move-dialog")
-        await page.click("#modal-ok"); await page.wait_for_selector(".toast.success >> text=Moved 300"); ok(True,"move modal: 300 moved RECV-01 -> A-01-02")
+        # A-02-01, not A-01-02: that one holds 600 of 800 and would now be refused (capacity, 5 Dec).
+        await page.select_option("dialog select[name=to]","A-02-01"); await snap(page, "06-move-dialog")
+        await page.click("#modal-ok"); await page.wait_for_selector(".toast.success >> text=Moved 300"); ok(True,"move modal: 300 moved RECV-01 -> A-02-01")
         await snap(page, "02-stock-desktop", full_page=True)
         # --- pick both lines, see allocation across pick face then bulk
         await page.goto(BASE+"#outbound"); await page.wait_for_selector('[data-action="pick"]')
@@ -487,6 +536,7 @@ async def main():
         await csp_suite(b)
         await uplift_suite(b)
         await slice2_suite(b)
+        await capacity_suite(b)
         await signin_suite(b)
         await b.close()
     print("\n".join(log)); print("\n".join(problems) if problems else "\nNO PROBLEMS")

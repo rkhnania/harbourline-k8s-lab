@@ -34,6 +34,11 @@ views.overview = {
     if (!d.rec.balanced) queue.push({ href: "#audit", icon: "audit-bad", tone: "bad",
       title: `${plural(d.rec.discrepancy_count, "stock discrepancy", "stock discrepancies")}`,
       meta: "Stock changed without a ledger movement — count these locations" });
+    // Over capacity: only possible for stock that predates migration 003 (the
+    // database now refuses any write that adds to it), so the fix is a move OUT.
+    d.locs.forEach(l => { const q = d.stock.lines.filter(x => x.location === l.code).reduce((n, x) => n + x.qty, 0);
+      if (q > l.capacity) queue.push({ href: "#stock", find: l.code, icon: "alert", tone: "bad",
+        title: `Over capacity: ${l.code}`, meta: `${fmt(q)} held of ${fmt(l.capacity)} · move ${fmt(q - l.capacity)} out` }); });
     d.orders.filter(o => o.status === "PICKED").forEach(o => queue.push({ href: "#outbound", icon: "send", tone: "warn",
       title: `Dispatch ${o.id}`, meta: `${o.customer} · fully picked, ready to ship` }));
     open.filter(o => o.status !== "PICKED").forEach(o => queue.push({ href: "#outbound", icon: "pick", tone: "teal",
@@ -50,19 +55,22 @@ views.overview = {
       const here = d.stock.lines.filter(x => x.location === l.code);
       const qty = here.reduce((n, x) => n + x.qty, 0), sku = here.length ? here[0].sku : null;
       const src = sku ? d.stock.lines.filter(x => x.sku === sku && x.zone === "BULK" && x.qty > 0).sort((a, b) => b.qty - a.qty)[0] : null;
-      return { code: l.code, cap: l.capacity, qty, sku, src, p: pct(qty, l.capacity) };
-    }).sort((a, b) => a.p - b.p);
+      return { code: l.code, cap: l.capacity, qty, sku, src, p: pct(qty, l.capacity), raw: l.capacity ? (qty / l.capacity) * 100 : 0 };
+    }).sort((a, b) => (b.raw > 100) - (a.raw > 100) || a.p - b.p);   // overfilled first, then emptiest
     const lowCount = faces.filter(f => f.p <= 10).length;
     const lowRows = faces.slice(0, 4).map(f => {
-      const state = f.qty === 0 ? { label: "Empty", tone: "bad" } : f.p <= 10 ? { label: "Low", tone: "warn" } : { label: `${Math.round(f.p)}%`, tone: "slate" };
+      const state = f.qty === 0 ? { label: "Empty", tone: "bad" } : f.raw > 100 ? { label: `${Math.round(f.raw)}% · over capacity`, tone: "bad" }
+        : f.p <= 10 ? { label: "Low", tone: "warn" } : { label: `${Math.round(f.p)}%`, tone: "slate" };
       const s = f.sku ? d.skus[f.sku] || {} : {};
-      const act = f.src
+      const act = f.raw > 100 && f.sku
+        ? `<button type="button" class="btn btn-secondary btn-sm" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.code)}" data-qty="${f.qty}" data-default="${f.qty - f.cap}"${f.src ? ` data-to="${esc(f.src.location)}"` : ""}>${ic("move")}Move out</button>`
+        : f.src
         ? `<button type="button" class="btn btn-secondary btn-sm" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.src.location)}" data-qty="${f.src.qty}" data-to="${esc(f.code)}">${ic("move")}Replenish</button>`
         : `<span class="l-act">${f.sku ? "No bulk stock" : "No SKU assigned"}</span>`;
       return `<li><div style="min-width:0"><div class="l-top"><span class="mono">${esc(f.code)}</span>${pill(state)}</div>
           <div class="l-sub">${f.sku ? `<span class="mono">${esc(f.sku)}</span> · ${esc(s.description || "")}` : "Empty location"}</div></div>
         ${act}
-        <div class="progress bar-${f.p <= 10 ? "warn" : "teal"}" role="progressbar" aria-label="${esc(f.code)} fill" aria-valuenow="${Math.round(f.p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${f.p}%"></span></div>
+        <div class="progress bar-${f.raw > 100 ? "bad" : f.p <= 10 ? "warn" : "teal"}" role="progressbar" aria-label="${esc(f.code)} fill" aria-valuenow="${Math.round(f.p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${f.p}%"></span></div>
       </li>`;
     }).join("");
 
@@ -77,12 +85,12 @@ views.overview = {
     const first = queue[0];
 
     const zoneRows = Object.keys(ZONES).map(z => {
-      const q = qtyBy[z] || 0, c = capBy[z] || 0, p = pct(q, c), Z = ZONES[z];
+      const q = qtyBy[z] || 0, c = capBy[z] || 0, p = pct(q, c), raw = c ? (q / c) * 100 : 0, Z = ZONES[z];
       return `<div class="zone-row">
         <div><div class="zr-name"><i style="background:var(--${Z.tone === "teal" ? "brand-teal" : Z.tone})"></i>${esc(Z.name)}</div>
              <div class="zr-sub">${plural(locsBy[z] || 0, "location")}</div></div>
-        <div class="progress lg bar-${Z.tone}" role="progressbar" aria-label="${esc(Z.name)} utilisation" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div>
-        <div class="zr-val"><b>${fmt(q)}</b> / ${fmt(c)}<span>${Math.round(p)}% of capacity</span></div>
+        <div class="progress lg bar-${raw > 100 ? "bad" : Z.tone}" role="progressbar" aria-label="${esc(Z.name)} utilisation" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div>
+        <div class="zr-val"><b>${fmt(q)}</b> / ${fmt(c)}<span${raw > 100 ? ' class="over"' : ""}>${Math.round(raw)}% of capacity${raw > 100 ? " · over" : ""}</span></div>
       </div>`;
     }).join("");
 
@@ -118,7 +126,7 @@ views.overview = {
         <a class="card kpi" href="#stock">
           <div class="k-top">On hand<span class="k-ico t-teal">${ic("stock")}</span></div>
           <div class="k-val">${fmt(d.stock.on_hand)}<small>units</small></div>
-          ${wk ? `<div class="k-spark"><div class="k-foot"><span class="delta">+${fmt(inWk)} in · −${fmt(outWk)} out</span><br>last 7 days</div>
+          ${wk ? `<div class="k-spark"><div class="k-foot"><span class="delta">${inWk || outWk ? `${inWk ? `+${fmt(inWk)}` : "0"} in · ${outWk ? `−${fmt(outWk)}` : "0"} out` : "No receipts or dispatches"}</span><br>last 7 days</div>
             <div class="spark" data-spark aria-hidden="true"></div></div>`
                : `<div class="k-foot">${plural(skuCount, "SKU")} across ${plural(lines.length, "location")}</div>`}
         </a>
@@ -148,7 +156,8 @@ views.overview = {
                     : emptyState("clock", "slate", "Trend unavailable", "Insight's daily report did not answer. The rest of the Overview is live.")}
         </section>
         <section class="card">
-          <div class="card-head"><div><h2>Pick faces</h2><div class="sub">${lowCount ? `${plural(lowCount, "face")} at 10% or less` : "Lowest first, none below 10%"}</div></div>
+          <div class="card-head"><div><h2>Pick faces</h2><div class="sub">${[faces.filter(f => f.raw > 100).length ? `${plural(faces.filter(f => f.raw > 100).length, "face")} over capacity` : "",
+              lowCount ? `${plural(lowCount, "face")} at 10% or less` : ""].filter(Boolean).join(" · ") || "Lowest first, none below 10%"}</div></div>
             <a class="link" href="#stock">Stock ${ic("chevron")}</a></div>
           ${faces.length ? `<ul class="low">${lowRows}</ul>` : emptyState("layers", "slate", "No pick faces", "Locations in the PICK zone appear here.")}
         </section>
@@ -163,7 +172,7 @@ views.overview = {
         <section class="card">
           <div class="card-head"><div><h2>Work queue</h2><div class="sub">What needs a person next</div></div></div>
           ${queue.length
-            ? `<ul class="queue">${queue.slice(0, 6).map(q => `<li><a class="q-item" href="${q.href}">
+            ? `<ul class="queue">${queue.slice(0, 6).map(q => `<li><a class="q-item" href="${q.href}"${q.find ? ` data-find="${esc(q.find)}"` : ""}>
                  <span class="q-ico t-${q.tone}">${ic(q.icon)}</span>
                  <span><span class="q-title" style="display:block">${esc(q.title)}</span><span class="q-meta">${esc(q.meta)}</span></span>
                  <span class="q-go">${ic("chevron")}</span></a></li>`).join("")}</ul>`
@@ -180,12 +189,14 @@ views.overview = {
   trendSummary(all) {
     const days = all.slice(-ui.trendDays);
     const sum = k => days.reduce((n, x) => n + x[k], 0);
-    const first = days[0].on_hand, last = days[days.length - 1].on_hand, ch = last - first;
+    // From the ledger's first day if it starts inside the period (as the chart does).
+    const b0 = days.findIndex(x => x.movements > 0 || x.on_hand !== 0), s0 = b0 > 0 && days.slice(0, b0).every(x => x.on_hand === 0) ? b0 : 0;
+    const first = days[s0].on_hand, last = days[days.length - 1].on_hand, ch = last - first, span = days.length - s0;
     const fmtDay = iso => new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short" }).format(new Date(iso + "T00:00"));
     return `<div class="trend" id="trend" tabindex="0" role="img"
         aria-label="Units on hand over the last ${days.length} days: ${fmt(first)} to ${fmt(last)}. Use left and right arrows to read each day."></div>
       <div class="trend-sum">
-        <span><b>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch))}</b> over ${days.length} days</span>
+        <span><b>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch))}</b> over ${plural(span, "day")}${s0 ? " (since the ledger began)" : ""}</span>
         <span>Received <b>${fmt(sum("received"))}</b></span>
         <span>Dispatched <b>${fmt(sum("dispatched"))}</b></span>
         <span><b>${fmt(sum("movements"))}</b> movements</span>

@@ -1,5 +1,7 @@
 """Database refusals become legible HTTP answers."""
 
+import json
+
 from flask import jsonify
 from psycopg import errors as pgerrors
 
@@ -14,8 +16,21 @@ def check_violation(exc):
     The server did not fail - it correctly declined to put the warehouse into a
     state that cannot exist. Naming the constraint makes the refusal legible:
     stock_qty_non_negative means someone tried to pick more than is there.
+
+    location_capacity (migration 003) also carries the numbers, as JSON in the
+    error's DETAIL: which location, its capacity, what it holds, the free
+    space and what was asked for. They go into the body, so the operator is
+    told "room for 12" rather than just "no".
     """
-    return jsonify(error="rejected by database constraint", constraint=_constraint(exc)), 409
+    name = _constraint(exc)
+    if name == "location_capacity":
+        try:
+            facts = json.loads(getattr(exc.diag, "message_detail", None) or "{}")
+        except ValueError:
+            facts = {}
+        return jsonify(error="location full", constraint=name, **{
+            k: facts[k] for k in ("location", "capacity", "held", "free", "requested") if k in facts}), 409
+    return jsonify(error="rejected by database constraint", constraint=name), 409
 
 
 def fk_violation(exc):

@@ -37,20 +37,29 @@ async function doPick(btn) {
   } catch (e) { toast("error", "Pick refused", e.message); busy(btn, false); }
 }
 
+// Plain text: escaped where it is put into HTML, set as textContent elsewhere.
+const moveHint = (from, avail, to, free) => free >= avail
+  ? `Up to ${fmt(avail)} from ${from}; ${to} has room for ${fmt(free)}.`
+  : `${to} has room for ${fmt(free)} - that is the most that can go in.`;
 async function doMove(btn) {
   if (!(await ensureOperator())) return;
   const { sku, loc } = btn.dataset, avail = Number(btn.dataset.qty);
-  let locs, skus;
-  try { [locs, skus] = await Promise.all([locList(), skuMap()]); }
+  let locs, skus, all;
+  try { [locs, skus, all] = await Promise.all([locList(), skuMap(), get("/api/stock")]); }
   catch (e) { return toast("error", "Couldn't load locations", e.message); }
-  const held = {}; ((viewData && viewData.stock && viewData.stock.lines) || []).filter(l => l.sku === sku).forEach(l => { held[l.location] = l.qty; });
+  // Capacity is per LOCATION, across every SKU in it - the rule Core's
+  // database enforces (migration 003). Fresh stock, not the view's copy.
+  const held = {}, total = {};
+  all.lines.forEach(l => { total[l.location] = (total[l.location] || 0) + l.qty; if (l.sku === sku) held[l.location] = l.qty; });
+  const free = code => { const L = locs.find(x => x.code === code); return L ? Math.max(0, L.capacity - (total[code] || 0)) : avail; };
   // Replenish (Overview) names the pick face; fill it, without overfilling.
-  const to = btn.dataset.to || "", dest = locs.find(l => l.code === to);
-  const room = dest ? Math.max(0, dest.capacity - (held[to] || 0)) : avail;
-  const qty0 = Math.max(1, Math.min(avail, room || avail));
+  const to = btn.dataset.to || "";
+  // Move out (an overfilled face) proposes the excess; Replenish fills the face.
+  const want = btn.dataset.default ? Number(btn.dataset.default) : avail;
+  const qty0 = Math.max(1, Math.min(want, avail, to ? free(to) || avail : avail));
   const groups = Object.keys(ZONES).map(z => {
-    const opts = locs.filter(l => l.zone === z && l.code !== loc).map(l =>
-      `<option value="${esc(l.code)}"${l.code === to ? " selected" : ""}>${esc(l.code)}${held[l.code] ? ` — already holds ${fmt(held[l.code])}` : ""}</option>`).join("");
+    const opts = locs.filter(l => l.zone === z && l.code !== loc).map(l => { const f = free(l.code);
+      return `<option value="${esc(l.code)}" data-free="${f}"${l.code === to ? " selected" : ""}${f ? "" : " disabled"}>${esc(l.code)} — ${f ? `room for ${fmt(f)}` : "full"}${held[l.code] ? ` · holds ${fmt(held[l.code])} of this` : ""}</option>`; }).join("");
     return opts ? `<optgroup label="${esc(ZONES[z].name)}">${opts}</optgroup>` : "";
   }).join("");
   const s = skus[sku] || {};
@@ -65,8 +74,8 @@ async function doMove(btn) {
       <label class="field"><span>Destination</span>
         <select class="input" name="to" required><option value="" disabled${to ? "" : " selected"}>Choose a location…</option>${groups}</select></label>
       <label class="field"><span>Quantity</span>
-        <input class="input" name="qty" type="number" inputmode="numeric" min="1" max="${avail}" value="${qty0}" required>
-        <small>Up to ${fmt(avail)} at ${esc(loc)}.</small></label>`,
+        <input class="input" name="qty" type="number" inputmode="numeric" min="1" max="${to ? Math.min(avail, free(to)) : avail}" value="${qty0}" required data-avail="${avail}">
+        <small id="move-hint" data-from="${esc(loc)}">${esc(to ? moveHint(loc, avail, to, free(to)) : `Up to ${fmt(avail)} at ${loc}.`)}</small></label>`,
     confirm: "Move stock",
     onSubmit: fd => post("/api/putaway", { sku, from: loc, to: fd.to, qty: Number.parseInt(fd.qty, 10) }),
   });

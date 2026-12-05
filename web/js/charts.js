@@ -25,7 +25,12 @@ function sparkSvg(vals) {
 }
 function drawTrend(el, days) {
   const W = el.clientWidth || 600, H = el.clientHeight || 210, P = { l: 48, r: 18, t: 22, b: 26 };
-  const vals = days.map(x => x.on_hand), lo0 = Math.min(...vals), hi0 = Math.max(...vals), pad = (hi0 - lo0 || hi0 || 10) * 0.2;
+  const vals = days.map(x => x.on_hand);
+  // Days before the ledger's first movement are not "zero stock", they are no
+  // record at all: start the line where the ledger does, and say so.
+  const first = days.findIndex(x => x.movements > 0 || x.on_hand !== 0);
+  const s0 = first > 0 && days.slice(0, first).every(x => x.on_hand === 0) ? first : 0;
+  const seen = vals.slice(s0), lo0 = Math.min(...seen), hi0 = Math.max(...seen), pad = (hi0 - lo0 || hi0 || 10) * 0.2;
   const ticks = niceTicks(Math.max(0, lo0 - pad), hi0 + pad), lo = ticks[0], hi = ticks[ticks.length - 1];
   const X = i => P.l + (days.length > 1 ? (i / (days.length - 1)) * (W - P.l - P.r) : (W - P.l - P.r) / 2);
   const Y = v => P.t + (1 - (v - lo) / (hi - lo || 1)) * (H - P.t - P.b);
@@ -35,12 +40,14 @@ function drawTrend(el, days) {
   const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor((W - P.l - P.r) / 70))));
   const xl = days.map((x, i) => (i % every === 0 || i === days.length - 1) && !(i !== days.length - 1 && days.length - 1 - i < every)
     ? `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${esc(short.format(dayOf(x.date)))}</text>` : "").join("");
-  const path = vals.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join("");
+  const path = seen.map((v, k) => `${k ? "L" : "M"}${X(k + s0).toFixed(1)} ${Y(v).toFixed(1)}`).join("");
+  const begins = s0 ? `<g class="begin"><line x1="${X(s0)}" x2="${X(s0)}" y1="${P.t}" y2="${H - P.b}"/>
+      <text x="${X(s0) + 6}" y="${P.t + 10}">Ledger begins ${esc(short.format(dayOf(days[s0].date)))}</text></g>` : "";
   const li = vals.length - 1;
   el.innerHTML = `<svg width="${W}" height="${H}" aria-hidden="true">
       <g class="grid">${ticks.map(t => `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(t)}" y2="${Y(t)}"/>`).join("")}</g>
       <g class="axis">${ticks.map(t => `<text x="${P.l - 8}" y="${Y(t) + 4}" text-anchor="end">${fmt(t)}</text>`).join("")}${xl}</g>
-      <path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      ${begins}<path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
       <circle cx="${X(li)}" cy="${Y(vals[li])}" r="4.5" fill="currentColor" stroke="var(--surface)" stroke-width="2"/>
       <text class="end-label" x="${X(li) - 8}" y="${Y(vals[li]) - 10}" text-anchor="end">${fmt(vals[li])}</text>
       <g class="hover" visibility="hidden"><line class="x-hair" y1="${P.t}" y2="${H - P.b}"/>
@@ -49,7 +56,7 @@ function drawTrend(el, days) {
   const g = el.querySelector(".hover"), hair = g.querySelector("line"), dot = g.querySelector("circle"), tt = el.querySelector(".tt");
   const show = i => {
     if (i == null) { g.setAttribute("visibility", "hidden"); tt.hidden = true; el._i = null; return; }
-    i = Math.max(0, Math.min(li, i)); el._i = i;
+    i = Math.max(s0, Math.min(li, i)); el._i = i;
     const x = X(i), y = Y(vals[i]), d = days[i];
     hair.setAttribute("x1", x); hair.setAttribute("x2", x); dot.setAttribute("cx", x); dot.setAttribute("cy", y);
     g.setAttribute("visibility", "visible");
