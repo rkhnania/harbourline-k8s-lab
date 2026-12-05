@@ -41,6 +41,9 @@ SCREENS = [  # (frame name, route, setup action, signed in?)
     ("Move stock dialog", "stock", '[data-action="move"]', True),
     ("Account dialog", "overview", "#operator", True),
     ("Search", "overview", "#find", True),
+    ("SKU panel", "stock", "[data-skupanel]", True),
+    ("Overview - over capacity", "overview", None, True, ["GET __overfill"]),
+    ("Inbound - putaway", "inbound", None, True, ['POST api/receipts/RCV-5001/receive {"line_no": 1, "qty": 300}']),
 ]
 
 def b64(o): return base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip("=")
@@ -91,11 +94,18 @@ async def main():
             b = await pw.chromium.launch()
             for bp, (w, h) in BPS.items():
                 css, frames = None, []
-                for name, route, action, signed in SCREENS:
+                for name, route, action, signed, *pre in SCREENS:
                     ctx = await b.new_context(viewport={"width": w, "height": h}, bypass_csp=True)
                     await ctx.add_init_script(OIDC + (TOKENS if signed else ""))
                     page = await ctx.new_page()
-                    await page.goto(BASE + "__reset"); await page.goto(BASE + f"#{route}")
+                    await page.goto(BASE + "__reset")
+                    # Optional state to set up first (mock backend only): a legacy
+                    # overfilled face, or a receipt waiting to be put away.
+                    for step in (pre[0] if pre else []):
+                        verb, path, *body = step.split(" ", 2)
+                        if verb == "GET": await page.request.get(BASE + path)
+                        else: await page.request.post(BASE + path, data=json.loads(body[0]))
+                    await page.goto(BASE + f"#{route}")
                     await page.wait_for_timeout(900)
                     if action:
                         await page.locator(action + ':visible').first.click(timeout=8000)
