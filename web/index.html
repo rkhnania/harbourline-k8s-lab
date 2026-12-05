@@ -244,6 +244,73 @@ body.gated .app{display:none}
 
 .two-col{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
 
+/* Trends (UI uplift, 5 Dec). One series per chart, one axis, the brand's
+   action teal for the line; text stays in text inks. Every number comes from
+   /reports/daily, which rebuilds each day from the movement ledger. */
+.k-spark{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:6px}
+.k-spark .k-foot{margin-top:0}
+.spark{width:96px;height:32px;flex:none;color:var(--primary)}
+.spark svg{display:block;width:100%;height:100%;overflow:visible}
+.delta{font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap}
+.f-text a.mono{color:inherit;text-decoration:none;border-bottom:1px dashed var(--line-strong)}
+.f-text a.mono:hover{color:var(--primary);border-bottom-color:currentColor}
+.trend-body{padding:8px 20px 16px}
+.trend{position:relative;height:210px;color:var(--primary);touch-action:pan-y}
+.trend svg{display:block;width:100%;height:100%;overflow:visible}
+.trend:focus-visible{outline:none;box-shadow:var(--ring);border-radius:8px}
+.trend .grid line{stroke:var(--line)}
+.trend .axis text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.trend .x-hair{stroke:var(--line-strong);stroke-dasharray:3 3}
+.trend .end-label{fill:var(--ink);font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
+.tt{position:absolute;top:0;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  box-shadow:var(--shadow-2);padding:8px 11px;font-size:12px;line-height:1.5;color:var(--ink-2);white-space:nowrap;z-index:2;
+  font-variant-numeric:tabular-nums}
+.tt b{color:var(--ink);font-weight:650}
+.tt .tt-date{font-weight:650;color:var(--ink);margin-bottom:2px}
+.trend-sum{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.trend-sum b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+.trend-table summary{cursor:pointer;font-size:12.5px;color:var(--primary);margin-top:10px;width:max-content}
+.trend-table .tbl-wrap{max-height:240px;overflow:auto;margin-top:8px}
+.seg.sm button{height:28px;padding:0 11px;font-size:12.5px}
+
+/* Low stock: pick faces, lowest first */
+.low{list-style:none;margin:0;padding:6px 20px 14px}
+.low li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:12px 0}
+.low li:not(:last-child){border-bottom:1px solid var(--line)}
+.low .l-top{display:flex;align-items:center;gap:8px;min-width:0;font-size:13.5px;font-weight:650}
+.low .l-top .mono{font:650 12.5px var(--mono)}
+.low .l-sub{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.low .progress{grid-column:1 / -1}
+.low .l-act{font-size:12px;color:var(--faint)}
+
+/* Global search */
+.find-btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:11px;
+  background:var(--surface);color:var(--muted);font:inherit;font-size:13px;cursor:pointer;min-width:200px}
+.find-btn:hover{border-color:var(--line-strong);color:var(--ink-2)}
+.find-btn:focus-visible{outline:none;box-shadow:var(--ring)}
+.find-btn .ic{width:17px;height:17px}
+.find-btn kbd,.palette kbd{margin-left:auto;font:600 11px var(--mono);color:var(--faint);border:1px solid var(--line);border-radius:6px;padding:2px 6px;background:var(--surface-2)}
+dialog.palette{border:0;padding:0;background:transparent;width:600px;max-width:calc(100vw - 24px);margin:12vh auto auto;color:var(--ink);overflow:visible}
+dialog.palette::backdrop{background:rgba(6,17,29,.55);backdrop-filter:blur(3px)}
+.pal-card{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow-3);overflow:hidden;animation:pop .18s ease}
+.pal-in{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.pal-in .ic{width:19px;height:19px;color:var(--muted)}
+.pal-in input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:16px;color:var(--ink)}
+.pal-list{list-style:none;margin:0;padding:6px;max-height:min(420px,60vh);overflow:auto}
+.pal-group{padding:10px 10px 4px;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.pal-item{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer}
+.pal-item[aria-selected="true"]{background:var(--primary-soft)}
+.pal-item .p-ico{width:32px;height:32px;border-radius:9px;display:grid;place-items:center}
+.pal-item .p-ico .ic{width:16px;height:16px}
+.pal-item .p-main{min-width:0}
+.pal-item .p-id{font:650 13px var(--mono)}
+.pal-item .p-label{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pal-item .p-meta{font-size:12px;color:var(--faint)}
+.pal-empty{padding:28px 16px;text-align:center;color:var(--muted);font-size:13.5px}
+.pal-foot{display:flex;gap:16px;padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--faint)}
+.flash{animation:flash 1.6s ease}
+@keyframes flash{0%,40%{box-shadow:0 0 0 3px var(--primary)}100%{box-shadow:var(--shadow-1)}}
+
 /* tones - shared by pills, zone tags and icon tiles */
 .t-info{color:var(--info);background:var(--info-soft)}
 .t-ok{color:var(--ok);background:var(--ok-soft)}
@@ -526,6 +593,13 @@ dialog#modal::backdrop{background:rgba(6,17,29,.55);backdrop-filter:blur(3px)}
 }
 /* Phone: a thumb-reachable bottom bar. Warehouse staff use handhelds. */
 @media (max-width:719px){
+  .find-btn{min-width:0;width:40px;padding:0;justify-content:center}
+  .k-spark{flex-direction:column;align-items:flex-start;gap:8px}
+  .card-head:has(.seg){flex-wrap:wrap}
+  .find-btn span,.find-btn kbd{display:none}
+  .trend{height:180px}
+  dialog.palette{margin:12px auto auto}
+  .pal-foot{display:none}
   .app{grid-template-columns:minmax(0,1fr);background:none}
   .sidebar{position:fixed;inset:auto 0 0 0;height:auto;z-index:60;flex-direction:row;gap:0;overflow:visible;
     padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));border-right:0;border-top:1px solid rgba(255,255,255,.09);
@@ -624,6 +698,16 @@ dialog#modal::backdrop{background:rgba(6,17,29,.55);backdrop-filter:blur(3px)}
   <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.3l-1.9-5.5-5.6-1.9L10.1 9 12 3.5Z"/></symbol>
 </defs></svg>
 
+<dialog id="palette" class="palette" aria-label="Search Plimsoll">
+  <div class="pal-card">
+    <div class="pal-in"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg>
+      <input id="pal-q" type="text" placeholder="Find a SKU, location, order or receipt" autocomplete="off" spellcheck="false"
+             role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list"><kbd>Esc</kbd></div>
+    <ul class="pal-list" id="pal-list" role="listbox" aria-label="Results"></ul>
+    <div class="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span></div>
+  </div>
+</dialog>
+
 <div id="gate" class="gate" hidden>
   <section class="gate-card" aria-labelledby="gate-title">
     <span class="mark" data-logo></span>
@@ -675,6 +759,7 @@ dialog#modal::backdrop{background:rgba(6,17,29,.55);backdrop-filter:blur(3px)}
         <p id="page-sub">Live position of the warehouse</p>
       </div>
       <div class="top-actions">
+        <button id="find" class="find-btn" type="button" data-action="find" aria-label="Search SKUs, locations, orders and receipts" aria-keyshortcuts="Control+K"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg><span>Search</span><kbd>Ctrl K</kbd></button>
         <span class="updated" id="updated" aria-live="off">Connecting…</span>
         <a id="integrity" class="pill-status wait" href="#audit" aria-label="Ledger integrity"><svg class="ic" aria-hidden="true"><use href="#i-audit"></use></svg><span class="txt">Checking ledger</span></a>
         <button class="icon-btn" type="button" data-action="refresh" aria-label="Refresh data" title="Refresh (R)"><svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg></button>
@@ -1124,7 +1209,7 @@ async function accountMenu() {
 }
 
 // -------------------------------------------------------------------- views
-const ui = { stockZone: "ALL", stockQuery: "", hideEmpty: true, ledgerReason: "ALL", ledgerQuery: "", outTab: "open" };
+const ui = { stockZone: "ALL", stockQuery: "", hideEmpty: true, ledgerReason: "ALL", ledgerQuery: "", outTab: "open", trendDays: 14, focus: null };
 
 const emptyState = (icon, tone, title, text, action = "") =>
   `<div class="empty"><div class="e-ico t-${tone}">${ic(icon)}</div><h3>${esc(title)}</h3><p>${esc(text)}</p>${action}</div>`;
@@ -1144,8 +1229,11 @@ const views = {
     async load() {
       const [stock, orders, receipts, moves, rec, locs] = await Promise.all([
         get("/api/stock"), get("/api/orders"), get("/api/receipts"),
-        get("/api/movements?limit=8"), get("/reports/reconciliation"), locList()]);
-      return { stock, orders, receipts, moves, rec, locs, skus: await skuMap() };
+        get("/api/movements?limit=10"), get("/reports/reconciliation"), locList()]);
+      // Trends are an addition, not a dependency: if Insight's daily report is
+      // unavailable the Overview still loads, just without its charts.
+      const daily = await get("/reports/daily?days=30").then(r => r.days, () => null);
+      return { stock, orders, receipts, moves, rec, locs, daily, skus: await skuMap() };
     },
     paint(d) {
       const open = d.orders.filter(o => o.status !== "DISPATCHED");
@@ -1176,6 +1264,33 @@ const views = {
         queue.push({ href: "#stock", icon: "layers", tone: "violet",
           title: `Replenish ${l.location}`, meta: `${l.sku} · ${l.qty ? `only ${fmt(l.qty)} left` : "empty"} on the pick face` }));
 
+      // Pick faces, lowest first. Replenishment comes from the bulk location
+      // holding the most of that SKU - the move a supervisor would ask for.
+      const faces = d.locs.filter(l => l.zone === "PICK").map(l => {
+        const here = d.stock.lines.filter(x => x.location === l.code);
+        const qty = here.reduce((n, x) => n + x.qty, 0), sku = here.length ? here[0].sku : null;
+        const src = sku ? d.stock.lines.filter(x => x.sku === sku && x.zone === "BULK" && x.qty > 0).sort((a, b) => b.qty - a.qty)[0] : null;
+        return { code: l.code, cap: l.capacity, qty, sku, src, p: pct(qty, l.capacity) };
+      }).sort((a, b) => a.p - b.p);
+      const lowCount = faces.filter(f => f.p <= 10).length;
+      const lowRows = faces.slice(0, 4).map(f => {
+        const state = f.qty === 0 ? { label: "Empty", tone: "bad" } : f.p <= 10 ? { label: "Low", tone: "warn" } : { label: `${Math.round(f.p)}%`, tone: "slate" };
+        const s = f.sku ? d.skus[f.sku] || {} : {};
+        const act = f.src
+          ? `<button type="button" class="btn btn-secondary btn-sm" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.src.location)}" data-qty="${f.src.qty}" data-to="${esc(f.code)}">${ic("move")}Replenish</button>`
+          : `<span class="l-act">${f.sku ? "No bulk stock" : "No SKU assigned"}</span>`;
+        return `<li><div style="min-width:0"><div class="l-top"><span class="mono">${esc(f.code)}</span>${pill(state)}</div>
+            <div class="l-sub">${f.sku ? `<span class="mono">${esc(f.sku)}</span> · ${esc(s.description || "")}` : "Empty location"}</div></div>
+          ${act}
+          <div class="progress bar-${f.p <= 10 ? "warn" : "teal"}" role="progressbar" aria-label="${esc(f.code)} fill" aria-valuenow="${Math.round(f.p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${f.p}%"></span></div>
+        </li>`;
+      }).join("");
+
+      // On hand, last 7 days, from the ledger.
+      const wk = d.daily ? d.daily.slice(-7) : null;
+      const inWk = wk ? wk.reduce((n, x) => n + x.received, 0) : 0, outWk = wk ? wk.reduce((n, x) => n + x.dispatched, 0) : 0;
+      const who = (auth.user() || {}).name || operator;
+
       const sentence = queue.length
         ? `${plural(queue.length, "task needs", "tasks need")} attention across receiving, picking and despatch.`
         : "Everything is up to date. No loads waiting, no orders to pick.";
@@ -1194,7 +1309,7 @@ const views = {
       const feed = d.moves.map(m => {
         const R = REASONS[m.reason] || { label: m.reason, tone: "slate", icon: "adjust" };
         const a = parseActor(m.actor);
-        const s = `<b>${fmt(m.qty)}</b> × <span class="mono">${esc(m.sku)}</span>`;
+        const s = `<b>${fmt(m.qty)}</b> × <a class="mono" href="#stock" data-find="${esc(m.sku)}" title="Show ${esc(m.sku)} in Stock">${esc(m.sku)}</a>`;
         const text = {
           RECEIPT:  `Received ${s} into <span class="mono">${esc(m.to_location)}</span>`,
           PUTAWAY:  `Moved ${s} <span class="mono">${esc(m.from_location)}</span> → <span class="mono">${esc(m.to_location)}</span>`,
@@ -1211,7 +1326,7 @@ const views = {
         <section class="hero" aria-label="Summary">
           ${PLIMSOLL_MARK}
           <div class="eyebrow">${esc(new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long" }).format(new Date()))}</div>
-          <h2>${esc(greeting())}${operator ? `, ${esc(operator)}` : ""}.</h2>
+          <h2>${esc(greeting())}${who ? `, ${esc(who)}` : ""}.</h2>
           <p>${esc(sentence)}</p>
           <div class="hero-actions">
             ${first ? `<a class="btn btn-light" href="${first.href}">${ic(first.icon)}${esc(first.title)}</a>` : ""}
@@ -1223,7 +1338,9 @@ const views = {
           <a class="card kpi" href="#stock">
             <div class="k-top">On hand<span class="k-ico t-teal">${ic("stock")}</span></div>
             <div class="k-val">${fmt(d.stock.on_hand)}<small>units</small></div>
-            <div class="k-foot">${plural(skuCount, "SKU")} across ${plural(lines.length, "location")}</div>
+            ${wk ? `<div class="k-spark"><div class="k-foot"><span class="delta">+${fmt(inWk)} in · −${fmt(outWk)} out</span><br>last 7 days</div>
+              <div class="spark" data-spark aria-hidden="true"></div></div>`
+                 : `<div class="k-foot">${plural(skuCount, "SKU")} across ${plural(lines.length, "location")}</div>`}
           </a>
           <a class="card kpi" href="#outbound">
             <div class="k-top">Open orders<span class="k-ico t-warn">${ic("outbound")}</span></div>
@@ -1240,6 +1357,21 @@ const views = {
             <div class="k-val">${d.rec.balanced ? "In balance" : fmt(d.rec.discrepancy_count)}</div>
             <div class="k-foot">${d.rec.balanced ? "Stock matches the movement ledger" : "discrepancies between ledger and stock"}</div>
           </a>
+        </div>
+
+        <div class="two-col">
+          <section class="card">
+            <div class="card-head"><div><h2>Stock on hand</h2><div class="sub">Units in the building at the end of each day, rebuilt from the ledger</div></div>
+              ${d.daily ? `<div class="seg sm" role="tablist" aria-label="Period">${[7, 14, 30].map(n =>
+                `<button type="button" role="tab" data-trend="${n}" aria-selected="${ui.trendDays === n}">${n}d</button>`).join("")}</div>` : ""}</div>
+            ${d.daily ? `<div class="trend-body" id="trend-body">${this.trendSummary(d.daily)}</div>`
+                      : emptyState("clock", "slate", "Trend unavailable", "Insight's daily report did not answer. The rest of the Overview is live.")}
+          </section>
+          <section class="card">
+            <div class="card-head"><div><h2>Pick faces</h2><div class="sub">${lowCount ? `${plural(lowCount, "face")} at 10% or less` : "Lowest first, none below 10%"}</div></div>
+              <a class="link" href="#stock">Stock ${ic("chevron")}</a></div>
+            ${faces.length ? `<ul class="low">${lowRows}</ul>` : emptyState("layers", "slate", "No pick faces", "Locations in the PICK zone appear here.")}
+          </section>
         </div>
 
         <div class="two-col">
@@ -1264,6 +1396,29 @@ const views = {
             <a class="link" href="#ledger">Full ledger ${ic("chevron")}</a></div>
           ${feed ? `<ul class="feed">${feed}</ul>` : emptyState("ledger", "slate", "No movements yet", "Receive, move, pick or dispatch stock and it will appear here.")}
         </section>`;
+    },
+    trendSummary(all) {
+      const days = all.slice(-ui.trendDays);
+      const sum = k => days.reduce((n, x) => n + x[k], 0);
+      const first = days[0].on_hand, last = days[days.length - 1].on_hand, ch = last - first;
+      const fmtDay = iso => new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short" }).format(new Date(iso + "T00:00"));
+      return `<div class="trend" id="trend" tabindex="0" role="img"
+          aria-label="Units on hand over the last ${days.length} days: ${fmt(first)} to ${fmt(last)}. Use left and right arrows to read each day."></div>
+        <div class="trend-sum">
+          <span><b>${ch >= 0 ? "+" : "−"}${fmt(Math.abs(ch))}</b> over ${days.length} days</span>
+          <span>Received <b>${fmt(sum("received"))}</b></span>
+          <span>Dispatched <b>${fmt(sum("dispatched"))}</b></span>
+          <span><b>${fmt(sum("movements"))}</b> movements</span>
+        </div>
+        <details class="trend-table"><summary>Show as table</summary>
+          <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Day</th><th class="num">Received</th><th class="num">Dispatched</th><th class="num">On hand</th></tr></thead>
+          <tbody>${days.slice().reverse().map(x => `<tr><td>${esc(fmtDay(x.date))}</td><td class="num">${fmt(x.received)}</td><td class="num">${fmt(x.dispatched)}</td><td class="num">${fmt(x.on_hand)}</td></tr>`).join("")}</tbody></table></div>
+        </details>`;
+    },
+    after(d) {
+      if (!d.daily) return;
+      const sp = $("[data-spark]"); if (sp) sp.innerHTML = sparkSvg(d.daily.slice(-14).map(x => x.on_hand));
+      const t = $("#trend"); if (t) drawTrend(t, d.daily.slice(-ui.trendDays));
     },
   },
 
@@ -1330,7 +1485,7 @@ const views = {
         const exp = r.lines.reduce((n, l) => n + l.qty_expected, 0);
         const got = r.lines.reduce((n, l) => n + l.qty_received, 0);
         const p = pct(got, exp);
-        return `<article class="card">
+        return `<article class="card" data-doc="${esc(r.id)}">
           <div class="doc-head">
             <div class="doc-id"><div class="doc-ico t-info">${ic("inbound")}</div>
               <div><div class="doc-title"><span class="id">${esc(r.id)}</span>${pill(RECEIPT_STATUS[r.status], r.status)}</div>
@@ -1380,7 +1535,7 @@ const views = {
     openCard(o, skus) {
       const ord = o.lines.reduce((n, l) => n + l.qty, 0), pk = o.lines.reduce((n, l) => n + l.qty_picked, 0), p = pct(pk, ord);
       const ready = o.status === "PICKED";
-      return `<article class="card">
+      return `<article class="card" data-doc="${esc(o.id)}">
         <div class="doc-head">
           <div class="doc-id"><div class="doc-ico t-warn">${ic("outbound")}</div>
             <div><div class="doc-title"><span class="id">${esc(o.id)}</span>${pill(ORDER_STATUS[o.status], o.status)}</div>
@@ -1410,7 +1565,7 @@ const views = {
     },
     shippedCard(o, skus) {
       const units = o.lines.reduce((n, l) => n + l.qty_picked, 0);
-      return `<article class="card shipped">
+      return `<article class="card shipped" data-doc="${esc(o.id)}">
         <div class="doc-head">
           <div class="doc-id"><div class="doc-ico t-ok">${ic("send")}</div>
             <div><div class="doc-title"><span class="id">${esc(o.id)}</span>${pill(ORDER_STATUS[o.status], o.status)}</div>
@@ -1530,6 +1685,147 @@ const views = {
 };
 
 // -------------------------------------------------------------------- shell
+// ----------------------------------------------------------------- charts
+// Hand-drawn SVG: no chart library, no CDN, nothing for Trivy to scan. Drawn
+// after the view is in the DOM because a chart needs its real width - an SVG
+// stretched by viewBox would scale its own labels unreadably small on a phone.
+function niceTicks(lo, hi, n = 4) {
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const raw = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(f => f * mag).find(s => s >= raw);
+  const t0 = Math.floor(lo / step) * step, out = [];
+  for (let v = t0; v <= hi + step * 0.5; v += step) out.push(Math.round(v * 1e6) / 1e6);
+  return out;
+}
+function sparkSvg(vals) {
+  const W = 96, H = 32, lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+  const pts = vals.map((v, i) => [vals.length > 1 ? (i / (vals.length - 1)) * W : W, H - 3 - ((v - lo) / span) * (H - 6)]);
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("");
+  const e = pts[pts.length - 1];
+  return `<svg viewBox="0 0 ${W} ${H}"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${e[0]}" cy="${e[1]}" r="3" fill="currentColor" stroke="var(--surface)" stroke-width="2"/></svg>`;
+}
+function drawTrend(el, days) {
+  const W = el.clientWidth || 600, H = el.clientHeight || 210, P = { l: 48, r: 18, t: 22, b: 26 };
+  const vals = days.map(x => x.on_hand), lo0 = Math.min(...vals), hi0 = Math.max(...vals), pad = (hi0 - lo0 || hi0 || 10) * 0.2;
+  const ticks = niceTicks(Math.max(0, lo0 - pad), hi0 + pad), lo = ticks[0], hi = ticks[ticks.length - 1];
+  const X = i => P.l + (days.length > 1 ? (i / (days.length - 1)) * (W - P.l - P.r) : (W - P.l - P.r) / 2);
+  const Y = v => P.t + (1 - (v - lo) / (hi - lo || 1)) * (H - P.t - P.b);
+  const short = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short" });
+  const long = new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short" });
+  const dayOf = iso => new Date(iso + "T00:00");
+  const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor((W - P.l - P.r) / 70))));
+  const xl = days.map((x, i) => (i % every === 0 || i === days.length - 1) && !(i !== days.length - 1 && days.length - 1 - i < every / 2)
+    ? `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${esc(short.format(dayOf(x.date)))}</text>` : "").join("");
+  const path = vals.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join("");
+  const li = vals.length - 1;
+  el.innerHTML = `<svg width="${W}" height="${H}" aria-hidden="true">
+      <g class="grid">${ticks.map(t => `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(t)}" y2="${Y(t)}"/>`).join("")}</g>
+      <g class="axis">${ticks.map(t => `<text x="${P.l - 8}" y="${Y(t) + 4}" text-anchor="end">${fmt(t)}</text>`).join("")}${xl}</g>
+      <path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${X(li)}" cy="${Y(vals[li])}" r="4.5" fill="currentColor" stroke="var(--surface)" stroke-width="2"/>
+      <text class="end-label" x="${X(li) - 8}" y="${Y(vals[li]) - 10}" text-anchor="end">${fmt(vals[li])}</text>
+      <g class="hover" visibility="hidden"><line class="x-hair" y1="${P.t}" y2="${H - P.b}"/>
+        <circle r="5" fill="currentColor" stroke="var(--surface)" stroke-width="2"/></g>
+    </svg><div class="tt" hidden></div>`;
+  const g = el.querySelector(".hover"), hair = g.querySelector("line"), dot = g.querySelector("circle"), tt = el.querySelector(".tt");
+  const show = i => {
+    if (i == null) { g.setAttribute("visibility", "hidden"); tt.hidden = true; el._i = null; return; }
+    i = Math.max(0, Math.min(li, i)); el._i = i;
+    const x = X(i), y = Y(vals[i]), d = days[i];
+    hair.setAttribute("x1", x); hair.setAttribute("x2", x); dot.setAttribute("cx", x); dot.setAttribute("cy", y);
+    g.setAttribute("visibility", "visible");
+    tt.innerHTML = `<div class="tt-date">${esc(long.format(dayOf(d.date)))}</div>On hand <b>${fmt(d.on_hand)}</b><br>
+      Received <b>${fmt(d.received)}</b> · Dispatched <b>${fmt(d.dispatched)}</b>`;
+    tt.hidden = false;
+    const w = tt.offsetWidth; tt.style.left = `${Math.min(W - w, Math.max(0, x + (x > W / 2 ? -w - 12 : 12)))}px`;
+    tt.style.top = `${Math.max(0, y - tt.offsetHeight - 10)}px`;
+  };
+  const nearest = e => { const r = el.getBoundingClientRect(), fx = (e.clientX - r.left - P.l) / (W - P.l - P.r);
+    return Math.round(fx * li); };
+  el.onpointermove = e => show(nearest(e));
+  el.onpointerdown = e => show(nearest(e));
+  el.onpointerleave = () => show(null);
+  el.onblur = () => show(null);
+  el.onkeydown = e => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); show((el._i ?? li + (e.key === "ArrowLeft" ? 1 : 0)) + (e.key === "ArrowLeft" ? -1 : 1)); }
+    if (e.key === "Escape") show(null);
+  };
+}
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => {
+  if (!gate.on && viewData && views[current].after) views[current].after(viewData); }, 150); });
+
+// ---------------------------------------------------------- global search
+// Ctrl+K (or /) from anywhere. Everything it searches is already served by
+// Core: SKUs, locations, orders, receipts. Fetched when opened, so it is
+// never staler than the moment someone asks.
+const finder = {
+  items: [], shown: [], active: 0,
+  async open() {
+    if (gate.on) return;
+    const dlg = $("#palette"), q = $("#pal-q");
+    q.value = ""; this.items = []; this.render(); dlg.showModal(); q.focus();
+    try {
+      const [skus, locs, orders, receipts] = await Promise.all([skuMap(), locList(), get("/api/orders"), get("/api/receipts")]);
+      this.items = [
+        ...orders.map(o => ({ kind: "Orders", icon: "outbound", tone: "warn", id: o.id, label: o.customer,
+          meta: (ORDER_STATUS[o.status] || { label: o.status }).label, go: () => openDoc("outbound", o.id, o.status === "DISPATCHED" ? "shipped" : "open") })),
+        ...receipts.map(r => ({ kind: "Receipts", icon: "inbound", tone: "info", id: r.id, label: r.carrier,
+          meta: (RECEIPT_STATUS[r.status] || { label: r.status }).label, go: () => openDoc("inbound", r.id) })),
+        ...Object.values(skus).map(s => ({ kind: "SKUs", icon: "stock", tone: "teal", id: s.sku, label: s.description,
+          meta: s.hazard_class || s.uom || "", go: () => findStock(s.sku) })),
+        ...locs.map(l => ({ kind: "Locations", icon: "layers", tone: (ZONES[l.zone] || {}).tone || "slate", id: l.code,
+          label: (ZONES[l.zone] || { name: l.zone }).name, meta: `capacity ${fmt(l.capacity)}`, go: () => findStock(l.code) })),
+      ];
+    } catch (e) {
+      $("#pal-list").innerHTML = `<li class="pal-empty">Search is unavailable: ${esc(e.message)}</li>`; return;
+    }
+    this.render();
+  },
+  render() {
+    const q = $("#pal-q").value.trim().toLowerCase(), list = $("#pal-list");
+    const words = q.split(/\s+/).filter(Boolean);
+    const hit = it => words.every(w => `${it.id} ${it.label} ${it.meta}`.toLowerCase().includes(w));
+    const rank = it => (q && it.id.toLowerCase().startsWith(q) ? 0 : 1);
+    this.shown = this.items.filter(hit).sort((a, b) => rank(a) - rank(b)).slice(0, q ? 12 : 10);
+    const order = ["Orders", "Receipts", "SKUs", "Locations"];
+    this.shown.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || rank(a) - rank(b));
+    this.active = Math.min(this.active, Math.max(0, this.shown.length - 1));
+    if (!this.items.length) { list.innerHTML = `<li class="pal-empty">Loading…</li>`; return; }
+    if (!this.shown.length) { list.innerHTML = `<li class="pal-empty">Nothing matches “${esc(q)}”.</li>`; return; }
+    let last = "";
+    list.innerHTML = this.shown.map((it, i) => {
+      const head = it.kind !== last ? `<li class="pal-group" role="presentation">${esc(it.kind)}</li>` : ""; last = it.kind;
+      return `${head}<li class="pal-item" role="option" id="pal-${i}" data-i="${i}" aria-selected="${i === this.active}">
+        <span class="p-ico t-${it.tone}">${ic(it.icon)}</span>
+        <span class="p-main"><span class="p-id">${esc(it.id)}</span><span class="p-label" style="display:block">${esc(it.label)}</span></span>
+        <span class="p-meta">${esc(it.meta)}</span></li>`;
+    }).join("");
+    $("#pal-q").setAttribute("aria-activedescendant", `pal-${this.active}`);
+  },
+  move(by) { if (!this.shown.length) return; this.active = (this.active + by + this.shown.length) % this.shown.length; this.render();
+    const a = $(`#pal-${this.active}`); if (a) a.scrollIntoView({ block: "nearest" }); },
+  choose(i = this.active) { const it = this.shown[i]; if (!it) return; $("#palette").close(); it.go(); },
+};
+function findStock(term) {
+  ui.stockQuery = term; ui.stockZone = "ALL"; ui.hideEmpty = false;
+  if (current === "stock") renderView({ quiet: true }); else location.hash = "#stock";
+}
+function openDoc(route, id, tab) {
+  if (tab) ui.outTab = tab;
+  ui.focus = id;
+  if (current === route) renderView({ quiet: true }); else location.hash = `#${route}`;
+}
+$("#pal-q").addEventListener("input", () => { finder.active = 0; finder.render(); });
+$("#pal-q").addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { e.preventDefault(); finder.move(1); }
+  if (e.key === "ArrowUp") { e.preventDefault(); finder.move(-1); }
+  if (e.key === "Enter") { e.preventDefault(); finder.choose(); }
+});
+$("#pal-list").addEventListener("click", e => { const li = e.target.closest(".pal-item"); if (li) finder.choose(Number(li.dataset.i)); });
+$("#palette").addEventListener("click", e => { if (e.target.id === "palette") $("#palette").close(); });
+
 let current = "overview", viewData = null, loadSeq = 0, lastSync = 0;
 
 const skeleton = () => `<div class="kpis">${`<div class="card kpi" aria-hidden="true">
@@ -1550,6 +1846,11 @@ async function renderView({ quiet = false } = {}) {
     const y = window.scrollY;
     view.innerHTML = `<div class="${quiet ? "" : "enter"}">${v.paint(data)}</div>`;
     if (quiet) window.scrollTo(0, y);
+    if (v.after) v.after(data);
+    if (ui.focus) {                                // arrived from search: show the document
+      const el = view.querySelector(`[data-doc="${CSS.escape(ui.focus)}"]`); ui.focus = null;
+      if (el) { el.scrollIntoView({ block: "center" }); el.classList.add("flash"); }
+    }
   } catch (e) {
     if (seq !== loadSeq) return;
     view.innerHTML = `<section class="card">${emptyState("alert", "bad", `Couldn't load ${v.title.toLowerCase()}`, e.message,
@@ -1655,9 +1956,13 @@ async function doMove(btn) {
   try { [locs, skus] = await Promise.all([locList(), skuMap()]); }
   catch (e) { return toast("error", "Couldn't load locations", e.message); }
   const held = {}; ((viewData && viewData.stock && viewData.stock.lines) || []).filter(l => l.sku === sku).forEach(l => { held[l.location] = l.qty; });
+  // Replenish (Overview) names the pick face; fill it, without overfilling.
+  const to = btn.dataset.to || "", dest = locs.find(l => l.code === to);
+  const room = dest ? Math.max(0, dest.capacity - (held[to] || 0)) : avail;
+  const qty0 = Math.max(1, Math.min(avail, room || avail));
   const groups = Object.keys(ZONES).map(z => {
     const opts = locs.filter(l => l.zone === z && l.code !== loc).map(l =>
-      `<option value="${esc(l.code)}">${esc(l.code)}${held[l.code] ? ` — already holds ${fmt(held[l.code])}` : ""}</option>`).join("");
+      `<option value="${esc(l.code)}"${l.code === to ? " selected" : ""}>${esc(l.code)}${held[l.code] ? ` — already holds ${fmt(held[l.code])}` : ""}</option>`).join("");
     return opts ? `<optgroup label="${esc(ZONES[z].name)}">${opts}</optgroup>` : "";
   }).join("");
   const s = skus[sku] || {};
@@ -1670,9 +1975,9 @@ async function doMove(btn) {
       </div>
       ${s.hazard_class ? `<div class="callout bad">${ic("hazard")}<span><b>Dangerous goods ${esc(s.hazard_class)}.</b> Check segregation rules before choosing a destination.</span></div>` : ""}
       <label class="field"><span>Destination</span>
-        <select class="input" name="to" required><option value="" disabled selected>Choose a location…</option>${groups}</select></label>
+        <select class="input" name="to" required><option value="" disabled${to ? "" : " selected"}>Choose a location…</option>${groups}</select></label>
       <label class="field"><span>Quantity</span>
-        <input class="input" name="qty" type="number" inputmode="numeric" min="1" max="${avail}" value="${avail}" required>
+        <input class="input" name="qty" type="number" inputmode="numeric" min="1" max="${avail}" value="${qty0}" required>
         <small>Up to ${fmt(avail)} at ${esc(loc)}.</small></label>`,
     confirm: "Move stock",
     onSubmit: fd => post("/api/putaway", { sku, from: loc, to: fd.to, qty: Number.parseInt(fd.qty, 10) }),
@@ -1709,11 +2014,21 @@ document.addEventListener("click", e => {
     if (a === "refresh") return void refreshAll();
     if (a === "operator") return void (auth.user() ? accountMenu() : editOperator(false));
     if (a === "signin") return void auth.login();
+    if (a === "find") return void finder.open();
     if (a === "receive") return void doReceive(act);
     if (a === "pick") return void doPick(act);
     if (a === "move") return void doMove(act);
     if (a === "dispatch") return void doDispatch(act);
   }
+  const tr = e.target.closest("[data-trend]");
+  if (tr && viewData && viewData.daily) {
+    ui.trendDays = Number(tr.dataset.trend);
+    $$("[data-trend]").forEach(b => b.setAttribute("aria-selected", String(b === tr)));
+    $("#trend-body").innerHTML = views.overview.trendSummary(viewData.daily);
+    views.overview.after(viewData); return;
+  }
+  const fd = e.target.closest("[data-find]");
+  if (fd) { e.preventDefault(); return void findStock(fd.dataset.find); }
   const z = e.target.closest("[data-zone]");
   if (z && current === "stock") {
     ui.stockZone = z.dataset.zone;
@@ -1741,8 +2056,9 @@ document.addEventListener("change", e => {
   if (e.target.id === "stock-empty") { ui.hideEmpty = e.target.checked; $("#rows").innerHTML = views.stock.rows(viewData); }
 });
 document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) { e.preventDefault(); if (!$("#palette").open) finder.open(); return; }
   if (e.target.closest("input, select, textarea, dialog") || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === "/") { const s = $("#stock-q, #ledger-q"); if (s) { e.preventDefault(); s.focus(); } }
+  if (e.key === "/") { e.preventDefault(); const s = $("#stock-q, #ledger-q"); s ? s.focus() : finder.open(); }
   if (e.key === "r" || e.key === "R") { e.preventDefault(); refreshAll(); }
 });
 // Enter in a quantity box performs that row's action.

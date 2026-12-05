@@ -109,7 +109,12 @@ fonts, icons drawn inline. Nothing for Trivy to scan and nothing to break when a
 third party moves.
 
 - **Overview** leads with a work queue: discrepancies first, then orders ready
-  to dispatch, picks, receipts due and pick faces running low.
+  to dispatch, picks, receipts due and pick faces running low. Beside it, **stock
+  on hand day by day** (7/14/30 days, hover or arrow keys to read a day, a table
+  view) rebuilt from the movement ledger by Insight's `/reports/daily`, and the
+  **pick faces** lowest first, each with a one-click replenish from bulk.
+- **Search anywhere** (`Ctrl K` or `/`): SKUs, locations, orders and receipts,
+  straight to the document.
 - **Sign-in required.** Keycloak single sign-on (OIDC, PKCE): signed out, the
   Portal shows a sign-in screen and calls nothing. Every movement is written to
   the ledger as `user/<username>` — taken from the verified token, in the same
@@ -129,7 +134,7 @@ third party moves.
 ![Dark mode and tablet](docs/images/portal-dark-and-tablet.png)
 ![Phone](docs/images/portal-phone.png)
 
-**Tested in a browser on every push**: 92 checks in headless Chromium against a
+**Tested in a browser on every push**: 117 checks in headless Chromium against a
 stand-in for Core and Insight that mirrors their refusal bodies and date format
 — navigation, every warehouse verb, validation, the audit turning
 OUT-OF-BALANCE, dark mode, and no horizontal scrolling on any view at tablet or
@@ -336,7 +341,7 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 `POST /orders/<id>/pick` · `POST /orders/<id>/dispatch`; plus `/health`,
 `/config` (non-sensitive effective configuration) and `/dbcheck`.
 
-**Insight** (`/reports/`): `reconciliation` · `stock` · `throughput` ·
+**Insight** (`/reports/`): `reconciliation` · `stock` · `throughput` · `daily` ·
 `open-orders` · `summary` · `carriers`.
 
 **Tests:** `make test-api` · `make test-reports` · `make test-deck` ·

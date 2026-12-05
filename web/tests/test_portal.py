@@ -39,6 +39,95 @@ async def watch(page,tag,allow=()):
 
 async def overflow(page): return await page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
 
+
+# ------------------------------------------------- UI uplift (5 Dec): trends, pick faces, search
+async def uplift_suite(b):
+    ctx = await b.new_context(viewport={"width": 1440, "height": 900})
+    await ctx.add_init_script("localStorage.setItem('plimsoll.operator', 'Ramsin')")
+    page = await ctx.new_page(); await watch(page, "uplift", allow=("status of 500",))
+    await page.goto(BASE + "__reset"); await page.goto(BASE + "#overview")
+    await page.wait_for_selector("#trend svg path")
+
+    # Trend: the ledger's shape, not a flat line.
+    pts = await page.evaluate("document.querySelector('#trend svg > path').getAttribute('d').split('L').length")
+    ok(pts == 14, f"trend: 14 daily points by default ({pts})")
+    ok(await page.locator(".spark svg path").count() == 1, "trend: on-hand sparkline in the KPI card")
+    foot = await page.inner_text(".kpi .k-spark")
+    # Mock history: receipts 12, 9 and 7 days ago; dispatches 5, 3 and 2 days
+    # ago (200 + 60 + 150). "Last 7 days" is today and the six before it.
+    ok("+0 in" in foot and "−410 out" in foot, f"trend: KPI shows the last 7 days in/out ({foot.splitlines()[0]})")
+    await page.click('[data-trend="30"]')
+    pts = await page.evaluate("document.querySelector('#trend svg > path').getAttribute('d').split('L').length")
+    ok(pts == 30, f"trend: 30d toggle redraws with 30 points ({pts})")
+    await page.click(".trend-table summary")
+    ok(await page.locator(".trend-table tbody tr").count() == 30, "trend: table view carries every day")
+    box = await page.locator("#trend").bounding_box()
+    await page.mouse.move(box["x"] + box["width"] * 0.6, box["y"] + box["height"] / 2)
+    ok(await page.is_visible("#trend .tt") and "On hand" in await page.inner_text("#trend .tt"), "trend: hover shows the day's numbers")
+    await page.mouse.move(5, 5)
+    await page.focus("#trend"); await page.keyboard.press("ArrowLeft")
+    ok(await page.is_visible("#trend .tt"), "trend: arrow keys read the chart without a mouse")
+    await snap(page, "uplift-overview", full_page=True)
+
+    # Pick faces: lowest first, replenish proposes the right move.
+    codes = [await x.inner_text() for x in await page.locator(".low .l-top .mono").all()]
+    ok(codes == ["B-01-01", "B-02-01", "B-01-02"], f"pick faces: lowest fill first ({codes})")
+    ok("No bulk stock" in await page.inner_text(".low li:nth-child(2)"), "pick faces: no replenish button without a bulk source")
+    await page.click('.low [data-action="move"]'); await page.wait_for_selector("dialog#modal[open]")
+    ok(await page.input_value('dialog#modal select[name="to"]') == "B-01-01", "replenish: destination is the pick face")
+    ok(await page.input_value('dialog#modal input[name="qty"]') == "164", "replenish: quantity fills the face without overfilling (200 - 36)")
+    ok("A-01-01" in await page.inner_text("dialog#modal .facts"), "replenish: source is the bulk location holding the most")
+    await page.click("#modal-ok"); await page.wait_for_function("!document.querySelector('#modal').open")
+    await page.wait_for_timeout(500)
+    ok("100%" in await page.inner_text(".low"), "replenish: the face is full afterwards")
+
+    # Activity feed: a SKU is a way into Stock.
+    await page.locator('.feed a[data-find]').first.click(); await page.wait_for_selector("#stock-q")
+    q = await page.input_value("#stock-q")
+    ok(q.startswith("HL-") and q in await page.inner_text("#rows"), f"feed: SKU link opens Stock filtered to it ({q})")
+
+    # Global search.
+    await page.keyboard.press("Control+k"); await page.wait_for_selector("#palette[open] .pal-item")
+    ok(await page.evaluate("document.activeElement.id") == "pal-q", "search: Ctrl+K opens it with focus in the box")
+    await page.keyboard.type("ord-7001"); await page.wait_for_timeout(100)
+    ok("ORD-7001" in await page.inner_text('.pal-item[aria-selected="true"]'), "search: an order id ranks first")
+    await page.keyboard.press("Enter"); await page.wait_for_selector('article[data-doc="ORD-7001"].flash')
+    ok(page.url.endswith("#outbound"), "search: Enter opens the order in Outbound, highlighted")
+    await page.goto(BASE + "#overview"); await page.wait_for_selector("#trend svg")
+    await page.keyboard.press("/"); await page.wait_for_selector("#palette[open]")
+    await page.keyboard.type("bulk"); await page.wait_for_timeout(100)
+    groups = await page.locator(".pal-group").all_inner_texts()
+    ok([g.upper() for g in groups] == ["LOCATIONS"], f"search: '/' opens it; 'bulk' finds locations only ({groups})")
+    await page.keyboard.type(" zzz"); await page.wait_for_timeout(100)
+    ok("Nothing matches" in await page.inner_text("#pal-list"), "search: says so when nothing matches")
+    await page.keyboard.press("Escape"); await page.wait_for_function("!document.querySelector('#palette').open")
+    ok(True, "search: Escape closes it")
+    await ctx.close()
+
+    # Insight's daily report down: the Overview still loads.
+    ctx = await b.new_context(viewport={"width": 1440, "height": 900})
+    page = await ctx.new_page(); await watch(page, "uplift-degraded", allow=("status of 500",))
+    await page.route("**/reports/daily*", lambda r: r.fulfill(status=500, json={"error": "boom"}))
+    await page.goto(BASE + "#overview"); await page.wait_for_selector(".kpis")
+    await page.wait_for_timeout(500)
+    ok("Trend unavailable" in await page.inner_text("#view") and await page.locator(".low li").count() == 3,
+       "trend: Overview still loads when the daily report fails")
+    await ctx.close()
+
+    # Phone: search is an icon, the chart fits, nothing scrolls sideways.
+    ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    page = await ctx.new_page(); await watch(page, "uplift-phone")
+    await page.goto(BASE + "#overview"); await page.wait_for_selector("#trend svg")
+    ok(await overflow(page) <= 0, "uplift: no horizontal overflow at 390px")
+    w = await page.evaluate("document.querySelector('#trend svg').getAttribute('width')")
+    ok(int(w) <= 360, f"uplift: chart drawn at the phone's width ({w}px)")
+    fb = await page.locator("#find").bounding_box()
+    ok(fb and fb["width"] <= 44, "uplift: search collapses to an icon on a phone")
+    await snap(page, "uplift-overview-phone", full_page=True)
+    await page.click("#find"); await page.wait_for_selector("#palette[open] .pal-item")
+    ok(await overflow(page) <= 0, "search: fits a phone")
+    await ctx.close()
+
 # ---------------------------------------------------------------- sign-in (R0.4c)
 def _b64url(b):
     import base64
@@ -144,7 +233,7 @@ async def signin_suite(b):
     await page.unroute("**/api/stock*", unauthorised)
     await page.click("#gate .gate-btn")
     await page.wait_for_function("document.querySelector('#operator').classList.contains('signed')")
-    ok(await page.is_visible("#stock-q"), "gate: signing in again returns to the same view")
+    ok(await page.wait_for_selector("#stock-q", timeout=5000) is not None, "gate: signing in again returns to the same view")
 
     # A callback whose state does not match this tab is refused unread.
     seen.pop("token", None)
@@ -253,7 +342,7 @@ async def main():
         # --- ledger shows the operator, audit stays in balance
         await page.goto(BASE+"#ledger"); await page.wait_for_selector("#rows tbody tr")
         ok((await page.locator("#rows tbody tr", has_text="Ramsin").count())>=5, "ledger rows attributed to Ramsin")
-        await page.click('[data-reason="PICK"]'); ok(await page.locator("#rows tbody tr").count()==3, "ledger PICK filter -> 3 rows")
+        await page.click('[data-reason="PICK"]'); ok(await page.locator("#rows tbody tr").count()==6, "ledger PICK filter -> 6 rows (3 seeded history + 3 from this flow)")
         await page.goto(BASE+"#audit"); await page.wait_for_selector(".verdict.ok"); ok(True,"audit IN-BALANCE after full loop")
         await snap(page, "08-audit-desktop", full_page=True)
         # --- server-side refusal surfaced verbatim (dispatch an already-dispatched order through the API path)
@@ -292,6 +381,7 @@ async def main():
                 await page.locator('[data-action="move"]').first.click(); await page.wait_for_selector("dialog#modal[open]"); await page.wait_for_timeout(300)
                 await snap(page, "phone-move-sheet")
             await ctx.close()
+        await uplift_suite(b)
         await signin_suite(b)
         await b.close()
     print("\n".join(log)); print("\n".join(problems) if problems else "\nNO PROBLEMS")

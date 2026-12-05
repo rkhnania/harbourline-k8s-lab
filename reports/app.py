@@ -163,6 +163,79 @@ def reconciliation():
         return jsonify(error=str(e)), 500
 
 
+WAREHOUSE_TZ = os.getenv("WAREHOUSE_TZ", "Australia/Sydney")
+
+
+@app.route("/reports/daily")
+def daily():
+    """The warehouse day by day, from the ledger alone (Portal trends, UI R0.4+).
+
+    One row per calendar day in the warehouse's own time zone - a dispatch at
+    9 am Sydney belongs to that Sydney day, not to the UTC day before it. Days
+    with no movements are present with zeros, so a chart's x-axis is the
+    calendar rather than whatever happened to have activity.
+
+    on_hand is units in the building at the END of each day: everything the
+    ledger brought in (to_location only) minus everything it took out
+    (from_location only). Moves inside the building have both ends and cancel.
+    It is the ledger's number, not the balance table's - when the two disagree,
+    /reports/reconciliation is the report that says so.
+
+    ?days=N, 1..90, default 14.
+    """
+    from flask import request
+    raw = request.args.get("days", "14")
+    if not raw.isdigit() or not 1 <= int(raw) <= 90:
+        return jsonify(error="days must be a whole number from 1 to 90"), 400
+    days = int(raw)
+    try:
+        with psycopg.connect(CONNINFO) as conn, conn.cursor() as cur:
+            cur.execute("""
+                WITH m AS (
+                    SELECT (occurred_at AT TIME ZONE %(tz)s)::date AS day, reason, qty,
+                           CASE WHEN to_location   IS NOT NULL THEN qty ELSE 0 END
+                         - CASE WHEN from_location IS NOT NULL THEN qty ELSE 0 END AS delta
+                    FROM movements
+                ),
+                window_days AS (
+                    SELECT generate_series(
+                        (now() AT TIME ZONE %(tz)s)::date - (%(days)s - 1),
+                        (now() AT TIME ZONE %(tz)s)::date,
+                        interval '1 day')::date AS day
+                ),
+                per_day AS (
+                    SELECT day,
+                           coalesce(sum(qty) FILTER (WHERE reason = 'RECEIPT'),  0) AS received,
+                           coalesce(sum(qty) FILTER (WHERE reason = 'PUTAWAY'),  0) AS put_away,
+                           coalesce(sum(qty) FILTER (WHERE reason = 'PICK'),     0) AS picked,
+                           coalesce(sum(qty) FILTER (WHERE reason = 'DISPATCH'), 0) AS dispatched,
+                           coalesce(sum(qty) FILTER (WHERE reason = 'ADJUST'),   0) AS adjusted,
+                           count(*) AS movements,
+                           sum(delta) AS net
+                    FROM m GROUP BY day
+                ),
+                opening AS (
+                    SELECT coalesce(sum(delta), 0) AS units FROM m
+                    WHERE day < (SELECT min(day) FROM window_days)
+                )
+                SELECT w.day,
+                       coalesce(p.received, 0), coalesce(p.put_away, 0), coalesce(p.picked, 0),
+                       coalesce(p.dispatched, 0), coalesce(p.adjusted, 0), coalesce(p.movements, 0),
+                       (SELECT units FROM opening)
+                         + sum(coalesce(p.net, 0)) OVER (ORDER BY w.day) AS on_hand
+                FROM window_days w LEFT JOIN per_day p ON p.day = w.day
+                ORDER BY w.day;
+            """, {"tz": WAREHOUSE_TZ, "days": days})
+            rows = [
+                {"date": r[0].isoformat(), "received": r[1], "put_away": r[2], "picked": r[3],
+                 "dispatched": r[4], "adjusted": r[5], "movements": r[6], "on_hand": int(r[7])}
+                for r in cur.fetchall()
+            ]
+        return jsonify(host=socket.gethostname(), tz=WAREHOUSE_TZ, days=rows)
+    except Exception as e:
+        return jsonify(error=str(e)), 500
+
+
 @app.route("/reports/open-orders")
 def open_orders():
     """Orders not yet dispatched, with how far through picking each one is."""

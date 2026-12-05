@@ -121,3 +121,46 @@ def test_the_shipments_summary_is_unchanged(client, warehouse):
     body = client.get("/reports/summary").get_json()
     assert body["total"] == 3
     assert body["by_status"]["delivered"] == 2
+
+
+# ------------------------------------------------------------ /reports/daily
+
+
+def test_daily_has_one_row_per_calendar_day_including_quiet_ones(client, warehouse):
+    body = client.get("/reports/daily?days=7").get_json()
+    assert len(body["days"]) == 7
+    dates = [d["date"] for d in body["days"]]
+    assert dates == sorted(dates) and len(set(dates)) == 7
+    assert body["tz"] == "Australia/Sydney"
+
+
+def test_daily_on_hand_today_equals_the_balance(client, warehouse):
+    """The ledger's end-of-day number for today is what is in the building -
+    and, while the warehouse is in balance, what /reports/stock says."""
+    today = client.get("/reports/daily?days=3").get_json()["days"][-1]
+    assert today["on_hand"] == client.get("/reports/stock").get_json()["on_hand"] == 125
+    assert today["put_away"] == 10      # the putaway moved stock, it added none
+    assert today["adjusted"] == 125
+
+
+def test_daily_history_is_rebuilt_from_the_ledger(client, warehouse, db):
+    """Stock that arrived five days ago and left two days ago shows on exactly
+    those days - the chart is the ledger, not today's number drawn flat."""
+    with db.cursor() as cur:
+        cur.execute("UPDATE movements SET occurred_at = now() - interval '10 days'")
+        cur.execute("INSERT INTO movements (sku, to_location, qty, reason, actor, occurred_at) "
+                    "VALUES ('TEST-B', 'BULK-1', 30, 'RECEIPT', 't', now() - interval '5 days')")
+        cur.execute("INSERT INTO movements (sku, from_location, qty, reason, actor, occurred_at) "
+                    "VALUES ('TEST-B', 'BULK-1', 12, 'DISPATCH', 't', now() - interval '2 days')")
+    db.commit()
+    days = client.get("/reports/daily?days=7").get_json()["days"]
+    assert days[0]["on_hand"] == 125                       # opening, carried in from before the window
+    assert days[1]["received"] == 30 and days[1]["on_hand"] == 155
+    assert days[4]["dispatched"] == 12 and days[4]["on_hand"] == 143
+    assert days[-1]["on_hand"] == 143 and days[-1]["movements"] == 0
+
+
+def test_daily_refuses_a_window_it_will_not_compute(client):
+    for bad in ("0", "91", "-3", "x", "7.5"):
+        r = client.get(f"/reports/daily?days={bad}")
+        assert r.status_code == 400, bad

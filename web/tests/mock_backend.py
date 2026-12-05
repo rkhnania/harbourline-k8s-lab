@@ -2,7 +2,7 @@
 shapes, the 409 bodies, and Flask's RFC 1123 datetime serialisation."""
 import json, sys, copy
 from datetime import datetime, timezone, timedelta
-from email.utils import format_datetime
+from email.utils import format_datetime, parsedate_to_datetime
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -25,7 +25,18 @@ def reset():
                   ("HL-CRT-0002","B-01-02"):120,("HL-BAT-0003","A-02-01"):90,("HL-STR-0005","B-02-01"):48}
     S["moves"] = []
     for i,((sku,loc),q) in enumerate(S["stock"].items()):
-        S["moves"].append(dict(id=i+1,occurred_at=ts(600),sku=sku,from_location=None,to_location=loc,qty=q,reason="ADJUST",actor="seed/opening-balance"))
+        S["moves"].append(dict(id=i+1,occurred_at=ts(20*1440),sku=sku,from_location=None,to_location=loc,qty=q,reason="ADJUST",actor="seed/opening-balance"))
+    # Two weeks of trade that nets to zero at every location, so the warehouse
+    # stays IN-BALANCE while /reports/daily has a real shape to draw:
+    # receipt -> putaway on the in-day, pick -> dispatch on the out-day.
+    for sku,bulk,q,din,dout,who in [("HL-CRT-0002","A-01-02",200,12,5,"deck/gun-3/mlee"),
+                                    ("HL-PAL-0001","A-01-01",150,9,2,"user/ramsin"),
+                                    ("HL-BAT-0003","A-02-01",60,7,3,"deck/gun-7/jmartin")]:
+        for mins,frm,to,why in [(din*1440+120,None,"RECV-01","RECEIPT"),(din*1440+60,"RECV-01",bulk,"PUTAWAY"),
+                                (dout*1440+90,bulk,"DISP-01","PICK"),(dout*1440+30,"DISP-01",None,"DISPATCH")]:
+            S["moves"].append(dict(id=0,occurred_at=ts(mins),sku=sku,from_location=frm,to_location=to,qty=q,reason=why,actor=who))
+    S["moves"].sort(key=lambda m: parsedate_to_datetime(m["occurred_at"]))
+    for i,m in enumerate(S["moves"]): m["id"]=i+1
     S["receipts"] = {"RCV-5001":{"id":"RCV-5001","carrier":"Harbourline Freight","status":"EXPECTED","arrived_at":None,
         "lines":[{"line_no":1,"sku":"HL-CRT-0002","qty_expected":300,"qty_received":0},{"line_no":2,"sku":"HL-STR-0005","qty_expected":60,"qty_received":0}]},
         "RCV-5002":{"id":"RCV-5002","carrier":"Coastal Haulage","status":"EXPECTED","arrived_at":None,
@@ -85,6 +96,21 @@ class H(SimpleHTTPRequestHandler):
                 br.setdefault(m["reason"],{"movements":0,"units":0}); br[m["reason"]]["movements"]+=1; br[m["reason"]]["units"]+=m["qty"]
                 ba.setdefault(m["actor"],{"movements":0,"units":0}); ba[m["actor"]]["movements"]+=1; ba[m["actor"]]["units"]+=m["qty"]
             return s.j({"by_reason":br,"by_actor":dict(sorted(ba.items(),key=lambda x:-x[1]["units"]))})
+        if p=="/reports/daily":
+            n=int(q.get("days","14")) if q.get("days","14").isdigit() else 0
+            if not 1<=n<=90: return s.j({"error":"days must be a whole number from 1 to 90"},400)
+            today=NOW.date(); first=today-timedelta(days=n-1); rows=[]; on=0
+            per={}
+            for m in S["moves"]:
+                d=parsedate_to_datetime(m["occurred_at"]).date(); delta=(m["qty"] if m["to_location"] else 0)-(m["qty"] if m["from_location"] else 0)
+                if d<first: on+=delta; continue
+                r=per.setdefault(d,{"received":0,"put_away":0,"picked":0,"dispatched":0,"adjusted":0,"movements":0,"net":0})
+                r[{"RECEIPT":"received","PUTAWAY":"put_away","PICK":"picked","DISPATCH":"dispatched","ADJUST":"adjusted"}[m["reason"]]]+=m["qty"]
+                r["movements"]+=1; r["net"]+=delta
+            for i in range(n):
+                d=first+timedelta(days=i); r=per.get(d,{"received":0,"put_away":0,"picked":0,"dispatched":0,"adjusted":0,"movements":0,"net":0})
+                on+=r["net"]; rows.append({"date":d.isoformat(),**{k:v for k,v in r.items() if k!="net"},"on_hand":on})
+            return s.j({"host":"harbourline-reports-7d9c-x2k4p","tz":"Australia/Sydney","days":rows})
         if p=="/reports/open-orders": return s.j({"open_orders":[],"count":0})
         if p=="/reports/summary": return s.j({"total":3,"by_status":{}})
         return super().do_GET()
