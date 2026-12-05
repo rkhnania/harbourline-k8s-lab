@@ -217,6 +217,26 @@ def test_a_refusal_from_core_is_shown_verbatim(session, monkeypatch):
     assert "insufficient stock at source" in reply
 
 
+def test_a_full_location_tells_the_operator_how_much_fits(session, core, monkeypatch):
+    """Since migration 003 Core refuses overfill with the free space in the
+    body. A scanner line with that number is an instruction; without it, a
+    retry loop."""
+    monkeypatch.setattr(app, "post", lambda p, b: {
+        "error": "location full", "constraint": "location_capacity",
+        "location": "B-01-01", "capacity": 200, "held": 188, "free": 12, "requested": 40})
+    app.dispatch(session, "SCAN HL-PAL-0001")
+    reply, close = app.dispatch(session, "MOVE A-01-01 B-01-01 40")
+    assert reply == "ERR  B-01-01 full - room for 12"
+    assert close is False
+
+
+def test_a_refusal_carries_the_number_that_matters(session, monkeypatch):
+    monkeypatch.setattr(app, "post", lambda p, b: {
+        "error": "insufficient stock for sku", "available": 7, "requested": 20})
+    reply, _ = app.dispatch(session, "PICK ORD-7001 1 20")
+    assert reply == "ERR  insufficient stock for sku (available 7)"
+
+
 # --------------------------------------------------------------- resilience
 
 

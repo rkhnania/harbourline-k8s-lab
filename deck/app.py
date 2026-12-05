@@ -179,6 +179,23 @@ def post(path, payload):
         return {"error": f"core unreachable: {type(e).__name__}"}
 
 
+def refusal(res):
+    """Core's refusal as one scanner line: the reason, plus the number that
+    tells the operator what to do next.
+
+    A full location (migration 003) comes back with its free space, so the
+    gun says "B-01-01 full - room for 12" and the operator moves 12, or
+    picks another bay - rather than retrying the same scan.
+    """
+    if res.get("constraint") == "location_capacity" and "free" in res:
+        return f"ERR  {res.get('location', 'location')} full - room for {res['free']}"
+    msg = res.get("error", "refused")
+    for key in ("available", "outstanding"):
+        if key in res:
+            msg += f" ({key} {res[key]})"
+            break
+    return f"ERR  {msg}"
+
 class Session:
     """One operator, one shift, one connection.
 
@@ -287,7 +304,7 @@ def dispatch(session, raw):
         res = post("/putaway", {"sku": session.current_sku, "from": args[0],
                                 "to": args[1], "qty": qty, "actor": session.actor})
         if "error" in res:
-            return f"ERR  {res['error']}", False
+            return refusal(res), False
         return (f"OK   moved {res['moved']} {res['sku']}"
                 f"  {res['from']} -> {res['to']}"), False
 
@@ -303,7 +320,7 @@ def dispatch(session, raw):
             return "ERR  line and qty must be numbers", False
         res = post(f"/orders/{args[0]}/pick", payload)
         if "error" in res:
-            return f"ERR  {res['error']}", False
+            return refusal(res), False
         session.picked += res["picked"]
         where = " ".join(f"{a['location']}x{a['qty']}" for a in res.get("allocation", []))
         return (f"OK   picked {res['picked']} {res['sku']}  from {where}"
