@@ -9,6 +9,7 @@ document.addEventListener("click", e => {
   if (act) {
     const a = act.dataset.action;
     if (a === "refresh") return void refreshAll();
+    if (a === "theme") return void toggleTheme();
     if (a === "operator") return void (auth.user() ? accountMenu() : editOperator(false));
     if (a === "signin") return void auth.login();
     if (a === "find") return void finder.open();

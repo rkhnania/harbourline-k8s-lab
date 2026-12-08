@@ -3,6 +3,16 @@
    load() fetches, paint() returns HTML; optional after() runs once it is in the page.
 */
 
+// A 20 ft ISO container, side-on: body, corrugations, door end with locking
+// bars, corner castings. currentColor is the zone's colour.
+const BOX_ART = `<rect x="2" y="4" width="116" height="44" rx="2" fill="currentColor"/>
+  <g stroke="rgba(0,0,0,.22)" stroke-width="2">${Array.from({ length: 13 }, (_, i) => `<line x1="${10 + i * 6.5}" y1="9" x2="${10 + i * 6.5}" y2="43"/>`).join("")}</g>
+  <rect x="96" y="7" width="19" height="38" fill="rgba(0,0,0,.14)"/>
+  <g stroke="rgba(255,255,255,.55)" stroke-width="1.6"><line x1="101" y1="8" x2="101" y2="44"/><line x1="110" y1="8" x2="110" y2="44"/></g>
+  <g fill="rgba(0,0,0,.35)"><rect x="2" y="4" width="6" height="5"/><rect x="112" y="4" width="6" height="5"/><rect x="2" y="43" width="6" height="5"/><rect x="112" y="43" width="6" height="5"/></g>
+  <rect x="2" y="4" width="116" height="44" rx="2" fill="none" stroke="rgba(255,255,255,.18)"/>`;
+
+
 // --------------------------------------------------------------- overview
 views.overview = {
   title: "Overview", sub: "Live position of the warehouse",
@@ -100,13 +110,18 @@ views.overview = {
       : "Everything is up to date. No loads waiting, no orders to pick.";
     const first = queue[0];
 
+    // Zones as shipping containers (visual refresh, 8 Dec 2026). Each box is
+    // painted in its zone's colour and carries the load-line gauge under it,
+    // so "how full is Bulk storage" reads the way a yard planner reads a stack.
+    const ZONE_COLOUR = { RECV: "--z-recv", BULK: "--z-bulk", PICK: "--z-pick", DISP: "--z-desp" };
     const zoneRows = Object.keys(ZONES).map(z => {
       const q = qtyBy[z] || 0, c = capBy[z] || 0, p = pct(q, c), raw = c ? (q / c) * 100 : 0, Z = ZONES[z];
-      return `<div class="zone-row">
-        <div><div class="zr-name"><i style="background:var(--${Z.tone === "teal" ? "brand-teal" : Z.tone})"></i>${esc(Z.name)}</div>
-             <div class="zr-sub">${plural(locsBy[z] || 0, "location")}</div></div>
-        <div class="progress lg bar-${raw > 100 ? "bad" : Z.tone}" role="progressbar" aria-label="${esc(Z.name)} utilisation" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div>
-        <div class="zr-val"><b>${fmt(q)}</b> / ${fmt(c)}<span${raw > 100 ? ' class="over"' : ""}>${Math.round(raw)}% of capacity${raw > 100 ? " · over" : ""}</span></div>
+      return `<div class="box-tile">
+        <svg class="box" viewBox="0 0 120 52" style="color:var(${ZONE_COLOUR[z] || "--slate"})" aria-hidden="true">${BOX_ART}</svg>
+        <div class="bt-name">${esc(Z.name)}</div>
+        <div class="bt-sub">${plural(locsBy[z] || 0, "location")}</div>
+        <div class="bt-val"><b>${fmt(q)}</b> / ${fmt(c)}<span${raw > 100 ? ' class="over"' : ""}>${Math.round(raw)}%${raw > 100 ? " · over" : ""}</span></div>
+        <div class="progress bar-${raw > 100 ? "bad" : "zone"}" style="--zone:var(${ZONE_COLOUR[z] || "--slate"})" role="progressbar" aria-label="${esc(Z.name)} utilisation" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div>
       </div>`;
     }).join("");
 
@@ -183,7 +198,7 @@ views.overview = {
         <section class="card">
           <div class="card-head"><div><h2>Zone utilisation</h2><div class="sub">Units held against location capacity</div></div>
             <a class="link" href="#stock">Stock ${ic("chevron")}</a></div>
-          <div class="zones">${zoneRows}</div>
+          <div class="boxes">${zoneRows}</div>
         </section>
         <section class="card">
           <div class="card-head"><div><h2>Work queue</h2><div class="sub">What needs a person next</div></div></div>

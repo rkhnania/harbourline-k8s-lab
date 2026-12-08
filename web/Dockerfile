@@ -27,6 +27,7 @@ COPY index.html /usr/share/nginx/html/index.html
 # The Portal is several files since 5 Dec 2026 (one per concern, no build step).
 COPY css/ /usr/share/nginx/html/css/
 COPY js/ /usr/share/nginx/html/js/
+COPY fonts/ /usr/share/nginx/html/fonts/
 
 # The base image nginxinc/nginx-unprivileged already runs as uid 101 - this
 # makes it explicit. Trivy DS-0002 reads only THIS Dockerfile and cannot see
