@@ -39,6 +39,10 @@ views.overview = {
     d.locs.forEach(l => { const q = d.stock.lines.filter(x => x.location === l.code).reduce((n, x) => n + x.qty, 0);
       if (q > l.capacity) queue.push({ href: "#stock", find: l.code, icon: "alert", tone: "bad",
         title: `Over capacity: ${l.code}`, meta: `${fmt(q)} held of ${fmt(l.capacity)} · move ${fmt(q - l.capacity)} out` }); });
+    d.locs.filter(l => l.zone === "PICK").forEach(l => {
+      const skusHere = d.stock.lines.filter(x => x.location === l.code && x.qty > 0).sort((a, b) => b.qty - a.qty);
+      if (skusHere.length > 1) queue.push({ href: "#stock", find: l.code, icon: "alert", tone: "bad", title: `Mixed SKUs: ${l.code}`,
+        meta: `${skusHere.map(x => x.sku).join(" + ")} · a pick face holds one SKU - move ${skusHere.slice(1).map(x => x.sku).join(", ")} out` }); });
     d.orders.filter(o => o.status === "PICKED").forEach(o => queue.push({ href: "#outbound", icon: "send", tone: "warn",
       title: `Dispatch ${o.id}`, meta: `${o.customer} · fully picked, ready to ship` }));
     open.filter(o => o.status !== "PICKED").forEach(o => queue.push({ href: "#outbound", icon: "pick", tone: "teal",
@@ -51,24 +55,36 @@ views.overview = {
 
     // Pick faces, lowest first. Replenishment comes from the bulk location
     // holding the most of that SKU - the move a supervisor would ask for.
+    // ONE SKU PER PICK FACE. A picker walks to a face expecting one product;
+    // two on the same face is how the wrong item ships. A face belongs to the
+    // SKU it holds most of; anything else there is a stray to move out.
+    const bulkFor = sku => d.stock.lines.filter(x => x.sku === sku && x.zone === "BULK" && x.qty > 0).sort((a, b) => b.qty - a.qty)[0] || null;
     const faces = d.locs.filter(l => l.zone === "PICK").map(l => {
       const here = d.stock.lines.filter(x => x.location === l.code);
-      const qty = here.reduce((n, x) => n + x.qty, 0), sku = here.length ? here[0].sku : null;
-      const src = sku ? d.stock.lines.filter(x => x.sku === sku && x.zone === "BULK" && x.qty > 0).sort((a, b) => b.qty - a.qty)[0] : null;
-      return { code: l.code, cap: l.capacity, qty, sku, src, p: pct(qty, l.capacity), raw: l.capacity ? (qty / l.capacity) * 100 : 0 };
-    }).sort((a, b) => (b.raw > 100) - (a.raw > 100) || a.p - b.p);   // overfilled first, then emptiest
+      const held = here.filter(x => x.qty > 0).sort((a, b) => b.qty - a.qty);
+      const qty = held.reduce((n, x) => n + x.qty, 0);
+      const sku = held.length ? held[0].sku : here.length ? here[0].sku : null;
+      const strays = held.slice(1);
+      return { code: l.code, cap: l.capacity, qty, sku, strays, mixed: strays.length > 0, src: sku ? bulkFor(sku) : null,
+               p: pct(qty, l.capacity), raw: l.capacity ? (qty / l.capacity) * 100 : 0 };
+    }).sort((a, b) => (b.raw > 100) - (a.raw > 100) || b.mixed - a.mixed || a.p - b.p);   // overfilled, mixed, then emptiest
     const lowCount = faces.filter(f => f.p <= 10).length;
     const lowRows = faces.slice(0, 4).map(f => {
       const state = f.qty === 0 ? { label: "Empty", tone: "bad" } : f.raw > 100 ? { label: `${Math.round(f.raw)}% · over capacity`, tone: "bad" }
+        : f.mixed ? { label: "Mixed SKUs", tone: "bad" }
         : f.p <= 10 ? { label: "Low", tone: "warn" } : { label: `${Math.round(f.p)}%`, tone: "slate" };
       const s = f.sku ? d.skus[f.sku] || {} : {};
-      const act = f.raw > 100 && f.sku
+      const stray = f.strays[0], strayBulk = stray ? bulkFor(stray.sku) : null;
+      const act = f.mixed && f.raw <= 100
+        ? `<button type="button" class="btn btn-secondary btn-sm" data-action="move" data-sku="${esc(stray.sku)}" data-loc="${esc(f.code)}" data-qty="${stray.qty}" data-default="${stray.qty}"${strayBulk ? ` data-to="${esc(strayBulk.location)}"` : ""}>${ic("move")}Move out ${esc(stray.sku)}</button>`
+        : f.raw > 100 && f.sku
         ? `<button type="button" class="btn btn-secondary btn-sm" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.code)}" data-qty="${f.qty}" data-default="${f.qty - f.cap}"${f.src ? ` data-to="${esc(f.src.location)}"` : ""}>${ic("move")}Move out</button>`
         : f.src
         ? `<button type="button" class="btn btn-secondary btn-sm" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.src.location)}" data-qty="${f.src.qty}" data-to="${esc(f.code)}">${ic("move")}Replenish</button>`
         : `<span class="l-act">${f.sku ? "No bulk stock" : "No SKU assigned"}</span>`;
       return `<li><div style="min-width:0"><div class="l-top"><span class="mono">${esc(f.code)}</span>${pill(state)}</div>
-          <div class="l-sub">${f.sku ? `<span class="mono">${esc(f.sku)}</span> · ${esc(s.description || "")}` : "Empty location"}</div></div>
+          <div class="l-sub">${f.sku ? `<span class="mono">${esc(f.sku)}</span> · ${esc(s.description || "")}` : "Empty location"}</div>
+          ${f.mixed ? `<div class="l-sub l-stray">${ic("alert")}also ${f.strays.map(x => `<span class="mono">${esc(x.sku)}</span> ×${fmt(x.qty)}`).join(", ")}</div>` : ""}</div>
         ${act}
         <div class="progress bar-${f.raw > 100 ? "bad" : f.p <= 10 ? "warn" : "teal"}" role="progressbar" aria-label="${esc(f.code)} fill" aria-valuenow="${Math.round(f.p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${f.p}%"></span></div>
       </li>`;

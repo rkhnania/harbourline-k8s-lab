@@ -307,6 +307,34 @@ async def putaway_suite(b):
        "putaway: dangerous goods never go in with other stock; a shortfall is said, not hidden")
     await ctx.close()
 
+
+# --------------------------------------------- one SKU per pick face (8 Dec)
+async def mixed_face_suite(b):
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900})
+    await ctx.add_init_script("localStorage.setItem('plimsoll.operator', 'Ramsin')")
+    page = await ctx.new_page(); await watch(page, "mixed")
+    await page.goto(BASE + "__reset"); await page.goto(BASE + "__mix"); await page.goto(BASE + "#overview")
+    await page.wait_for_selector(".low li")
+    first = " ".join((await page.inner_text(".low li:first-child")).split())
+    ok("B-01-02" in first and "Mixed SKUs" in first and "also HL-STR-0005 ×10" in first, f"mixed face: listed first, saying what is there ({first[:70]})")
+    ok("Mixed SKUs: B-01-02" in await page.inner_text(".queue"), "mixed face: a work-queue task")
+    await page.click('.low li:first-child [data-action="move"]'); await page.wait_for_selector("dialog#modal[open]")
+    ok("HL-STR-0005" in await page.inner_text("dialog#modal .facts") and await page.input_value('dialog#modal input[name="qty"]') == "10",
+       "mixed face: Move out takes the stray SKU, all of it")
+    await page.keyboard.press("Escape")
+    # Moving a different SKU: faces holding other products are not destinations.
+    await page.goto(BASE + "#stock"); await page.wait_for_selector("#stock-q"); await page.fill("#stock-q", "")
+    await page.locator('[data-action="move"][data-loc="A-02-01"]').click(); await page.wait_for_selector("dialog#modal[open]")
+    opt = await page.inner_text('dialog#modal option[value="B-01-01"]')
+    ok(await page.get_attribute('dialog#modal option[value="B-01-01"]', "disabled") is not None and "pick face for HL-PAL-0001" in opt,
+       f"move: a pick face holding another SKU cannot be chosen ({opt.strip()})")
+    await page.keyboard.press("Escape")
+    plan = await page.evaluate("""() => views.inbound.putawayPlan(
+        {lines: [{sku: 'A', location: 'R', zone: 'RECV', qty: 5}, {sku: 'A', location: 'P', zone: 'PICK', qty: 1}, {sku: 'B', location: 'P', zone: 'PICK', qty: 1}]},
+        [{code: 'R', zone: 'RECV', capacity: 100}, {code: 'P', zone: 'PICK', capacity: 100}, {code: 'K', zone: 'BULK', capacity: 100}], {A: {}, B: {}})""")
+    ok(plan[0]["to"] == [{"loc": "K", "qty": 5, "why": "bulk"}], "putaway: never suggests a mixed pick face")
+    await ctx.close()
+
 # ---------------------------------------------------------------- sign-in (R0.4c)
 def _b64url(b):
     import base64
@@ -566,6 +594,7 @@ async def main():
         await slice2_suite(b)
         await capacity_suite(b)
         await putaway_suite(b)
+        await mixed_face_suite(b)
         await signin_suite(b)
         await b.close()
     print("\n".join(log)); print("\n".join(problems) if problems else "\nNO PROBLEMS")

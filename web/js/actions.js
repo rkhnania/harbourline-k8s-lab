@@ -49,8 +49,12 @@ async function doMove(btn) {
   catch (e) { return toast("error", "Couldn't load locations", e.message); }
   // Capacity is per LOCATION, across every SKU in it - the rule Core's
   // database enforces (migration 003). Fresh stock, not the view's copy.
-  const held = {}, total = {};
-  all.lines.forEach(l => { total[l.location] = (total[l.location] || 0) + l.qty; if (l.sku === sku) held[l.location] = l.qty; });
+  const held = {}, total = {}, skusAt = {};
+  all.lines.forEach(l => { total[l.location] = (total[l.location] || 0) + l.qty; if (l.sku === sku) held[l.location] = l.qty;
+    if (l.qty > 0) (skusAt[l.location] ||= new Set()).add(l.sku); });
+  // One SKU per pick face: a face holding another product is not a destination.
+  const faceFor = code => { const L = locs.find(x => x.code === code);
+    return L && L.zone === "PICK" ? [...(skusAt[code] || [])].find(x => x !== sku) || null : null; };
   const free = code => { const L = locs.find(x => x.code === code); return L ? Math.max(0, L.capacity - (total[code] || 0)) : avail; };
   // Replenish (Overview) names the pick face; fill it, without overfilling.
   const to = btn.dataset.to || "";
@@ -58,8 +62,8 @@ async function doMove(btn) {
   const want = btn.dataset.default ? Number(btn.dataset.default) : avail;
   const qty0 = Math.max(1, Math.min(want, avail, to ? free(to) || avail : avail));
   const groups = Object.keys(ZONES).map(z => {
-    const opts = locs.filter(l => l.zone === z && l.code !== loc).map(l => { const f = free(l.code);
-      return `<option value="${esc(l.code)}" data-free="${f}"${l.code === to ? " selected" : ""}${f ? "" : " disabled"}>${esc(l.code)} — ${f ? `room for ${fmt(f)}` : "full"}${held[l.code] ? ` · holds ${fmt(held[l.code])} of this` : ""}</option>`; }).join("");
+    const opts = locs.filter(l => l.zone === z && l.code !== loc).map(l => { const f = free(l.code), other = faceFor(l.code);
+      return `<option value="${esc(l.code)}" data-free="${f}"${l.code === to ? " selected" : ""}${f && !other ? "" : " disabled"}>${esc(l.code)} — ${other ? `pick face for ${esc(other)}` : f ? `room for ${fmt(f)}` : "full"}${held[l.code] ? ` · holds ${fmt(held[l.code])} of this` : ""}</option>`; }).join("");
     return opts ? `<optgroup label="${esc(ZONES[z].name)}">${opts}</optgroup>` : "";
   }).join("");
   const s = skus[sku] || {};

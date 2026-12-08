@@ -37,7 +37,8 @@ views.inbound = {
       const has = code => (holds[code] || new Set()).has(l.sku);
       const byRoom = (a, b) => free[b] - free[a];
       const tiers = [
-        ["pick face", locs.filter(x => x.zone === "PICK" && has(x.code)).map(x => x.code)],
+        // Only a face that holds nothing but this SKU: one SKU per pick face.
+        ["pick face", locs.filter(x => x.zone === "PICK" && has(x.code) && holds[x.code].size === 1).map(x => x.code)],
         ["with this SKU", locs.filter(x => x.zone === "BULK" && has(x.code)).map(x => x.code).sort(byRoom)],
         ["bulk", locs.filter(x => x.zone === "BULK" && !has(x.code)).map(x => x.code).sort(byRoom)],
       ];

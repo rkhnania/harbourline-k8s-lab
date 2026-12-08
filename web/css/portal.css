@@ -261,6 +261,8 @@ body.gated .app{display:none}
 .low .l-sub{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .low .progress{grid-column:1 / -1}
 .low .l-act{font-size:12px;color:var(--faint)}
+.low .l-stray{display:flex;align-items:center;gap:5px;color:var(--bad);font-weight:600}
+.low .l-stray .ic{width:13px;height:13px;flex:none}
 
 /* Global search */
 .find-btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 10px 0 12px;border:1px solid var(--line);border-radius:11px;

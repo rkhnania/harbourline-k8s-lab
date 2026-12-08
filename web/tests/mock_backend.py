@@ -91,6 +91,8 @@ class H(SimpleHTTPRequestHandler):
         if p=="/__corrupt": add("HL-BAT-0003","A-02-01",7); return s.j({"ok":True})
         # Stock that overfilled a face before the rule existed - booked in the
         # ledger too, so the warehouse stays IN-BALANCE.
+        # A second SKU put on a pick face (what happened to B-02-01 on 5 Dec).
+        if p=="/__mix": add("HL-STR-0005","B-01-02",10); mv("HL-STR-0005",None,"B-01-02",10,"ADJUST","seed/legacy"); return s.j({"ok":True})
         if p=="/__overfill": add("HL-PAL-0001","B-01-01",224); mv("HL-PAL-0001",None,"B-01-01",224,"ADJUST","seed/legacy"); return s.j({"ok":True})
         if p=="/api/health": return s.j({"status":"ok","host":"harbourline-api-6b984cd588-m5b6q","env":"kubernetes"})
         if p=="/api/stock": return s.j(stock_lines(q.get("sku"),q.get("location")))
