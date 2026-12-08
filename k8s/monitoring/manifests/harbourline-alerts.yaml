@@ -128,6 +128,58 @@ spec:
             description: >-
               Based on the last six hours of writes. Resize or reclaim now.
 
+    # From Core's own metrics (R0.5, api/plimsoll/metrics.py). Until these
+    # existed, "every request failing" and "every request slow" were both
+    # invisible while the pods stayed Running - 12 October again.
+    #
+    # route!="/health" on both: the kubelet probes /health about once a second
+    # across three pods, always 200 and always fast. Left in, that traffic
+    # dilutes a real outage below any threshold at night, when it is the only
+    # traffic there is.
+    - name: plimsoll.core
+      rules:
+        - alert: PlimsollCoreErrors
+          # A ratio, not a count, so it means the same on a quiet Sunday and in
+          # the Monday wave. The floor (one call every 20 s) stops a single 500
+          # at 3 a.m. from being "100% errors".
+          expr: >-
+            (
+              sum(rate(plimsoll_http_requests_total{status=~"5..", route!="/health"}[5m]))
+              /
+              sum(rate(plimsoll_http_requests_total{route!="/health"}[5m]))
+            ) > 0.05
+            and
+            sum(rate(plimsoll_http_requests_total{route!="/health"}[5m])) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+            tier: plimsoll
+          annotations:
+            summary: "{{ $value | humanizePercentage }} of Core calls are failing (5xx)"
+            description: >-
+              Operators see "Core refused" with no reason on the Portal and
+              ERR on the scanner. Check the Plimsoll dashboard's slowest routes
+              and `kubectl logs -n harbourline deploy/harbourline-api`. A 409
+              is a business refusal and is NOT counted here.
+
+        - alert: PlimsollCoreSlow
+          # p95 over a second for ten minutes. A scanner user waits on every
+          # beep; a second per scan is a picker standing still.
+          expr: >-
+            histogram_quantile(0.95,
+              sum by (le) (rate(plimsoll_http_request_duration_seconds_bucket{route!="/health"}[5m]))
+            ) > 1
+          for: 10m
+          labels:
+            severity: warning
+            tier: plimsoll
+          annotations:
+            summary: "Core p95 latency is {{ $value | humanizeDuration }}"
+            description: >-
+              Usually the database: a long transaction holding a location lock
+              (migrations 003/004 lock the location row on every increase) or a
+              missing index. Check pg_stat_activity for waiters.
+
     - name: plimsoll.observability
       rules:
         # The alert about the alerting. A scrape target that silently stops

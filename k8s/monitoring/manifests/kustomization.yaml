@@ -13,6 +13,9 @@ resources:
   - grafana-admin-sealedsecret.yaml
   - vm-cluster-datasource.yaml
   - harbourline-alerts.yaml
+  # Plimsoll Core's own metrics (R0.5): what to scrape, and how to show it.
+  - plimsoll-servicemonitor.yaml
+  - plimsoll-dashboard.yaml
   # Proxmox VE integration. Three objects, one per concern:
   #   pve-exporter-sealedsecret.yaml - the API token, encrypted, safe in Git
   #   pve-exporter.yaml              - Deployment + Service + ServiceMonitor

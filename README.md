@@ -255,7 +255,7 @@ rolling updates and rollback · a Deployment→StatefulSet migration that preser
 the live PersistentVolume
 
 **Networking**
-Default-deny **ingress and egress** NetworkPolicies, 21 policies, proven in both
+Default-deny **ingress and egress** NetworkPolicies, 22 policies, proven in both
 directions · MetalLB L2 failover demonstrated with 96 consecutive 200s through a
 handover · Traefik as a single front door with TLS termination, HTTP→HTTPS
 redirect and BasicAuth · CoreDNS customisation so pods resolve LAN hostnames
@@ -286,7 +286,10 @@ and config scanning in CI · Secret encryption at rest · RBAC
 
 **Observability**
 kube-prometheus-stack on both clusters, **one Grafana** reading both · Loki +
-Alloy for logs · the `up == 0` query that exposes silently-missing scrape targets
+Alloy for logs · the `up == 0` query that exposes silently-missing scrape targets ·
+**application metrics** from Core (calls by route template, latency histogram, warehouse
+verbs by outcome, refusals by reason) summed across gunicorn workers, a dashboard as code,
+and symptom alerts on the 5xx ratio and p95 latency
 
 **Infrastructure as code**
 Terraform builds a cluster, installs Argo CD and hands over — **the boundary is

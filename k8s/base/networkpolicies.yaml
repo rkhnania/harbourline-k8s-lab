@@ -468,3 +468,36 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+---
+# Prometheus scrapes Core's /metrics (R0.5, 8 Dec 2026).
+#
+# Ingress only. Prometheus lives in monitoring, which has no NetworkPolicies, so
+# its egress is already open; harbourline is default-deny, so the api end must
+# admit it. Without this the target sits DOWN with "context deadline exceeded"
+# and PlimsollTargetMissing fires - the alert that watches the watcher.
+#
+# Both selectors in ONE from-entry: the Prometheus pods IN the monitoring
+# namespace. As two separate entries it would mean "anything in monitoring OR
+# any pod called prometheus anywhere" - the classic NetworkPolicy AND/OR trap.
+# /metrics needs no token, so who can reach the port is the whole access control.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-prometheus-to-api
+spec:
+  podSelector:
+    matchLabels:
+      app: harbourline-api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 8080

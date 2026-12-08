@@ -42,7 +42,9 @@ LEEWAY_SECONDS = 30
 
 # Paths that answer without a token even in enforce mode: probes must not need
 # Keycloak to be up, and the API description is public by design.
-PUBLIC = {"/health", "/v1/health", "/v1/openapi.json"}
+# /metrics (R0.5): Prometheus does not sign in. It is cluster-internal - nginx
+# refuses /api/metrics and NetworkPolicy admits only Prometheus.
+PUBLIC = {"/health", "/v1/health", "/v1/openapi.json", "/metrics"}
 
 _jwks = None
 

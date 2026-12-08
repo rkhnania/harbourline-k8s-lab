@@ -56,4 +56,9 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
 
 # gunicorn, not `python app.py`: Werkzeug's development server has no worker
 # management, request timeouts or graceful SIGTERM handling. See gunicorn.conf.py.
+# One set of metrics across all gunicorn workers (R0.5, plimsoll/metrics.py).
+# /dev/shm is a tmpfs that stays writable under readOnlyRootFilesystem - the
+# same place gunicorn already keeps its worker heartbeats.
+ENV PROMETHEUS_MULTIPROC_DIR=/dev/shm/plimsoll-metrics
+
 CMD ["gunicorn", "--config", "gunicorn.conf.py", "app:app"]

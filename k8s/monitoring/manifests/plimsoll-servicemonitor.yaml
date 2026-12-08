@@ -1,0 +1,41 @@
+# Prometheus scrapes Plimsoll Core (R0.5, 8 Dec 2026).
+#
+# Until now Prometheus knew Plimsoll only from the outside: kube-state-metrics
+# says how many pods are Running, the kubelet says how full the volume is.
+# Neither says how many picks were refused this morning or which endpoint got
+# slow. Core now counts those itself and serves them on /metrics
+# (api/plimsoll/metrics.py); this object tells Prometheus to collect them.
+#
+# WHY IT LIVES HERE AND NOT IN THE CHART. A ServiceMonitor is a
+# kube-prometheus-stack CRD. Putting it in helm/harbourline would make the
+# application unrenderable on a cluster without the stack (kind, a fresh EKS).
+# Monitoring watches the application; the application does not depend on it.
+#
+# THREE THINGS MUST LINE UP, and each fails silently:
+#   release: kps                   - or this Prometheus never selects the object
+#   app.kubernetes.io/name + http  - the Service label and port name, set by
+#                                    helm/harbourline (values-api.yaml)
+#   allow-prometheus-to-api        - k8s/base/networkpolicies.yaml; harbourline
+#                                    is default-deny, so without it the target
+#                                    shows as DOWN with "context deadline exceeded"
+# PlimsollTargetMissing in harbourline-alerts.yaml fires if any of them drifts.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: plimsoll-api
+  labels:
+    release: kps
+spec:
+  namespaceSelector:
+    matchNames:
+      - harbourline
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: harbourline-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      # Every series gets the POD as instance; three replicas, three targets.
+      # Each pod's gunicorn workers are already summed by the pod itself
+      # (PROMETHEUS_MULTIPROC_DIR), so sum() across instance gives the tier.

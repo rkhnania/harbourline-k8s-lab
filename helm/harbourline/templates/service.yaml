@@ -5,12 +5,19 @@ metadata:
   name: {{ .Values.name }}
   labels:
     app.kubernetes.io/part-of: {{ .Values.partOf }}
+    # What a ServiceMonitor selects on (R0.5). part-of is shared by every tier.
+    app.kubernetes.io/name: {{ .Values.name }}
 spec:
   type: {{ .Values.service.type | default "ClusterIP" }}
   selector:
     app: {{ .Values.name }}
   ports:
     - port: {{ .Values.service.port }}
+      {{- with .Values.service.portName }}
+      # A ServiceMonitor endpoint names its port; a number would break silently
+      # the day the port changes.
+      name: {{ . }}
+      {{- end }}
       targetPort: {{ .Values.service.targetPort | default .Values.containerPort }}
       {{- with .Values.service.nodePort }}
       # A fixed nodePort, not an allocated one. Handheld scanners are

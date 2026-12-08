@@ -41,7 +41,7 @@ tokens from Keycloak: off / observe / enforce).
 
 from flask import Flask
 
-from . import auth, conventions, errors, fulfilment, inventory, openapi, orders, platform, receiving
+from . import auth, conventions, errors, fulfilment, inventory, metrics, openapi, orders, platform, receiving
 
 DOMAINS = (platform, inventory, receiving, orders, fulfilment)
 
@@ -58,6 +58,7 @@ def create_app():
     Same handler functions behind both, so the two cannot drift apart.
     """
     app = Flask(__name__)
+    metrics.register(app)        # first, so its clock starts before any other hook (R0.5)
     errors.register(app)
     conventions.register(app)
     auth.register(app)

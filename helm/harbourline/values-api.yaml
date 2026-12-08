@@ -8,6 +8,11 @@ image:
   repository: ghcr.io/rkhnania/harbourline-api
   tag: "7d54bef"
 
+# Merged over values.yaml's service (port 8080). The port is named so the
+# plimsoll-api ServiceMonitor (k8s/monitoring/manifests) can refer to it (R0.5).
+service:
+  portName: http
+
 envFrom:
   - configMapRef:
       name: harbourline-config

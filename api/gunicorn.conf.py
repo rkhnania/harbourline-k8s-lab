@@ -12,6 +12,7 @@ Helm values change, not an image rebuild.
 """
 
 import os
+import shutil
 
 bind = f"0.0.0.0:{os.getenv('PORT', '8080')}"
 
@@ -56,3 +57,22 @@ loglevel = os.getenv("GUNICORN_LOGLEVEL", "info")
 # this deployment uses it: changes ship as a new image through Argo CD, never
 # by talking to a running process. Disabled - one less socket to secure.
 control_socket_disable = True
+
+
+# Prometheus across workers (R0.5). Each worker writes its counters to files in
+# this directory and /metrics adds them up. Emptied when the master starts, so
+# a restarted container does not resurrect the last run's counts; a worker that
+# exits is marked dead so its live-only values are dropped.
+PROMETHEUS_DIR = os.getenv("PROMETHEUS_MULTIPROC_DIR")
+
+
+def on_starting(server):
+    if PROMETHEUS_DIR:
+        shutil.rmtree(PROMETHEUS_DIR, ignore_errors=True)
+        os.makedirs(PROMETHEUS_DIR, exist_ok=True)
+
+
+def child_exit(server, worker):
+    if PROMETHEUS_DIR:
+        from prometheus_client import multiprocess
+        multiprocess.mark_process_dead(worker.pid)

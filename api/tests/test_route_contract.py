@@ -37,6 +37,8 @@ LEGACY = {
 # A deliberate contract change, made in this file in the same commit.
 EXPECTED = LEGACY | {("/v1" + rule, methods) for rule, methods in LEGACY} | {
     ("/v1/openapi.json", ("GET",)),
+    # R0.5 (8 Dec 2026): Prometheus metrics, cluster-internal, one mount only.
+    ("/metrics", ("GET",)),
 }
 
 
