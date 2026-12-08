@@ -501,11 +501,15 @@ time{white-space:nowrap}
    the ring's centre when the location is full; migration 003 makes sure it
    can never pass it. Drawn with two pseudo-elements, so every existing
    .progress in the views gets it without a markup change. */
-.progress{position:relative;height:6px;margin-right:14px;border-radius:1px;background:var(--surface-3)}
+.progress{position:relative;height:6px;border-radius:1px;background:var(--surface-3)}
+/* The ring is for CAPACITY only (class .load): a fill against a hard limit.
+   Throughput and progress-to-target bars stay plain - a load line on a bar
+   that compares amounts would claim a limit that does not exist. */
+.progress.load{margin-right:14px}
 .progress>span{display:block;height:100%;max-width:100%;border-radius:1px;background:var(--hull-2);
   transition:width .7s cubic-bezier(.2,.8,.2,1)}
-.progress::before{content:"";position:absolute;right:-14px;top:50%;width:28px;height:2px;margin-top:-1px;background:var(--mark)}
-.progress::after{content:"";position:absolute;right:-10px;top:50%;width:20px;height:20px;margin-top:-10px;
+.progress.load::before{content:"";position:absolute;right:-14px;top:50%;width:28px;height:2px;margin-top:-1px;background:var(--mark)}
+.progress.load::after{content:"";position:absolute;right:-10px;top:50%;width:20px;height:20px;margin-top:-10px;
   border:2px solid var(--mark);border-radius:50%;box-sizing:border-box}
 .progress.lg{height:8px}
 .bar-info>span{background:var(--info)} .bar-violet>span{background:var(--violet)}

@@ -106,11 +106,17 @@ The operator's console for the whole warehouse loop — **receive → putaway �
 pick → dispatch** — with a button for every verb. Plain HTML, one stylesheet and
 a script per concern (`web/js/`: sign-in, API, charts, search, one file per
 view), served by nginx with **no framework, no build step, no external
-requests**: no CDN, no web fonts, icons drawn inline. Nothing for Trivy to scan
-and nothing to break when a third party moves. With no inline code, nginx sends
+requests**: no CDN, icons drawn inline, and its typeface (Barlow, SIL OFL)
+shipped in the image. Nothing for Trivy to scan and nothing to break when a
+third party moves. With no inline code, nginx sends
 a strict **Content-Security-Policy** (`script-src 'self'`), and the UI tests run
 under that same policy.
 
+- **Dark harbour.** A dark-first design (light mode on a toggle, remembered per
+  browser), Barlow for text and Barlow Semi Condensed for figures and codes, and
+  one signature: every **capacity** is drawn as a Plimsoll load line, the bar
+  running into a ring at 100%, the way the mark on a hull shows how deep a ship
+  may be loaded. The four zones are drawn as shipping containers.
 - **Overview** leads with a work queue: discrepancies first, then orders ready
   to dispatch, picks, receipts due and pick faces running low. Beside it, **stock
   on hand day by day** (7/14/30 days, hover or arrow keys to read a day, a table
@@ -142,10 +148,10 @@ under that same policy.
 |---|---|
 | ![Stock](docs/images/portal-stock.png) | ![Audit out of balance](docs/images/portal-audit-out-of-balance.png) |
 
-![Dark mode and tablet](docs/images/portal-dark-and-tablet.png)
+![Light mode and tablet](docs/images/portal-dark-and-tablet.png)
 ![Phone](docs/images/portal-phone.png)
 
-**Tested in a browser on every push**: 132 checks in headless Chromium against a
+**Tested in a browser on every push**: 151 checks in headless Chromium against a
 stand-in for Core and Insight that mirrors their refusal bodies and date format
 — navigation, every warehouse verb, validation, the audit turning
 OUT-OF-BALANCE, dark mode, and no horizontal scrolling on any view at tablet or
@@ -156,6 +162,36 @@ runs the same suite locally.
 at desktop, tablet and phone width:
 [Plimsoll WMS — Portal screens](https://www.figma.com/design/daP7CNjdXlz5OhCTpCVsce).
 `make figma-capture` regenerates the import files when the Portal changes.
+
+---
+
+## Warehouse digital map (in progress)
+
+![Harbourline Sydney DC in 3D: pallet racking, pick-face shelving, docks and staging](docs/images/warehouse-3d.png)
+
+The next standout capability: open Plimsoll, see the whole warehouse, click any
+rack, see its stock and free space, and direct someone to put away or pick.
+
+- **The layout is data, not a drawing.** [`layout/harbourline-sydney-lab/`](layout/harbourline-sydney-lab/)
+  describes a 72 × 48 m distribution centre as CSV: six docks, staging,
+  QC, packing, four pallet aisles (8 bays × 4 levels a side), four pick-face
+  aisles, floor bulk, returns, quarantine and a segregated dangerous-goods store.
+  **469 locations**, each with a code from its place in the hierarchy
+  (`WH01-A01-R01-B01-L01`) and a short form for the rack label. Every number is
+  lab data, marked as such and approved for the lab; real measurements replace
+  it through the same import.
+- **Today's nine locations are kept**, not renamed: `existing_codes.csv` maps
+  each into its slot, so the ledger's history stays valid.
+- **3D, generated from those files** ([`3d.html`](layout/harbourline-sydney-lab/3d.html),
+  three.js): blue-and-orange pallet racking with braced end frames, teal pick
+  shelving, docks with trailers, painted zones and floor tape. Click any bay for
+  its code, type, capacity, free space and load line. A forklift and pickers
+  move on their routes; that layer is a labelled simulation until tasks exist.
+- **Next (M1):** layout tables in a migration, an importer for the folder,
+  `GET /v1/layout` and live occupancy from `GET /v1/map/state`, and a 3D Map
+  view in the Portal with three.js self-hosted (the CSP stays `script-src 'self'`).
+  Then pick faces and replenishment, directed putaway confirmed by scan, pick
+  routes, heatmaps and a layout editor.
 
 ---
 
@@ -328,6 +364,7 @@ terraform/proxmox/       VMs as code on the Proxmox hypervisor
 scripts/                 sealing a credential without it touching disk
 docs/                    architecture, security decisions, runbooks
 docs/images/             Portal screenshots and architecture diagrams
+layout/                  warehouse layouts as data (CSV) + a 3D view generated from them
 tools/                   node prep, a kubectl plugin, a network probe
 ```
 

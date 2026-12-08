@@ -96,7 +96,7 @@ views.overview = {
           <div class="l-sub">${f.sku ? `<span class="mono">${esc(f.sku)}</span> · ${esc(s.description || "")}` : "Empty location"}</div>
           ${f.mixed ? `<div class="l-sub l-stray">${ic("alert")}also ${f.strays.map(x => `<span class="mono">${esc(x.sku)}</span> ×${fmt(x.qty)}`).join(", ")}</div>` : ""}</div>
         ${act}
-        <div class="progress bar-${f.raw > 100 ? "bad" : f.p <= 10 ? "warn" : "teal"}" role="progressbar" aria-label="${esc(f.code)} fill" aria-valuenow="${Math.round(f.p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${f.p}%"></span></div>
+        <div class="progress load bar-${f.raw > 100 ? "bad" : f.p <= 10 ? "warn" : "teal"}" role="progressbar" aria-label="${esc(f.code)} fill" aria-valuenow="${Math.round(f.p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${f.p}%"></span></div>
       </li>`;
     }).join("");
 
@@ -121,7 +121,7 @@ views.overview = {
         <div class="bt-name">${esc(Z.name)}</div>
         <div class="bt-sub">${plural(locsBy[z] || 0, "location")}</div>
         <div class="bt-val"><b>${fmt(q)}</b> / ${fmt(c)}<span${raw > 100 ? ' class="over"' : ""}>${Math.round(raw)}%${raw > 100 ? " · over" : ""}</span></div>
-        <div class="progress bar-${raw > 100 ? "bad" : "zone"}" style="--zone:var(${ZONE_COLOUR[z] || "--slate"})" role="progressbar" aria-label="${esc(Z.name)} utilisation" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div>
+        <div class="progress load bar-${raw > 100 ? "bad" : "zone"}" style="--zone:var(${ZONE_COLOUR[z] || "--slate"})" role="progressbar" aria-label="${esc(Z.name)} utilisation" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div>
       </div>`;
     }).join("");
 
