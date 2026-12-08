@@ -30,6 +30,13 @@ def check_violation(exc):
             facts = {}
         return jsonify(error="location full", constraint=name, **{
             k: facts[k] for k in ("location", "capacity", "held", "free", "requested") if k in facts}), 409
+    if name == "pick_face_one_sku":
+        try:
+            facts = json.loads(getattr(exc.diag, "message_detail", None) or "{}")
+        except ValueError:
+            facts = {}
+        return jsonify(error="pick face holds another SKU", constraint=name, **{
+            k: facts[k] for k in ("location", "holds", "sku") if k in facts}), 409
     return jsonify(error="rejected by database constraint", constraint=name), 409
 
 

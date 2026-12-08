@@ -96,3 +96,31 @@ def test_two_writers_cannot_both_fill_the_same_space(client, wms, db):
         t.join(timeout=10)
     assert sorted(results) == [201, 409]
     assert client.get("/v1/stock?location=PICK-1").get_json()["on_hand"] == 60
+
+
+def test_two_new_rows_racing_into_one_location_get_a_409_not_a_deadlock(client, wms, db):
+    """Both moves INSERT a new stock row, so both hold the foreign-key lock on
+    the location before the capacity check runs. With FOR UPDATE in the
+    trigger (migration 003 as first written) the two deadlocked and one came
+    back 500; migration 004 changed the lock to FOR NO KEY UPDATE."""
+    with db.cursor() as cur:
+        cur.execute("UPDATE locations SET capacity = 50 WHERE code = 'RECV-01'")
+        cur.execute("INSERT INTO stock (sku, location, qty) VALUES ('TEST-B', 'BULK-1', 30)")
+        cur.execute("INSERT INTO movements (sku, to_location, qty, reason, actor) VALUES ('TEST-B', 'BULK-1', 30, 'ADJUST', 't')")
+    db.commit()
+    with db.cursor() as cur:
+        cur.execute("SELECT 1 FROM locations WHERE code = 'RECV-01' FOR UPDATE")
+    results, app = [], client.application
+
+    def go(sku):
+        with app.test_client() as c:
+            results.append(c.post("/v1/putaway", json={"sku": sku, "from": "BULK-1", "to": "RECV-01", "qty": 30, "actor": "t"}).status_code)
+
+    threads = [threading.Thread(target=go, args=(s,)) for s in ("TEST-A", "TEST-B")]
+    for t in threads:
+        t.start()
+    threading.Event().wait(1.0)
+    db.commit()
+    for t in threads:
+        t.join(timeout=10)
+    assert sorted(results) == [201, 409]

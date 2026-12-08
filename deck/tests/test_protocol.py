@@ -237,6 +237,16 @@ def test_a_refusal_carries_the_number_that_matters(session, monkeypatch):
     assert reply == "ERR  insufficient stock for sku (available 7)"
 
 
+def test_a_face_for_another_sku_says_which(session, core, monkeypatch):
+    """Migration 004: one SKU per pick face. The gun names the SKU the face is for."""
+    monkeypatch.setattr(app, "post", lambda p, b: {
+        "error": "pick face holds another SKU", "constraint": "pick_face_one_sku",
+        "location": "B-01-01", "holds": "HL-PAL-0001", "sku": "HL-STR-0005"})
+    app.dispatch(session, "SCAN HL-PAL-0001")
+    reply, _ = app.dispatch(session, "MOVE A-01-01 B-01-01 5")
+    assert reply == "ERR  B-01-01 is the face for HL-PAL-0001"
+
+
 # --------------------------------------------------------------- resilience
 
 

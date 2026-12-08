@@ -189,6 +189,8 @@ def refusal(res):
     """
     if res.get("constraint") == "location_capacity" and "free" in res:
         return f"ERR  {res.get('location', 'location')} full - room for {res['free']}"
+    if res.get("constraint") == "pick_face_one_sku" and "holds" in res:
+        return f"ERR  {res.get('location', 'face')} is the face for {res['holds']}"
     msg = res.get("error", "refused")
     for key in ("available", "outstanding"):
         if key in res:

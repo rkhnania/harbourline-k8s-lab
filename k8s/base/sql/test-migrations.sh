@@ -105,6 +105,11 @@ drift=$(q -c "SELECT count(*) FROM (
 err=$(q -c "UPDATE stock SET qty = qty + 500 WHERE sku = 'HL-CRT-0002' AND location = 'A-01-02';" 2>&1) || true
 echo "$err" | grep -q "location_capacity\|is full" && ok "overfilling a location is refused (location_capacity)" || bad "overfill was accepted: $err"
 
+# 6c. Migration 004: a pick face refuses a second SKU (the seed gives B-01-01
+# pallet wrap, so cartons may not join it), while bulk takes any mix.
+err=$(q -c "INSERT INTO stock VALUES ('HL-CRT-0002', 'B-01-01', 1);" 2>&1) || true
+echo "$err" | grep -q "pick_face_one_sku\|cannot go there" && ok "a second SKU on a pick face is refused (pick_face_one_sku)" || bad "pick face took a second SKU: $err"
+
 # 7. Every migration is shipped to the cluster.
 for f in "$mig"/*.sql; do
   b=$(basename "$f")
