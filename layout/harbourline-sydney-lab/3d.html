@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbourline Sydney DC 3D</title>
+<meta name="claude:search" content="An interactive 3D model of a warehouse layout: pallet racking, pick-face shelving, dock doors with trailers, staging lanes, quarantine and dangerous-goods cages. Orbit the building, jump to preset views and click any bay to see its location code, type, capacity and contents. A dark, industrial digital-twin style view of a distribution centre floor plan.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a site walk-through for a warehouse manager, calm and exact.
+   IDEA: a digital twin of the DC at the start of a night shift - the Plimsoll Portal's dark harbour.
+   PICTURE: the building itself, full width; racking in blue and orange steel, pick shelving in teal.
+   COLOUR and TYPE: harbour night #0c1d23, panel #132a31, teal #2dd4bf for selection, signal orange for the docks; Barlow + Barlow Semi Condensed.
+   LAYOUT: thin title bar, the scene at ~78vh with presets over its top edge, a selection panel over its corner, notes and the approval list below. */
+:root{color-scheme:dark;--bg:#0c1d23;--panel:#132a31;--line:#22404a;--ink:#eaf3f4;--ink2:#c3d6d9;--muted:#93acb1;--teal:#2dd4bf;--orange:#ff8a4c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2,.d{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif}
+header{padding:20px max(4vw,16px) 14px;display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline}
+h1{margin:0;font-size:clamp(26px,3.4vw,38px);line-height:1.05;font-weight:700;text-wrap:balance}
+header p{margin:0;color:var(--muted);font-size:15px}
+.stage{position:relative;height:min(78vh,820px);min-height:420px;margin:0 max(2vw,8px);border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#081419}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.stage canvas.hover{cursor:pointer}
+.bar{position:absolute;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+.bar>*{pointer-events:auto}
+.views{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:10px;background:rgba(8,20,25,.78);border:1px solid var(--line);backdrop-filter:blur(6px)}
+.views button,.tog{font:600 14px Barlow,sans-serif;color:var(--ink2);background:transparent;border:0;border-radius:7px;min-height:36px;padding:0 12px;cursor:pointer}
+.views button[aria-pressed=true]{background:var(--teal);color:#032824}
+.views button:focus-visible,.tog:focus-visible,.close:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.tog{margin-left:auto;background:rgba(8,20,25,.78);border:1px solid var(--line)}
+.info{position:absolute;right:12px;bottom:12px;width:min(340px,calc(100% - 24px));padding:16px 18px;border-radius:12px;background:rgba(19,42,49,.94);border:1px solid var(--line);backdrop-filter:blur(6px)}
+.info h2{margin:0 30px 0 0;font-size:clamp(19px,2.2vw,23px);letter-spacing:.02em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info .short{display:inline-block;margin-top:6px;font:700 15px "Barlow Semi Condensed",sans-serif;letter-spacing:.04em;padding:0 7px;border:1.5px solid #4d7480;border-radius:3px}
+.info dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0 0;font-size:15px}
+.info dt{color:var(--muted)}.info dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.info .gauge{position:relative;height:6px;margin:14px 14px 4px 0;background:#1b363e;border-radius:1px}
+.info .gauge span{display:block;height:100%;background:var(--teal)}
+.info .gauge::after{content:"";position:absolute;right:-10px;top:-7px;width:20px;height:20px;border:2px solid #cfe3e6;border-radius:50%;box-sizing:border-box}
+.info .gauge::before{content:"";position:absolute;right:-14px;top:2px;width:28px;height:2px;background:#cfe3e6}
+.info .hint{margin:10px 0 0;color:var(--muted);font-size:14px}
+.info ul{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:15px}
+.info li{display:flex;justify-content:space-between;gap:12px}
+.info li b{font:700 15px "Barlow Semi Condensed",sans-serif;letter-spacing:.03em}
+.haz{color:#ffb020;font-size:13px;font-weight:600}
+.close{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:22px;cursor:pointer}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:15px}
+.below{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px 40px;padding:24px max(4vw,16px) 40px}
+.below h2{margin:0 0 8px;font-size:22px}
+.below p,.below li{color:var(--ink2);font-size:16px;max-width:66ch}
+.below ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0;padding:0;list-style:none}
+.key li{display:flex;align-items:center;gap:8px;color:var(--ink2);font-size:15px}
+.key i{width:14px;height:14px;border-radius:3px;flex:none}
+small.note{display:block;margin-top:10px;color:var(--muted);font-size:14px}
+@media(max-width:600px){.stage{height:70vh}.info{bottom:8px;right:8px;padding:14px}.info h2{font-size:21px}.tog{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Harbourline Sydney DC, in 3D</h1>
+  <p>Lab reference layout, a draft for approval. 72 × 48 m, 469 locations. Drag to orbit, scroll to zoom, click a bay, a forklift or a picker.</p>
+</header>
+<div class="stage" id="stage">
+  <div class="load" id="load">Loading the building…</div>
+  <div class="bar">
+    <div class="views" role="group" aria-label="Camera views">
+      <button type="button" data-v="overview" aria-pressed="true">Whole site</button>
+      <button type="button" data-v="racking" aria-pressed="false">Pallet racking</button>
+      <button type="button" data-v="pick" aria-pressed="false">Pick faces</button>
+      <button type="button" data-v="docks" aria-pressed="false">Docks</button>
+      <button type="button" data-v="top" aria-pressed="false">Plan view</button>
+    </div>
+    <button type="button" class="tog" id="labels" aria-pressed="true">Labels on</button>
+  </div>
+  <div class="info" id="info" hidden aria-live="polite"></div>
+</div>
+<section class="below">
+  <div>
+    <h2>What you're looking at</h2>
+    <ul class="key">
+      <li><i style="background:#2463b0"></i>Pallet racking A01–A04, 8 bays × 4 levels a side</li>
+      <li><i style="background:#149c84"></i>Pick-face shelving B01–B04, 8 bays × 3 levels</li>
+      <li><i style="background:#f2c230"></i>Floor tape: area edges and floor bulk bays</li>
+      <li><i style="background:#2f8f4e"></i>Pedestrian walkway, no forklifts</li>
+      <li><i style="background:#c2304a"></i>Quarantine cage, blocked stock only</li>
+      <li><i style="background:#ff9f1c"></i>Dangerous goods store, class 9</li>
+    </ul>
+    <small class="note">Every dimension is lab data drafted on 8 Dec 2026, not measured. Stock appears only in today's nine locations, with quantities from the Portal's test data. The forklifts and pickers are a simulation for reviewing the layout, not live tasks.</small>
+  </div>
+  <div>
+    <h2>To approve or change</h2>
+    <ul>
+      <li>Building 72 × 48 m, with all six docks on the north wall (U-flow).</li>
+      <li>Four pallet aisles of 8 bays × 4 levels; four pick aisles of 8 bays × 3 levels.</li>
+      <li>Capacities per location type: pallet 800 units, pick bin 200, floor bay 3,200.</li>
+      <li>A segregated dangerous-goods store. HL-BAT-0003 (UN3480) sits in bulk today and belongs there.</li>
+      <li>One-way rear forklift aisle; walkway for pedestrians only.</li>
+    </ul>
+  </div>
+</section>
+<script>window.LAYOUT={"warehouse":{"code":"WH01","name":"Harbourline Sydney DC","width_m":"72","depth_m":"48","code_template":"{wh}-{aisle}-{rack}-{bay}-{level}","data_source":"LAB - drafted 2026-12-08, not measured"},"types":[{"code":"PALLET_RACK","name":"Pallet rack position","capacity_units":"800","max_weight_kg":"1000","max_volume_m3":"1.7","storable":"1","pickable":"0","notes":"1 pallet 1.2 x 1.0 x 1.4 m"},{"code":"FLOOR_BULK","name":"Floor block-stack bay","capacity_units":"3200","max_weight_kg":"4000","max_volume_m3":"6.7","storable":"1","pickable":"0","notes":"4 pallets, 2 high"},{"code":"PICK_SHELF","name":"Pick-face shelf bin","capacity_units":"200","max_weight_kg":"150","max_volume_m3":"0.6","storable":"1","pickable":"1","notes":"hand-pick height"},{"code":"DOCK_LANE","name":"Staging lane","capacity_units":"2000","max_weight_kg":"8000","max_volume_m3":"13.4","storable":"1","pickable":"0","notes":"8 pallets on the floor"},{"code":"DESPATCH_LANE","name":"Despatch lane","capacity_units":"5000","max_weight_kg":"8000","max_volume_m3":"13.4","storable":"1","pickable":"0","notes":"marshalled orders"},{"code":"QC_BAY","name":"Inspection bay","capacity_units":"400","max_weight_kg":"1000","max_volume_m3":"1.7","storable":"1","pickable":"0","notes":"held for checks"},{"code":"RETURNS_BAY","name":"Returns bay","capacity_units":"400","max_weight_kg":"1000","max_volume_m3":"1.7","storable":"1","pickable":"0","notes":"awaiting disposition"},{"code":"QUARANTINE_BAY","name":"Quarantine bay","capacity_units":"400","max_weight_kg":"1000","max_volume_m3":"1.7","storable":"1","pickable":"0","notes":"blocked stock only"},{"code":"DG_BAY","name":"Dangerous goods bay","capacity_units":"400","max_weight_kg":"1000","max_volume_m3":"1.7","storable":"1","pickable":"0","notes":"segregated; class 9 (e.g. UN3480) allowed"}],"areas":[{"code":"DR01","name":"Receiving door 1","type":"RECEIVING_DOCK","x_m":"4","y_m":"0","w_m":"3","h_m":"1","restrictions":""},{"code":"DR02","name":"Receiving door 2","type":"RECEIVING_DOCK","x_m":"9","y_m":"0","w_m":"3","h_m":"1","restrictions":""},{"code":"DR03","name":"Receiving door 3","type":"RECEIVING_DOCK","x_m":"14","y_m":"0","w_m":"3","h_m":"1","restrictions":""},{"code":"DR04","name":"Despatch door 4","type":"DESPATCH_DOCK","x_m":"55","y_m":"0","w_m":"3","h_m":"1","restrictions":""},{"code":"DR05","name":"Despatch door 5","type":"DESPATCH_DOCK","x_m":"60","y_m":"0","w_m":"3","h_m":"1","restrictions":""},{"code":"DR06","name":"Despatch door 6","type":"DESPATCH_DOCK","x_m":"65","y_m":"0","w_m":"3","h_m":"1","restrictions":""},{"code":"GI","name":"Goods-in staging","type":"STAGING","x_m":"2","y_m":"1.5","w_m":"22","h_m":"8","restrictions":""},{"code":"QC","name":"Quality control","type":"QC","x_m":"25","y_m":"1.5","w_m":"8","h_m":"8","restrictions":""},{"code":"PK","name":"Packing stations","type":"PACKING","x_m":"34","y_m":"1.5","w_m":"10","h_m":"8","restrictions":""},{"code":"DS","name":"Despatch marshalling","type":"DESPATCH_STAGING","x_m":"46","y_m":"1.5","w_m":"24","h_m":"8","restrictions":""},{"code":"XA","name":"Main forklift aisle","type":"FORKLIFT_ROUTE","x_m":"2","y_m":"10","w_m":"68","h_m":"4","restrictions":"two-way"},{"code":"RA","name":"Pallet racking","type":"RACKING","x_m":"2","y_m":"14","w_m":"26","h_m":"24","restrictions":""},{"code":"BK","name":"Floor bulk","type":"BULK","x_m":"29","y_m":"14","w_m":"15","h_m":"24","restrictions":""},{"code":"RP","name":"Replenishment drop zone","type":"REPLENISHMENT","x_m":"45","y_m":"14","w_m":"2","h_m":"24","restrictions":"bulk to pick-face hand-off"},{"code":"PF","name":"Pick faces","type":"PICK","x_m":"48","y_m":"14","w_m":"22","h_m":"18","restrictions":"pedestrian picking"},{"code":"RT","name":"Returns","type":"RETURNS","x_m":"48","y_m":"33","w_m":"8","h_m":"13","restrictions":""},{"code":"QU","name":"Quarantine","type":"QUARANTINE","x_m":"57","y_m":"33","w_m":"6","h_m":"13","restrictions":"blocked stock only"},{"code":"DG","name":"DG store","type":"HAZARDOUS","x_m":"64","y_m":"33","w_m":"6","h_m":"13","restrictions":"segregated; class 9 only"},{"code":"RR","name":"Rear forklift aisle","type":"FORKLIFT_ROUTE","x_m":"2","y_m":"39","w_m":"45","h_m":"3","restrictions":"one-way, westbound"},{"code":"WW","name":"Pedestrian walkway","type":"WALKWAY","x_m":"2","y_m":"43","w_m":"45","h_m":"2.5","restrictions":"no forklifts"}],"racks":[{"aisle":"A01","rack":"R01","area":"RA","x_m":"3.0","y_m":"15","depth_m":"1.1","bay_width_m":"2.7","bays":"8","levels":"4","face":"E","location_type":"PALLET_RACK"},{"aisle":"A01","rack":"R02","area":"RA","x_m":"7.5","y_m":"15","depth_m":"1.1","bay_width_m":"2.7","bays":"8","levels":"4","face":"W","location_type":"PALLET_RACK"},{"aisle":"A02","rack":"R01","area":"RA","x_m":"8.8","y_m":"15","depth_m":"1.1","bay_width_m":"2.7","bays":"8","levels":"4","face":"E","location_type":"PALLET_RACK"},{"aisle":"A02","rack":"R02","area":"RA","x_m":"13.3","y_m":"15","depth_m":"1.1","bay_width_m":"2.7","bays":"8","levels":"4","face":"W","location_type":"PALLET_RACK"},{"aisle":"A03","rack":"R01","area":"RA","x_m":"14.6","y_m":"15","depth_m":"1.1","bay_width_m":"2.7","bays":"8","levels":"4","face":"E","location_type":"PALLET_RACK"},{"aisle":"A03","rack":"R02","area":"RA","x_m":"19.1","y_m":"15","depth_m":"1.1","bay_width_m":"2.7","bays":"8","levels":"4","face":"W","location_type":"PALLET_RACK"},{"aisle":"A04","rack":"R01","area":"RA","x_m":"20.4","y_m":"15","depth_m":"1.1","bay_width_m":"2.7","bays":"8","levels":"4","face":"E","location_type":"PALLET_RACK"},{"aisle":"A04","rack":"R02","area":"RA","x_m":"24.9","y_m":"15","depth_m":"1.1","bay_width_m":"2.7","bays":"8","levels":"4","face":"W","location_type":"PALLET_RACK"},{"aisle":"B01","rack":"R01","area":"PF","x_m":"49.0","y_m":"15.5","depth_m":"0.6","bay_width_m":"1.8","bays":"8","levels":"3","face":"E","location_type":"PICK_SHELF"},{"aisle":"B01","rack":"R02","area":"PF","x_m":"51.6","y_m":"15.5","depth_m":"0.6","bay_width_m":"1.8","bays":"8","levels":"3","face":"W","location_type":"PICK_SHELF"},{"aisle":"B02","rack":"R01","area":"PF","x_m":"52.4","y_m":"15.5","depth_m":"0.6","bay_width_m":"1.8","bays":"8","levels":"3","face":"E","location_type":"PICK_SHELF"},{"aisle":"B02","rack":"R02","area":"PF","x_m":"55.0","y_m":"15.5","depth_m":"0.6","bay_width_m":"1.8","bays":"8","levels":"3","face":"W","location_type":"PICK_SHELF"},{"aisle":"B03","rack":"R01","area":"PF","x_m":"55.8","y_m":"15.5","depth_m":"0.6","bay_width_m":"1.8","bays":"8","levels":"3","face":"E","location_type":"PICK_SHELF"},{"aisle":"B03","rack":"R02","area":"PF","x_m":"58.4","y_m":"15.5","depth_m":"0.6","bay_width_m":"1.8","bays":"8","levels":"3","face":"W","location_type":"PICK_SHELF"},{"aisle":"B04","rack":"R01","area":"PF","x_m":"59.2","y_m":"15.5","depth_m":"0.6","bay_width_m":"1.8","bays":"8","levels":"3","face":"E","location_type":"PICK_SHELF"},{"aisle":"B04","rack":"R02","area":"PF","x_m":"61.8","y_m":"15.5","depth_m":"0.6","bay_width_m":"1.8","bays":"8","levels":"3","face":"W","location_type":"PICK_SHELF"}],"floor":[{"code":"WH01-GI-01","area":"GI","location_type":"DOCK_LANE","x_m":"3","y_m":"2.5","w_m":"4","h_m":"6"},{"code":"WH01-GI-02","area":"GI","location_type":"DOCK_LANE","x_m":"8","y_m":"2.5","w_m":"4","h_m":"6"},{"code":"WH01-GI-03","area":"GI","location_type":"DOCK_LANE","x_m":"13","y_m":"2.5","w_m":"4","h_m":"6"},{"code":"WH01-GI-04","area":"GI","location_type":"DOCK_LANE","x_m":"18","y_m":"2.5","w_m":"4","h_m":"6"},{"code":"WH01-QC-01","area":"QC","location_type":"QC_BAY","x_m":"26","y_m":"2.5","w_m":"6","h_m":"6"},{"code":"WH01-DS-01","area":"DS","location_type":"DESPATCH_LANE","x_m":"47.0","y_m":"2.5","w_m":"4.8","h_m":"6"},{"code":"WH01-DS-02","area":"DS","location_type":"DESPATCH_LANE","x_m":"52.8","y_m":"2.5","w_m":"4.8","h_m":"6"},{"code":"WH01-DS-03","area":"DS","location_type":"DESPATCH_LANE","x_m":"58.6","y_m":"2.5","w_m":"4.8","h_m":"6"},{"code":"WH01-DS-04","area":"DS","location_type":"DESPATCH_LANE","x_m":"64.4","y_m":"2.5","w_m":"4.8","h_m":"6"},{"code":"WH01-BLK-01","area":"BK","location_type":"FLOOR_BULK","x_m":"30","y_m":"15.0","w_m":"6","h_m":"7"},{"code":"WH01-BLK-02","area":"BK","location_type":"FLOOR_BULK","x_m":"37","y_m":"15.0","w_m":"6","h_m":"7"},{"code":"WH01-BLK-03","area":"BK","location_type":"FLOOR_BULK","x_m":"30","y_m":"22.5","w_m":"6","h_m":"7"},{"code":"WH01-BLK-04","area":"BK","location_type":"FLOOR_BULK","x_m":"37","y_m":"22.5","w_m":"6","h_m":"7"},{"code":"WH01-BLK-05","area":"BK","location_type":"FLOOR_BULK","x_m":"30","y_m":"30.0","w_m":"6","h_m":"7"},{"code":"WH01-BLK-06","area":"BK","location_type":"FLOOR_BULK","x_m":"37","y_m":"30.0","w_m":"6","h_m":"7"},{"code":"WH01-RT-01","area":"RT","location_type":"RETURNS_BAY","x_m":"49.0","y_m":"34","w_m":"3","h_m":"5"},{"code":"WH01-RT-02","area":"RT","location_type":"RETURNS_BAY","x_m":"52.5","y_m":"34","w_m":"3","h_m":"5"},{"code":"WH01-QU-01","area":"QU","location_type":"QUARANTINE_BAY","x_m":"58","y_m":"34","w_m":"4","h_m":"5"},{"code":"WH01-QU-02","area":"QU","location_type":"QUARANTINE_BAY","x_m":"58","y_m":"40","w_m":"4","h_m":"5"},{"code":"WH01-DG-01","area":"DG","location_type":"DG_BAY","x_m":"65","y_m":"34","w_m":"4","h_m":"5"},{"code":"WH01-DG-02","area":"DG","location_type":"DG_BAY","x_m":"65","y_m":"40","w_m":"4","h_m":"5"}],"existing":[{"code_kept":"RECV-01","area":"GI","aisle":"","rack":"","bay":"","level":"","slot_it_occupies":"WH01-GI-01","note":"kept: lane 1 of goods-in"},{"code_kept":"RECV-02","area":"GI","aisle":"","rack":"","bay":"","level":"","slot_it_occupies":"WH01-GI-02","note":"kept: lane 2 of goods-in"},{"code_kept":"A-01-01","area":"RA","aisle":"A01","rack":"R01","bay":"01","level":"01","slot_it_occupies":"WH01-A01-R01-B01-L01","note":"bulk, aisle A01 west rack, bay 1, floor level"},{"code_kept":"A-01-02","area":"RA","aisle":"A01","rack":"R01","bay":"01","level":"02","slot_it_occupies":"WH01-A01-R01-B01-L02","note":"bulk, bay 1, level 2"},{"code_kept":"A-02-01","area":"RA","aisle":"A01","rack":"R01","bay":"02","level":"01","slot_it_occupies":"WH01-A01-R01-B02-L01","note":"bulk, bay 2, floor level"},{"code_kept":"B-01-01","area":"PF","aisle":"B01","rack":"R01","bay":"01","level":"01","slot_it_occupies":"WH01-B01-R01-B01-L01","note":"pick face"},{"code_kept":"B-01-02","area":"PF","aisle":"B01","rack":"R01","bay":"01","level":"02","slot_it_occupies":"WH01-B01-R01-B01-L02","note":"pick face"},{"code_kept":"B-02-01","area":"PF","aisle":"B01","rack":"R01","bay":"02","level":"01","slot_it_occupies":"WH01-B01-R01-B02-L01","note":"pick face"},{"code_kept":"DISP-01","area":"DS","aisle":"","rack":"","bay":"","level":"","slot_it_occupies":"WH01-DS-01","note":"kept: despatch lane 1"}]};</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const L = window.LAYOUT, W = +L.warehouse.width_m, D = +L.warehouse.depth_m;
+const stage = document.getElementById('stage'), info = document.getElementById('info');
+const types = Object.fromEntries(L.types.map(t => [t.code, t]));
+const X = x => x - W / 2, Z = y => y - D / 2;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Stock in today's nine locations: Portal test data, illustrative only.
+const STOCK = {
+  'A-01-01': [['HL-PAL-0001', 240, 'ROLL', 'wrap']],
+  'A-01-02': [['HL-CRT-0002', 600, 'EA', 'carton']],
+  'A-02-01': [['HL-BAT-0003', 90, 'EA', 'dg'], ['HL-CRT-0002', 300, 'EA', 'carton']],
+  'B-01-01': [['HL-PAL-0001', 36, 'ROLL', 'wrap']],
+  'B-01-02': [['HL-CRT-0002', 120, 'EA', 'carton']],
+  'B-02-01': [['HL-STR-0005', 48, 'ROLL', 'strap']],
+  'RECV-01': [['HL-STR-0005', 60, 'ROLL', 'strap']],
+};
+const KEPT = {}; for (const e of L.existing) KEPT[e.slot_it_occupies] = e;
+
+if (!window.THREE || !THREE.OrbitControls) {
+  document.getElementById('load').textContent = 'The 3D library did not load. Check the connection and reload.';
+} else document.fonts.load('700 100px "Barlow Semi Condensed"').catch(() => {}).then(() => {
+const renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Colours are authored as they should appear: linear output, no tone curve.
+renderer.outputEncoding = THREE.LinearEncoding; renderer.toneMapping = THREE.NoToneMapping;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x081419); scene.fog = new THREE.Fog(0x081419, 90, 170);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 6; controls.maxDistance = 140;
+
+scene.add(new THREE.HemisphereLight(0xd6ecff, 0x16262c, 0.62));
+const sun = new THREE.DirectionalLight(0xfff4e6, 0.75); sun.position.set(-30, 60, 40); sun.castShadow = true;
+Object.assign(sun.shadow.camera, {left: -50, right: 50, top: 40, bottom: -40, far: 160}); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x7fd8ff, 0.25); fill.position.set(40, 30, -30); scene.add(fill);
+
+const M = c => new THREE.MeshStandardMaterial({color: c, roughness: 0.7, metalness: 0.1});
+const box = (w, h, d, mat, x, y, z, cast = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; };
+
+// apron outside the north wall, and the floor slab
+const apron = new THREE.Mesh(new THREE.PlaneGeometry(W + 40, 26), M(0x141c20)); apron.rotation.x = -Math.PI / 2; apron.position.set(0, -0.02, -D / 2 - 13); apron.receiveShadow = true; scene.add(apron);
+const slab = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({color: 0x283237, roughness: 0.55, metalness: 0.15})); slab.rotation.x = -Math.PI / 2; slab.receiveShadow = true; scene.add(slab);
+
+// canvas textures for floor decals and signs
+const tex = (draw, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; };
+const decal = (text, x, y, w, h, size, color = 'rgba(234,243,244,.78)') => {
+  const t = tex((g, cw, ch) => { g.fillStyle = color; g.font = `700 ${size}px "Barlow Semi Condensed", sans-serif`; const mw = g.measureText(text).width; if (mw > cw * 0.92) g.font = `700 ${Math.floor(size * cw * 0.92 / mw)}px "Barlow Semi Condensed", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, cw / 2, ch / 2); }, 1024, 256);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: t, transparent: true, depthWrite: false}));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.03, y); scene.add(m); labels.push(m); return m;
+};
+const sign = (text, x, y, z, bg = '#0f2a33', fg = '#eaf3f4', w = 2.2) => {
+  const t = tex((g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = fg; g.font = '700 150px "Barlow Semi Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, cw / 2, ch / 2 + 6); }, 512, 256);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map: t})); s.scale.set(w, w / 2, 1); s.position.set(x, y, z); scene.add(s); labels.push(s); return s;
+};
+const labels = [];
+
+// floor tape around an area
+const tapeMat = new THREE.MeshBasicMaterial({color: 0xf2c230});
+const tape = (x, y, w, h, mat = tapeMat, t = 0.1) => {
+  for (const [a, b, c, d] of [[x, y, w, t], [x, y + h - t, w, t], [x, y, t, h], [x + w - t, y, t, h]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(c, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(X(a + c / 2), 0.015, Z(b + d / 2)); scene.add(m);
+  }
+};
+const paint = (x, y, w, h, color, op) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({color, transparent: true, opacity: op, roughness: 0.9})); m.rotation.x = -Math.PI / 2; m.position.set(X(x + w / 2), 0.01, Z(y + h / 2)); m.receiveShadow = true; scene.add(m); };
+
+// high-bay lighting over the two halves of the floor
+const glowL = new THREE.PointLight(0xdff2ff, 0.5, 60); glowL.position.set(X(20), 9, Z(26)); scene.add(glowL);
+const glowR = new THREE.PointLight(0xdff2ff, 0.5, 60); glowR.position.set(X(56), 9, Z(24)); scene.add(glowR);
+// walls, cut away like a model: the north wall to door height so the docks and trailers show, low kerbs elsewhere
+const wallMat = M(0x3d4a50), doorMat = M(0x1b2529);
+const doors = L.areas.filter(a => a.type.endsWith('DOCK'));
+let cursor = 0;
+for (const d of doors.concat([{x_m: W, w_m: 0}])) {
+  const x0 = cursor, x1 = +d.x_m; if (x1 > x0) box(x1 - x0, 4.6, 0.3, wallMat, X((x0 + x1) / 2), 2.3, Z(0) - 0.15);
+  if (d.w_m) { box(+d.w_m, 1.2, 0.3, wallMat, X(+d.x_m + d.w_m / 2), 4.0, Z(0) - 0.15); box(+d.w_m, 3.4, 0.12, doorMat, X(+d.x_m + d.w_m / 2), 1.7, Z(0) - 0.2); cursor = +d.x_m + +d.w_m; }
+}
+box(0.3, 0.5, D, wallMat, X(0) - 0.15, 0.25, 0); box(0.3, 0.5, D, wallMat, X(W) + 0.15, 0.25, 0); box(W, 0.5, 0.3, wallMat, 0, 0.25, Z(D) + 0.15);
+for (let x = 0; x <= W; x += 12) for (const y of [0, D]) box(0.4, y ? 0.9 : 4.8, 0.4, M(0x56656c), X(x), y ? 0.45 : 2.4, Z(y));
+
+// trailers at three doors
+const trailer = (dx, colour) => {
+  const g = new THREE.Group(); const body = box(2.5, 2.9, 13.6, M(0xe9eef0), 0, 2.55, -6.8); g.add(body);
+  g.add(box(2.52, 0.35, 13.62, M(colour), 0, 1.7, -6.8));
+  const cab = box(2.5, 3.0, 2.6, M(0x26343a), 0, 1.9, -15.1); g.add(cab);
+  for (const z of [-2.5, -3.9, -12.2, -15.6]) for (const sx of [-1.1, 1.1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.35, 18), M(0x111619)); w.rotation.z = Math.PI / 2; w.position.set(sx, 0.5, z); w.castShadow = true; g.add(w); }
+  g.position.set(X(dx), 0, Z(0) - 0.6); scene.add(g);
+};
+trailer(5.5, 0x0f766e); trailer(56.5, 0xff8a4c); trailer(61.5, 0xff8a4c);
+
+// areas: tinted floor, tape, name decal
+const tint = {STAGING: 0x2b6fc0, QC: 0x5b7c99, PACKING: 0x5b7c99, DESPATCH_STAGING: 0xdf7330, RACKING: 0x2463b0, BULK: 0xad84e4, REPLENISHMENT: 0xf2c230, PICK: 0x149c84, RETURNS: 0x6b7fd6, QUARANTINE: 0xc2304a, HAZARDOUS: 0xff9f1c};
+for (const a of L.areas) {
+  const x = +a.x_m, y = +a.y_m, w = +a.w_m, h = +a.h_m;
+  if (a.type.endsWith('DOCK')) continue;
+  if (a.type === 'WALKWAY') { paint(x, y, w, h, 0x2f8f4e, 0.55); for (let i = x + 1; i < x + w - 1; i += 1.4) paint(i, y + 0.3, 0.5, h - 0.6, 0xeaf3f4, 0.35); continue; }
+  if (a.type === 'FORKLIFT_ROUTE') {
+    for (let i = x + 4; i < x + w - 3; i += 9) { const arrow = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0.5), new THREE.Vector2(1.8, 0.5), new THREE.Vector2(1.8, 1.1), new THREE.Vector2(3, 0), new THREE.Vector2(1.8, -1.1), new THREE.Vector2(1.8, -0.5), new THREE.Vector2(0, -0.5)])), new THREE.MeshBasicMaterial({color: 0xeaf3f4, transparent: true, opacity: 0.45})); arrow.rotation.x = -Math.PI / 2; arrow.rotation.z = a.restrictions.includes('westbound') ? Math.PI : 0; arrow.position.set(X(i), 0.02, Z(y + h / 2)); scene.add(arrow); }
+    continue;
+  }
+  paint(x, y, w, h, tint[a.type] || 0x31565f, a.type === 'RACKING' || a.type === 'PICK' ? 0.16 : 0.3);
+  tape(x, y, w, h);
+  const long = h > w * 2.5;
+  const dcl = decal(a.name, X(x + w / 2), Z(y + (long ? h / 2 : Math.min(2.2, h / 2))), long ? Math.min(h * 0.9, w * 0.9 * 4) : Math.min(w * 0.9, 14), long ? Math.min(h * 0.9, w * 0.9 * 4) / 4 : 3.4, 120);
+  if (long) dcl.rotation.z = Math.PI / 2;
+}
+// cages: quarantine and DG
+const mesh = (x, y, w, h, colour, hgt) => {
+  const g = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, h), new THREE.MeshBasicMaterial({color: colour, wireframe: true, transparent: true, opacity: 0.35}));
+  g.position.set(X(x + w / 2), hgt / 2, Z(y + h / 2)); scene.add(g);
+  for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) box(0.12, hgt, 0.12, M(colour), X(px), hgt / 2, Z(py));
+};
+for (const a of L.areas) { if (a.type === 'QUARANTINE') mesh(+a.x_m, +a.y_m, +a.w_m, +a.h_m, 0xc2304a, 2.6); if (a.type === 'HAZARDOUS') mesh(+a.x_m, +a.y_m, +a.w_m, +a.h_m, 0xff9f1c, 2.6); }
+// packing benches and the QC bench
+const pk = L.areas.find(a => a.code === 'PK');
+for (let i = 0; i < 4; i++) { box(2.0, 0.9, 0.9, M(0x9aa6ab), X(+pk.x_m + 1.3 + i * 2.4), 0.45, Z(+pk.y_m + 4.5)); box(0.5, 0.35, 0.05, M(0x0c1d23), X(+pk.x_m + 1.3 + i * 2.4), 1.25, Z(+pk.y_m + 4.2)); }
+
+// pickable slots: one invisible box per location, so a click finds its code
+const slots = []; const slotGeo = new THREE.BoxGeometry(1, 1, 1);
+const addSlot = (o) => { slots.push(o); };
+
+// goods on a slot
+const goods = {wrap: M(0xc9d6de), carton: M(0xb98a55), dg: M(0xb98a55), strap: M(0x2d6b52)};
+const palletMat = M(0x9c7a4f);
+const load = (kind, cx, y0, cz, w, d, h) => {
+  box(w, 0.14, d, palletMat, cx, y0 + 0.07, cz);
+  const b = box(w * 0.96, h, d * 0.96, goods[kind], cx, y0 + 0.14 + h / 2, cz);
+  if (kind === 'dg') { const t = tex((g, cw, ch) => { g.fillStyle = '#b98a55'; g.fillRect(0, 0, cw, ch); g.save(); g.translate(cw / 2, ch / 2); g.rotate(Math.PI / 4); g.fillStyle = '#fff'; g.fillRect(-46, -46, 92, 92); g.strokeStyle = '#111'; g.lineWidth = 6; g.strokeRect(-46, -46, 92, 92); g.restore(); g.fillStyle = '#111'; for (let i = 0; i < 7; i++) g.fillRect(cw / 2 - 24 + i * 7, ch / 2 - 30, 3, 26); g.font = '700 22px sans-serif'; g.textAlign = 'center'; g.fillText('9', cw / 2, ch / 2 + 38); }, 256, 256); b.material = new THREE.MeshStandardMaterial({map: t, roughness: 0.8}); }
+};
+
+// pallet racking and pick shelving, from racks.csv
+const upr = M(0x2463b0), beam = M(0xe8742a), shelfUp = M(0x149c84), shelf = M(0x6f858b);
+for (const r of L.racks) {
+  const x = +r.x_m, y = +r.y_m, dep = +r.depth_m, bw = +r.bay_width_m, bays = +r.bays, lev = +r.levels, pallet = r.location_type === 'PALLET_RACK';
+  const hgt = pallet ? 6.4 : 2.3, step = pallet ? 1.65 : 0.8, cx = X(x + dep / 2);
+  for (let b = 0; b <= bays; b++) {
+    for (const ox of [0.05, dep - 0.05]) box(0.09, hgt, 0.09, pallet ? upr : shelfUp, X(x + ox), hgt / 2, Z(y + b * bw));
+    if (pallet) { // the end frame: horizontals and diagonals between front and back uprights
+      for (let h = 0.3; h < hgt; h += 1.2) {
+        box(dep, 0.04, 0.04, upr, cx, h, Z(y + b * bw), false);
+        const br = new THREE.Mesh(new THREE.BoxGeometry(0.035, 1.35, 0.035), upr); br.position.set(cx, h + 0.6, Z(y + b * bw)); br.rotation.z = (h / 1.2) % 2 < 1 ? 0.7 : -0.7; scene.add(br);
+      }
+    } else box(dep, hgt, 0.02, M(0x0f3b35), cx, hgt / 2, Z(y + b * bw), false);
+  }
+  for (let l = 1; l <= lev; l++) {
+    const ly = pallet ? (l - 1) * step : 0.12 + (l - 1) * step;
+    if (pallet && l > 1) for (const ox of [0.05, dep - 0.05]) box(0.08, 0.14, bays * bw, beam, X(x + ox), ly, Z(y + bays * bw / 2), false);
+    if (!pallet) box(dep, 0.04, bays * bw, shelf, cx, ly, Z(y + bays * bw / 2), false);
+    for (let b = 0; b < bays; b++) {
+      const code = `WH01-${r.aisle}-${r.rack}-B${String(b + 1).padStart(2, '0')}-L${String(l).padStart(2, '0')}`;
+      const kept = KEPT[code], cz = Z(y + (b + 0.5) * bw), y0 = pallet ? ly + (l > 1 ? 0.07 : 0) : ly + 0.02;
+      const s = {code, kept, type: r.location_type, aisle: r.aisle, rack: r.rack, bay: b + 1, level: l, cx, cy: y0 + step / 2, cz, w: dep, h: step * 0.9, d: bw * 0.92};
+      addSlot(s);
+      const st = kept && STOCK[kept.code_kept];
+      if (st) st.forEach((it, i) => pallet
+        ? load(it[3], cx, y0, cz + (st.length > 1 ? (i ? 0.65 : -0.65) : 0), dep * 0.9, st.length > 1 ? 1.1 : 1.2, it[1] > 400 ? 1.25 : 1.0)
+        : load(it[3], cx, y0, cz, dep * 0.85, bw * 0.5, 0.45));
+    }
+  }
+  if (r.rack === 'R01') sign(r.aisle, X(x + dep + (pallet ? 1.7 : 1.0)), pallet ? 7.3 : 3.3, Z(y - 0.6), '#0f2a33', '#eaf3f4', pallet ? 2.4 : 1.6);
+}
+// floor locations: lanes, bulk bays, cages
+for (const f of L.floor) {
+  const x = +f.x_m, y = +f.y_m, w = +f.w_m, h = +f.h_m, kept = Object.values(KEPT).find(k => k.slot_it_occupies === f.code);
+  tape(x + 0.2, y + 0.2, w - 0.4, h - 0.4, new THREE.MeshBasicMaterial({color: 0xeaf3f4, transparent: true, opacity: 0.5}), 0.07);
+  decal(f.code.slice(5), X(x + w / 2), Z(y + h - 0.9), Math.min(w, 4), 1.0, 150, 'rgba(234,243,244,.6)');
+  const s = {code: f.code, kept, type: f.location_type, cx: X(x + w / 2), cy: 0.75, cz: Z(y + h / 2), w: w - 0.4, h: 1.5, d: h - 0.4};
+  addSlot(s);
+  const st = kept && STOCK[kept.code_kept];
+  if (st) st.forEach(it => { for (let i = 0; i < 2; i++) load(it[3], X(x + 1.2 + i * 1.5), 0, Z(y + 2), 1.2, 1.0, 1.0); });
+}
+
+// hit boxes and the hover/selection outline
+const hit = new THREE.InstancedMesh(slotGeo, new THREE.MeshBasicMaterial({visible: false}), slots.length);
+const mtx = new THREE.Matrix4();
+slots.forEach((s, i) => { mtx.compose(new THREE.Vector3(s.cx, s.cy, s.cz), new THREE.Quaternion(), new THREE.Vector3(s.w, s.h, s.d)); hit.setMatrixAt(i, mtx); });
+scene.add(hit);
+const outline = (c) => { const o = new THREE.LineSegments(new THREE.EdgesGeometry(slotGeo), new THREE.LineBasicMaterial({color: c})); o.visible = false; scene.add(o); return o; };
+const hov = outline(0x7ee8d8), sel = outline(0x2dd4bf);
+const glow = new THREE.Mesh(slotGeo, new THREE.MeshBasicMaterial({color: 0x2dd4bf, transparent: true, opacity: 0.18, depthWrite: false})); glow.visible = false; scene.add(glow);
+const place = (o, s) => { o.position.set(s.cx, s.cy, s.cz); o.scale.set(s.w + 0.04, s.h + 0.04, s.d + 0.04); o.visible = true; };
+
+const fmt = n => n.toLocaleString('en-AU');
+const show = (s) => {
+  const t = types[s.type] || {}, kept = s.kept, st = kept ? (STOCK[kept.code_kept] || []) : [];
+  const cap = kept ? ({'RECV-01': 2000, 'RECV-02': 2000, 'DISP-01': 5000}[kept.code_kept] || +t.capacity_units) : +t.capacity_units;
+  const held = st.reduce((n, it) => n + it[1], 0), pct = cap ? Math.min(100, held / cap * 100) : 0;
+  const short = kept ? kept.code_kept : (s.aisle ? `${s.aisle}-${String(s.bay).padStart(2, '0')}-${s.level}` : s.code.slice(5));
+  info.innerHTML = `<button class="close" type="button" aria-label="Close">×</button>
+    <h2>${esc(s.code)}</h2><span class="short">${esc(short)}</span>
+    <dl><dt>Type</dt><dd>${esc(t.name || s.type)}</dd>
+    ${s.aisle ? `<dt>Aisle, rack</dt><dd>${esc(s.aisle)}, ${esc(s.rack)}</dd><dt>Bay, level</dt><dd>${s.bay}, ${s.level}</dd>` : ''}
+    <dt>Capacity</dt><dd>${fmt(cap)} units</dd><dt>Max load</dt><dd>${fmt(+t.max_weight_kg)} kg, ${esc(t.max_volume_m3)} m³</dd>
+    <dt>Holds</dt><dd>${fmt(held)} units, ${fmt(cap - held)} free</dd></dl>
+    <div class="gauge" role="img" aria-label="${Math.round(pct)}% full"><span style="width:${pct}%"></span></div>
+    ${st.length ? `<ul>${st.map(it => `<li><b>${esc(it[0])}</b><span>${fmt(it[1])} ${esc(it[2])}${it[3] === 'dg' ? ' <span class="haz">UN3480</span>' : ''}</span></li>`).join('')}</ul>` : '<p class="hint">Empty. Free for putaway.</p>'}
+    ${kept ? `<p class="hint">Today's code ${esc(kept.code_kept)}, kept and mapped here.</p>` : ''}`;
+  info.hidden = false;
+  info.querySelector('.close').addEventListener('click', () => { info.hidden = true; sel.visible = glow.visible = false; });
+};
+
+// picking
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+const pick = (e) => { const r = renderer.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ptr, camera); const h = ray.intersectObject(hit)[0]; return h ? slots[h.instanceId] : null; };
+renderer.domElement.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const s = pick(e); if (s) place(hov, s); else hov.visible = false; renderer.domElement.classList.toggle('hover', !!s); });
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const s = pick(e); if (s && !agentHit(e)) { if (routeLine) { scene.remove(routeLine); routeLine = null; } place(sel, s); place(glow, s); show(s); } });
+
+// ---- the living layer: simulated forklifts and pickers (not live data)
+const agents = [];
+const routeMat = new THREE.LineDashedMaterial({color: 0x2dd4bf, dashSize: 0.8, gapSize: 0.5});
+let routeLine = null, selAgent = null;
+const legsOf = (pts) => { const out = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; out.push({a, b, len: Math.hypot(b.x - a.x, b.y - a.y)}); } return out; };
+const forklift = (colour) => {
+  const g = new THREE.Group(), y = M(colour), dark = M(0x1d272b);
+  const part = (w, h, d, m, x, py, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, py, z); o.castShadow = true; g.add(o); return o; };
+  part(1.1, 0.9, 1.6, y, 0, 0.75, -0.2); part(1.0, 0.5, 0.5, dark, 0, 0.9, -1.05);
+  for (const sx of [-0.5, 0.5]) { part(0.06, 2.1, 0.06, dark, sx, 2.0, -0.95 + 0.0); part(0.06, 1.0, 0.06, dark, sx, 1.7, 0.55); }
+  part(1.1, 0.06, 1.6, dark, 0, 2.25, -0.2);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), M(0xe0b090)); head.position.set(0, 1.55, -0.35); g.add(head);
+  for (const sx of [-0.55, 0.55]) for (const z of [-0.75, 0.35]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.2, 14), dark); w.rotation.z = Math.PI / 2; w.position.set(sx, 0.28, z); g.add(w); }
+  const mast = new THREE.Group(); g.add(mast);
+  for (const sx of [-0.35, 0.35]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.4, 0.08), dark); m.position.set(sx, 1.25, 0.75); mast.add(m); }
+  const forks = new THREE.Group(); mast.add(forks);
+  for (const sx of [-0.25, 0.25]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 1.1), M(0x9aa6ab)); f.position.set(sx, 0.1, 1.35); forks.add(f); }
+  scene.add(g); return {g, forks};
+};
+const person = (vest) => {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 1.0, 10), M(vest)); body.position.y = 1.05; body.castShadow = true; g.add(body);
+  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.6, 10), M(0x23313a)); legs.position.y = 0.3; g.add(legs);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), M(0xc99a78)); head.position.y = 1.72; g.add(head);
+  const cart = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.9), M(0x149c84)); cart.position.set(0, 0.6, 0.8); cart.castShadow = true; g.add(cart);
+  scene.add(g); return {g};
+};
+const agent = (o) => { const legs = legsOf(o.path.map(([x, y]) => new THREE.Vector2(x, y))); const a = Object.assign({legs, leg: 0, t: 0, wait: 0, total: legs.reduce((n, l) => n + l.len, 0)}, o); a.g.traverse(m => { m.userData.agent = a; }); agents.push(a); return a; };
+// FL-01 loops the one-way forklift route; FL-02 runs a putaway from goods-in lane 1 into A01; pickers walk B01 and B03
+const fl1 = forklift(0xf2c230), fl2 = forklift(0xff8a4c);
+agent({...fl1, id: 'FL-01', kind: 'Forklift', task: 'Patrolling the one-way loop: main aisle east, replenishment zone south, rear aisle west', speed: 2.4, loop: true,
+  path: [[8, 12], [46, 12], [46, 40.5], [1.5, 40.5], [1.5, 12]], stops: {}});
+agent({...fl2, id: 'FL-02', kind: 'Forklift', task: 'Putaway: HL-CRT-0002 from GI-01 (RECV-01) to A01-R01 bay 1 level 2 (A-01-02)', speed: 1.8,
+  path: [[5, 7.5], [5, 12], [5.8, 12], [5.8, 16.35], [5.8, 12], [5, 12]], stops: {3: {wait: 4, lift: 1.55, face: -Math.PI / 2}, 0: {wait: 3, lift: 0}}});
+const p1 = person(0xff8a4c), p2 = person(0xf2c230);
+agent({...p1, id: 'Picker jmartin', kind: 'Picker', task: 'Picking ORD-7001 in aisle B01, cart to packing', speed: 1.1, path: [[50.6, 15.2], [50.6, 29.6]], stops: {0: {wait: 2}, 1: {wait: 2}}});
+agent({...p2, id: 'Picker mlee', kind: 'Picker', task: 'Replenishment check, aisle B03', speed: 0.9, path: [[57.4, 29.6], [57.4, 15.2]], stops: {0: {wait: 3}, 1: {wait: 3}}});
+const stepAgent = (a, dt) => {
+  if (a.wait > 0) { a.wait -= dt; return; }
+  let l = a.legs[a.leg]; a.t += a.speed * dt;
+  while (a.t >= l.len) { a.t -= l.len; a.leg = (a.leg + 1) % a.legs.length; l = a.legs[a.leg]; const st = a.stops[a.leg]; if (st) { a.wait = st.wait; a.liftTo = st.lift ?? a.liftTo; a.faceTo = st.face; a.t = 0; break; } }
+  const k = l.len ? a.t / l.len : 0, x = l.a.x + (l.b.x - l.a.x) * k, y = l.a.y + (l.b.y - l.a.y) * k;
+  a.g.position.set(X(x), 0, Z(y));
+  const want = a.wait > 0 && a.faceTo !== undefined ? a.faceTo : Math.atan2(l.b.x - l.a.x, l.b.y - l.a.y);
+  let d = want - a.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); a.g.rotation.y += d * Math.min(1, dt * 6);
+  if (a.forks) { const tgt = a.wait > 0 ? (a.liftTo || 0) : 0; a.forks.position.y += (tgt - a.forks.position.y) * Math.min(1, dt * 2); }
+};
+const showAgent = (a) => {
+  if (routeLine) scene.remove(routeLine);
+  const pts = a.legs.map(l => new THREE.Vector3(X(l.a.x), 0.06, Z(l.a.y))); pts.push(pts[0].clone());
+  routeLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), routeMat); routeLine.computeLineDistances(); scene.add(routeLine);
+  selAgent = a; sel.visible = glow.visible = false;
+  info.innerHTML = `<button class="close" type="button" aria-label="Close">×</button><h2>${esc(a.id)}</h2><span class="short">${esc(a.kind)}</span>
+    <ul><li><span>${esc(a.task)}</span></li></ul><dl><dt>Route</dt><dd>${Math.round(a.total)} m, ${a.loop ? 'a loop' : 'there and back'}</dd><dt>Speed</dt><dd>${a.speed} m/s</dd></dl>
+    <p class="hint">Simulated for the layout review, not a live task. Its route is dashed on the floor.</p>`;
+  info.hidden = false;
+  info.querySelector('.close').addEventListener('click', () => { info.hidden = true; if (routeLine) scene.remove(routeLine); routeLine = null; selAgent = null; });
+};
+const agentHit = (e) => { const r = renderer.domElement.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ptr, camera); const h = ray.intersectObjects(agents.map(a => a.g), true)[0]; return h ? h.object.userData.agent : null; };
+renderer.domElement.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const a = agentHit(e); if (a) { e.stopImmediatePropagation(); showAgent(a); } }, true);
+
+// camera presets
+const V = {
+  overview: [[42, 46, 52], [0, 0, 2]],
+  racking: [[X(10), 9, Z(44)], [X(14), 2, Z(24)]],
+  pick: [[X(70), 6, Z(36)], [X(55), 1, Z(22)]],
+  docks: [[X(36), 34, Z(40)], [X(36), 0, Z(3)]],
+  top: [[0, 88, 0.1], [0, 0, 0]],
+};
+let anim = null;
+const go = (k) => { const [p, t] = V[k]; anim = {p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(...p), t1: new THREE.Vector3(...t), s: performance.now()};
+  document.querySelectorAll('.views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k)); };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.querySelectorAll('.views button').forEach(b => b.addEventListener('click', () => go(b.dataset.v)));
+camera.position.set(...V.overview[0]); controls.target.set(...V.overview[1]);
+const lab = document.getElementById('labels');
+lab.addEventListener('click', () => { const on = lab.getAttribute('aria-pressed') !== 'true'; lab.setAttribute('aria-pressed', on); lab.textContent = on ? 'Labels on' : 'Labels off'; labels.forEach(l => l.visible = on); });
+
+const size = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+const ro = new ResizeObserver(size); ro.observe(stage); size();
+let last = performance.now();
+const tick = (now) => {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!reduce) agents.forEach(a => stepAgent(a, dt));
+  if (anim) { const k = reduce ? 1 : Math.min(1, (now - anim.s) / 900), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    camera.position.lerpVectors(anim.p0, anim.p1, e); controls.target.lerpVectors(anim.t0, anim.t1, e); if (k === 1) anim = null; }
+  controls.update(); renderer.render(scene, camera); requestAnimationFrame(tick);
+};
+document.getElementById('load').remove();
+requestAnimationFrame(tick);
+window.__ready = true;
+});
+}
+</script>
+</body>
+</html>

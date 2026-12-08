@@ -1,0 +1,21 @@
+code,name,type,x_m,y_m,w_m,h_m,restrictions
+DR01,Receiving door 1,RECEIVING_DOCK,4,0,3,1,
+DR02,Receiving door 2,RECEIVING_DOCK,9,0,3,1,
+DR03,Receiving door 3,RECEIVING_DOCK,14,0,3,1,
+DR04,Despatch door 4,DESPATCH_DOCK,55,0,3,1,
+DR05,Despatch door 5,DESPATCH_DOCK,60,0,3,1,
+DR06,Despatch door 6,DESPATCH_DOCK,65,0,3,1,
+GI,Goods-in staging,STAGING,2,1.5,22,8,
+QC,Quality control,QC,25,1.5,8,8,
+PK,Packing stations,PACKING,34,1.5,10,8,
+DS,Despatch marshalling,DESPATCH_STAGING,46,1.5,24,8,
+XA,Main forklift aisle,FORKLIFT_ROUTE,2,10,68,4,two-way
+RA,Pallet racking,RACKING,2,14,26,24,
+BK,Floor bulk,BULK,29,14,15,24,
+RP,Replenishment drop zone,REPLENISHMENT,45,14,2,24,bulk to pick-face hand-off
+PF,Pick faces,PICK,48,14,22,18,pedestrian picking
+RT,Returns,RETURNS,48,33,8,13,
+QU,Quarantine,QUARANTINE,57,33,6,13,blocked stock only
+DG,DG store,HAZARDOUS,64,33,6,13,segregated; class 9 only
+RR,Rear forklift aisle,FORKLIFT_ROUTE,2,39,45,3,"one-way, westbound"
+WW,Pedestrian walkway,WALKWAY,2,43,45,2.5,no forklifts

@@ -1,0 +1,2 @@
+code,name,width_m,depth_m,code_template,data_source
+WH01,Harbourline Sydney DC,72,48,{wh}-{aisle}-{rack}-{bay}-{level},"LAB - drafted 2026-12-08, not measured"

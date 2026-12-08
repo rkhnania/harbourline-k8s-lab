@@ -1,0 +1,10 @@
+code_kept,area,aisle,rack,bay,level,slot_it_occupies,note
+RECV-01,GI,,,,,WH01-GI-01,kept: lane 1 of goods-in
+RECV-02,GI,,,,,WH01-GI-02,kept: lane 2 of goods-in
+A-01-01,RA,A01,R01,01,01,WH01-A01-R01-B01-L01,"bulk, aisle A01 west rack, bay 1, floor level"
+A-01-02,RA,A01,R01,01,02,WH01-A01-R01-B01-L02,"bulk, bay 1, level 2"
+A-02-01,RA,A01,R01,02,01,WH01-A01-R01-B02-L01,"bulk, bay 2, floor level"
+B-01-01,PF,B01,R01,01,01,WH01-B01-R01-B01-L01,pick face
+B-01-02,PF,B01,R01,01,02,WH01-B01-R01-B01-L02,pick face
+B-02-01,PF,B01,R01,02,01,WH01-B01-R01-B02-L01,pick face
+DISP-01,DS,,,,,WH01-DS-01,kept: despatch lane 1

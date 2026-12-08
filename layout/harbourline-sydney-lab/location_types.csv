@@ -1,0 +1,10 @@
+code,name,capacity_units,max_weight_kg,max_volume_m3,storable,pickable,notes
+PALLET_RACK,Pallet rack position,800,1000,1.7,1,0,1 pallet 1.2 x 1.0 x 1.4 m
+FLOOR_BULK,Floor block-stack bay,3200,4000,6.7,1,0,"4 pallets, 2 high"
+PICK_SHELF,Pick-face shelf bin,200,150,0.6,1,1,hand-pick height
+DOCK_LANE,Staging lane,2000,8000,13.4,1,0,8 pallets on the floor
+DESPATCH_LANE,Despatch lane,5000,8000,13.4,1,0,marshalled orders
+QC_BAY,Inspection bay,400,1000,1.7,1,0,held for checks
+RETURNS_BAY,Returns bay,400,1000,1.7,1,0,awaiting disposition
+QUARANTINE_BAY,Quarantine bay,400,1000,1.7,1,0,blocked stock only
+DG_BAY,Dangerous goods bay,400,1000,1.7,1,0,segregated; class 9 (e.g. UN3480) allowed
