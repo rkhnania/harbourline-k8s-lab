@@ -38,7 +38,16 @@ views.map = {
     return { stock, locs, layout };
   },
   paint(d) {
+    const slots = d.layout.racks.reduce((n, r) => n + r.bays * r.levels, 0) + d.layout.floor.length;
     const live = d.locs.length, held = new Set(d.stock.lines.filter(l => l.qty > 0).map(l => l.location)).size;
+    // Planned = drawn from the layout but not (yet) a location in Core.
+    const codes = new Set(d.locs.map(l => l.code)), kept = new Set(d.layout.existing.map(e => e.slot_it_occupies));
+    const pad = n => String(n).padStart(2, "0");
+    let inCore = 0;
+    for (const r of d.layout.racks) for (let b = 1; b <= r.bays; b++) for (let l = 1; l <= r.levels; l++) {
+      const f = `WH01-${r.aisle}-${r.rack}-B${pad(b)}-L${pad(l)}`; if (codes.has(f) || kept.has(f)) inCore++; }
+    for (const f of d.layout.floor) if (codes.has(f.code) || kept.has(f.code)) inCore++;
+    const planned = slots - inCore;
     return `<section class="map-wrap">
       <div class="map-stage" id="map-stage">
         <div class="map-msg" id="map-msg">Loading the building…</div>
@@ -57,8 +66,8 @@ views.map = {
         <li><i class="k-full"></i>Full</li>
         <li><i class="k-plan"></i>Planned, not yet in Plimsoll</li>
       </ul>
-      <p class="map-note">${fmt(live)} live locations, ${fmt(held)} holding stock, coloured from Core on every refresh.
-        The other ${fmt(469 - live)} come from the approved lab layout and go live when it is imported. Click any bay.</p>
+      <p class="map-note">${fmt(live)} live locations, ${fmt(held)} holding stock, coloured from Core on every refresh.${planned ? `
+        ${fmt(planned)} more are planned in the layout and not yet in Plimsoll: QC, returns, quarantine and the dangerous-goods store wait for stock status, so nothing can be picked from them by mistake.` : ""} Click any bay.</p>
     </section>`;
   },
   after(d) {
@@ -178,7 +187,7 @@ function buildMap(L) {
       if (!pallet) box(dep, 0.04, bays * bw, shelf, cx, ly, Z(y + bays * bw / 2), false);
       for (let b = 0; b < bays; b++) {
         const full = `WH01-${r.aisle}-${r.rack}-B${String(b + 1).padStart(2, "0")}-L${String(l).padStart(2, "0")}`;
-        slots.push({ full, code: kept[full] || null, type: r.location_type, short: `${r.aisle}-${String(b + 1).padStart(2, "0")}-${l}`, aisle: r.aisle, rack: r.rack, bay: b + 1, level: l,
+        slots.push({ full, code: kept[full] || full, type: r.location_type, short: `${r.aisle}-${String(b + 1).padStart(2, "0")}-${l}`, aisle: r.aisle, rack: r.rack, bay: b + 1, level: l,
           cx, cy: (pallet ? ly + (l > 1 ? 0.07 : 0) : ly + 0.02) + step * 0.45, cz: Z(y + (b + 0.5) * bw), w: dep * 0.9, h: step * 0.82, d: bw * 0.9 });
       }
     }
@@ -189,7 +198,7 @@ function buildMap(L) {
     const x = +f.x_m, y = +f.y_m, w = +f.w_m, h = +f.h_m;
     tape(x + 0.2, y + 0.2, w - 0.4, h - 0.4, laneM, 0.07);
     decal(f.code.slice(5), X(x + w / 2), Z(y + h - 0.9), Math.min(w, 4), 1.0, "rgba(234,243,244,.6)");
-    slots.push({ full: f.code, code: kept[f.code] || null, type: f.location_type, short: f.code.slice(5), cx: X(x + w / 2), cy: 0.6, cz: Z(y + h / 2), w: w - 0.5, h: 1.2, d: h - 0.5 });
+    slots.push({ full: f.code, code: kept[f.code] || f.code, type: f.location_type, short: f.code.slice(5), cx: X(x + w / 2), cy: 0.6, cz: Z(y + h / 2), w: w - 0.5, h: 1.2, d: h - 0.5 });
   }
 
   // one instanced box per slot: its colour is its state; it is also what a click hits
@@ -226,7 +235,7 @@ function buildMap(L) {
         ${v.lines.length ? `<ul>${v.lines.map(l => `<li><span class="sku">${esc(l.sku)}</span><b>${fmt(l.qty)}</b></li>`).join("")}</ul>` : `<p class="hint">Empty. Free for putaway.</p>`}
         <button type="button" class="btn btn-secondary btn-sm" data-mapstock="${esc(v.code)}">${ic("stock")}Show in Stock</button>`;
     })() : `<dl>${where}<dt>Type</dt><dd>${esc(t.name || s.type)}</dd><dt>Planned capacity</dt><dd>${fmt(+t.capacity_units)} units</dd></dl>
-        <p class="hint">Planned in the approved layout. It becomes a live location when the layout is imported into Plimsoll.</p>`;
+        <p class="hint">Planned in the approved layout, not yet a location in Plimsoll. Hold areas (QC, returns, quarantine, dangerous goods) go live with stock status, so nothing is picked from them by mistake.</p>`;
     el.innerHTML = `<button type="button" class="icon-btn map-x" aria-label="Close">${ic("x")}</button>
       <h2>${esc(v ? v.code : s.short)}</h2><p class="sub">${esc(s.full)}${v && v.code !== s.full ? " · today's code kept" : ""}</p>${body}`;
     el.hidden = false;

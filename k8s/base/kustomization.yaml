@@ -23,6 +23,7 @@ configMapGenerator:
       - sql/migrations/002_idempotency_keys.sql
       - sql/migrations/003_location_capacity.sql
       - sql/migrations/004_pick_face_one_sku.sql
+      - sql/migrations/005_warehouse_layout.sql
 
 generatorOptions:
   # A stable name, because db-init-job.yaml references it directly. The usual

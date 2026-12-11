@@ -110,6 +110,17 @@ echo "$err" | grep -q "location_capacity\|is full" && ok "overfilling a location
 err=$(q -c "INSERT INTO stock VALUES ('HL-CRT-0002', 'B-01-01', 1);" 2>&1) || true
 echo "$err" | grep -q "pick_face_one_sku\|cannot go there" && ok "a second SKU on a pick face is refused (pick_face_one_sku)" || bad "pick face took a second SKU: $err"
 
+# 6d. Migration 005: the approved layout became locations (11 Dec 2026). On
+# this operated warehouse 005 ran BEFORE the seed; the cluster runs it after a
+# seed has already created today's nine. Both orders must give one row per
+# slot: a kept code is never duplicated under its full code.
+[ "$(q -c "SELECT count(*) FROM locations WHERE full_code IS NOT NULL;")" = "462" ] && ok "layout created 462 locations" || bad "layout locations: $(q -c "SELECT count(*) FROM locations WHERE full_code IS NOT NULL;")"
+[ "$(q -c "SELECT full_code FROM locations WHERE code = 'A-01-02';")" = "WH01-A01-R01-B01-L02" ] && ok "today's A-01-02 kept, mapped to WH01-A01-R01-B01-L02" || bad "A-01-02 not mapped"
+[ "$(q -c "SELECT count(*) FROM locations WHERE code = 'WH01-A01-R01-B01-L02';")" = "0" ] && ok "a kept slot is not created twice" || bad "kept slot duplicated under its full code"
+[ "$(q -c "SELECT count(*) FROM locations WHERE area IN ('QC','RT','QU','DG');")" = "0" ] && ok "QC, returns, quarantine and DG not yet pickable locations" || bad "a hold area became a location"
+err=$(q -c "INSERT INTO stock VALUES ('HL-CRT-0002', 'WH01-A02-R01-B06-L04', 801);" 2>&1) || true
+echo "$err" | grep -q "location_capacity\|is full" && ok "a new rack position has its type's capacity (800)" || bad "new location capacity not enforced: $err"
+
 # 7. Every migration is shipped to the cluster.
 for f in "$mig"/*.sql; do
   b=$(basename "$f")

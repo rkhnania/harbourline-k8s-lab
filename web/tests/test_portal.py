@@ -290,8 +290,10 @@ async def putaway_suite(b):
     await page.locator('[data-action="receive"]').first.click(); await page.wait_for_selector("#putaway .pa-chip")
     chips = [" ".join(c.split()) for c in await page.locator("#putaway li:first-child .pa-chip").all_inner_texts()]
     # 300 cartons: pick face B-01-02 has room for 80, bulk A-01-02 (holds this SKU) 200,
-    # then the roomiest bulk WITHOUT dangerous goods - A-01-01, not A-02-01 (lithium cells).
-    ok(chips == ["B-01-02 ×80 pick face", "A-01-02 ×200 with this SKU", "A-01-01 ×20 bulk"], f"putaway: face, then bulk with the SKU, then roomiest safe bulk ({chips})")
+    # then the roomiest bulk WITHOUT dangerous goods. Since the layout import
+    # (migration 005) that is a floor bulk bay (3,200 units), never A-02-01
+    # with its lithium cells.
+    ok(chips == ["B-01-02 ×80 pick face", "A-01-02 ×200 with this SKU", "WH01-BLK-01 ×20 bulk"], f"putaway: face, then bulk with the SKU, then roomiest safe bulk ({chips})")
     await page.click('#putaway [data-action="move"]'); await page.wait_for_selector("dialog#modal[open]")
     ok(await page.input_value('dialog#modal select[name="to"]') == "B-01-02" and await page.input_value('dialog#modal input[name="qty"]') == "80",
        "putaway: Put away opens the move with the first suggestion")

@@ -77,7 +77,10 @@ views.overview = {
       const strays = held.slice(1);
       return { code: l.code, cap: l.capacity, qty, sku, strays, mixed: strays.length > 0, src: sku ? bulkFor(sku) : null,
                p: pct(qty, l.capacity), raw: l.capacity ? (qty / l.capacity) * 100 : 0 };
-    }).sort((a, b) => (b.raw > 100) - (a.raw > 100) || b.mixed - a.mixed || a.p - b.p);   // overfilled, mixed, then emptiest
+    // A face is a pick location that holds (or held) a SKU. Since the layout
+    // import (migration 005) most pick bays are empty and unassigned: free
+    // space, not a face running low - listing them would bury the real ones.
+    }).filter(f => f.sku).sort((a, b) => (b.raw > 100) - (a.raw > 100) || b.mixed - a.mixed || a.p - b.p);   // overfilled, mixed, then emptiest
     const lowCount = faces.filter(f => f.p <= 10).length;
     const lowRows = faces.slice(0, 4).map(f => {
       const state = f.qty === 0 ? { label: "Empty", tone: "bad" } : f.raw > 100 ? { label: `${Math.round(f.raw)}% · over capacity`, tone: "bad" }

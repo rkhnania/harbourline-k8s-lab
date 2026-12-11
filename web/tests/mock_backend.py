@@ -18,6 +18,26 @@ SKUS = [
 LOCS = [{"code":c,"zone":z,"capacity":cap} for c,z,cap in [
  ("RECV-01","RECV",2000),("RECV-02","RECV",2000),("A-01-01","BULK",800),("A-01-02","BULK",800),
  ("A-02-01","BULK",800),("B-01-01","PICK",200),("B-01-02","PICK",200),("B-02-01","PICK",200),("DISP-01","DISP",5000)]]
+# The layout import (migration 005, 11 Dec 2026): every rack bay and floor lane
+# in the approved layout is a location, as in Core - except slots today's codes
+# already hold, and the hold areas (QC, returns, quarantine, DG) that wait for
+# stock status. Same rules as the migration, read from the same layout file.
+def _layout_locs():
+    import json, os
+    L = json.load(open(os.path.join(sys.argv[1] if len(sys.argv) > 1 else ".", "data", "layout.json")))
+    cap = {t["code"]: int(t["capacity_units"]) for t in L["types"]}
+    zone = {"PALLET_RACK": "BULK", "FLOOR_BULK": "BULK", "PICK_SHELF": "PICK", "DOCK_LANE": "RECV", "DESPATCH_LANE": "DISP"}
+    kept = {e["slot_it_occupies"] for e in L["existing"]}
+    out = []
+    for r in L["racks"]:
+        for b in range(1, int(r["bays"]) + 1):
+            for l in range(1, int(r["levels"]) + 1):
+                c = f"WH01-{r['aisle']}-{r['rack']}-B{b:02d}-L{l:02d}"
+                if c not in kept: out.append({"code": c, "zone": zone[r["location_type"]], "capacity": cap[r["location_type"]]})
+    for f in L["floor"]:
+        if f["code"] not in kept and f["location_type"] in zone: out.append({"code": f["code"], "zone": zone[f["location_type"]], "capacity": cap[f["location_type"]]})
+    return out
+LOCS += _layout_locs()
 ZONE = {l["code"]:l["zone"] for l in LOCS}
 S = {}
 def reset():

@@ -62,7 +62,9 @@ async function doMove(btn) {
   const want = btn.dataset.default ? Number(btn.dataset.default) : avail;
   const qty0 = Math.max(1, Math.min(want, avail, to ? free(to) || avail : avail));
   const groups = Object.keys(ZONES).map(z => {
-    const opts = locs.filter(l => l.zone === z && l.code !== loc).map(l => { const f = free(l.code), other = faceFor(l.code);
+    // Since the layout import there are hundreds per zone: where this SKU
+    // already is comes first, then the rest in code order.
+    const opts = locs.filter(l => l.zone === z && l.code !== loc).sort((a, b) => (held[b.code] ? 1 : 0) - (held[a.code] ? 1 : 0) || a.code.localeCompare(b.code)).map(l => { const f = free(l.code), other = faceFor(l.code);
       return `<option value="${esc(l.code)}" data-free="${f}"${l.code === to ? " selected" : ""}${f && !other ? "" : " disabled"}>${esc(l.code)} — ${other ? `pick face for ${esc(other)}` : f ? `room for ${fmt(f)}` : "full"}${held[l.code] ? ` · holds ${fmt(held[l.code])} of this` : ""}</option>`; }).join("");
     return opts ? `<optgroup label="${esc(ZONES[z].name)}">${opts}</optgroup>` : "";
   }).join("");
