@@ -32,6 +32,8 @@ COPY fonts/ /usr/share/nginx/html/fonts/
 # scripts/layout-json.py, and three.js r128 self-hosted (MIT, vendor/three/LICENSE).
 COPY data/ /usr/share/nginx/html/data/
 COPY vendor/ /usr/share/nginx/html/vendor/
+# The front page's still picture, shown where WebGL is unavailable (landing.css).
+COPY img/ /usr/share/nginx/html/img/
 
 # The base image nginxinc/nginx-unprivileged already runs as uid 101 - this
 # makes it explicit. Trivy DS-0002 reads only THIS Dockerfile and cannot see

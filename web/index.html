@@ -25,6 +25,7 @@
   Every colour below is a token derived from it.
 -->
 <link rel="stylesheet" href="css/portal.css">
+<link rel="stylesheet" href="css/landing.css">
 <script src="js/theme.js"></script>
 </head>
 <body>
@@ -71,15 +72,62 @@
   </div>
 </dialog>
 
-<div id="gate" class="gate" hidden>
-  <section class="gate-card" aria-labelledby="gate-title">
-    <span class="mark" data-logo></span>
-    <p class="gate-prod">Harbourline Logistics · Plimsoll WMS</p>
-    <h1 id="gate-title">Sign in to the warehouse</h1>
-    <p class="gate-msg" id="gate-msg">Stock, orders and the ledger open once you sign in. Every movement you make is recorded against your account.</p>
-    <button class="btn btn-primary gate-btn" type="button" data-action="signin"><svg class="ic" aria-hidden="true"><use href="#i-user"></use></svg><span>Sign in</span></button>
-    <p class="gate-foot">Single sign-on by Keycloak</p>
+<!-- The front page (11 Dec 2026). What anyone sees before signing in: the
+     product, the building, and one way in. It replaces the sign-in card and
+     keeps its ids (#gate, .gate-btn, #gate-msg), so the sign-in, session-end
+     and sign-out flows are unchanged. No API calls happen while it is up; the
+     3D picture is drawn from the layout file alone (js/landing.js). -->
+<div id="gate" class="gate landing" hidden>
+  <header class="ld-top">
+    <a class="ld-brand" href="./" aria-label="Plimsoll WMS home"><span class="mark sm" data-logo></span><span><b>Plimsoll</b> <span>WMS</span></span></a>
+    <span class="ld-org">Harbourline Logistics</span>
+    <button class="btn btn-secondary btn-sm" type="button" data-action="signin">Sign in</button>
+  </header>
+
+  <section class="ld-hero" id="top" aria-labelledby="gate-title">
+    <div class="ld-copy">
+      <h1 id="gate-title">Load to the line. Never past it.</h1>
+      <p class="ld-lead">Plimsoll runs the Harbourline Sydney warehouse: receiving, putaway, picking and dispatch. Every bay is on a live 3D map, and every movement is on the ledger.</p>
+      <div class="ld-cta">
+        <button class="btn btn-primary gate-btn" type="button" data-action="signin"><svg class="ic" aria-hidden="true"><use href="#i-user"></use></svg><span>Sign in to the warehouse</span></button>
+        <button type="button" class="ld-more" data-scroll="how">How it works</button>
+      </div>
+      <p class="gate-msg" id="gate-msg">Stock, orders and the ledger open once you sign in. Every movement you make is recorded against your account.</p>
+      <p class="gate-foot">Single sign-on by Keycloak</p>
+    </div>
+    <figure class="ld-stage" id="hero-stage">
+      <figcaption>The Harbourline Sydney DC: pallet racking, pick faces, floor bulk and six docks, drawn from the approved layout.</figcaption>
+    </figure>
   </section>
+
+  <section class="ld-band" id="how" aria-labelledby="ld-what">
+    <h2 id="ld-what">Built around the warehouse floor</h2>
+    <div class="ld-grid">
+      <article><span class="ld-ic"><svg class="ic" aria-hidden="true"><use href="#i-map"></use></svg></span><h3>A live map of every bay</h3>
+        <p>Click a rack to see what it holds and how much room is left. The colours come from the stock records, not a drawing.</p></article>
+      <article><span class="ld-ic"><svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg></span><h3>Rules the database enforces</h3>
+        <p>A location can't be filled past its capacity, and a pick face holds one SKU. A refused move says why, in the warehouse's own terms.</p></article>
+      <article><span class="ld-ic"><svg class="ic" aria-hidden="true"><use href="#i-audit"></use></svg></span><h3>A ledger that balances</h3>
+        <p>Every receipt, move, pick and dispatch is written with who did it. The audit rebuilds stock from the ledger and flags any difference.</p></article>
+      <article><span class="ld-ic"><svg class="ic" aria-hidden="true"><use href="#i-pick"></use></svg></span><h3>Scanners and the Portal, one system</h3>
+        <p>Operators scan on the floor through Deck and supervisors work in the Portal. Both use the same sign-in and the same roles.</p></article>
+    </div>
+  </section>
+
+  <section class="ld-band ld-flow" aria-labelledby="ld-flow-t">
+    <h2 id="ld-flow-t">From dock to dock</h2>
+    <ol>
+      <li><b>Receive</b><span>Inbound loads land in a goods-in lane, counted against the receipt.</span></li>
+      <li><b>Put away</b><span>Plimsoll suggests bays with room, keeps a SKU together and keeps dangerous goods apart.</span></li>
+      <li><b>Pick</b><span>Each order line is picked from its pick face first, then from bulk, oldest order first.</span></li>
+      <li><b>Dispatch</b><span>Picked orders wait in the marshalling lane and leave as a shipment.</span></li>
+    </ol>
+  </section>
+
+  <footer class="ld-foot">
+    <span>Harbourline Logistics · Plimsoll WMS</span>
+    <span>Lab environment: the layout and stock are lab data.</span>
+  </footer>
 </div>
 
 <div class="app">
@@ -161,6 +209,7 @@
 <script defer src="js/views/ledger.js"></script>
 <script defer src="js/views/audit.js"></script>
 <script defer src="js/views/map.js"></script>
+<script defer src="js/landing.js"></script>
 <script defer src="js/charts.js"></script>
 <script defer src="js/ledger-tools.js"></script>
 <script defer src="js/sku-panel.js"></script>

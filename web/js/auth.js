@@ -165,6 +165,7 @@ const gate = {
     $("#view").innerHTML = "";                 // nothing from the last session stays on screen
     if ($("#modal").open) $("#modal").close();
     $("#gate .gate-btn").focus();
+    if (typeof landing !== "undefined") landing.resume();   // the front page's 3D picture (js/landing.js)
   },
 };
 const SESSION_ENDED = "Your session has ended. Sign in again to carry on - nothing you saved is lost.";

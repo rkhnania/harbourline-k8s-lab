@@ -100,7 +100,12 @@ function liveByCode(d) {
   return by;
 }
 
-function buildMap(L) {
+// opts (the signed-out landing page reuses this scene):
+//   active()  - while it returns true the scene draws; default: the Map view is open
+//   auto      - slow auto-orbit, no zoom or pan, no clicks: a picture, not a tool
+//   view      - starting camera preset
+function buildMap(L, opts = {}) {
+  const active = opts.active || (() => current === "map");
   const T = window.THREE, W = +L.warehouse.width_m, D = +L.warehouse.depth_m;
   const X = x => x - W / 2, Z = y => y - D / 2;
   const types = Object.fromEntries(L.types.map(t => [t.code, t]));
@@ -114,6 +119,7 @@ function buildMap(L) {
   const camera = new T.PerspectiveCamera(42, 1, 0.5, 400);
   const controls = new T.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 6; controls.maxDistance = 140;
+  if (opts.auto) { controls.autoRotate = !matchMedia("(prefers-reduced-motion: reduce)").matches; controls.autoRotateSpeed = 0.45; controls.enableZoom = false; controls.enablePan = false; }
   scene.add(new T.HemisphereLight(0xd6ecff, 0x16262c, 0.62));
   const sun = new T.DirectionalLight(0xfff4e6, 0.75); sun.position.set(-30, 60, 40); sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 40, bottom: -40, far: 160 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
@@ -244,21 +250,21 @@ function buildMap(L) {
   // picking, camera presets, the frame loop
   const ray = new T.Raycaster(), ptr = new T.Vector2(), cvs = renderer.domElement;
   const hit = e => { const r = cvs.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ptr, camera); const h = ray.intersectObject(cells)[0]; return h ? slots[h.instanceId] : null; };
-  cvs.addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; const s = hit(e); if (s) place(hov, s); else hov.visible = false; cvs.style.cursor = s ? "pointer" : "grab"; });
+  cvs.addEventListener("pointermove", e => { if (e.pointerType !== "mouse" || opts.auto) return; const s = hit(e); if (s) place(hov, s); else hov.visible = false; cvs.style.cursor = s ? "pointer" : "grab"; });
   let down = null;
   cvs.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
-  cvs.addEventListener("pointerup", e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const s = hit(e); if (s) show(s); } });
-  const V = { overview: [[42, 46, 52], [0, 0, 2]], racking: [[X(10), 9, Z(44)], [X(14), 2, Z(24)]], pick: [[X(70), 6, Z(36)], [X(55), 1, Z(22)]], docks: [[X(36), 34, Z(40)], [X(36), 0, Z(3)]], top: [[0, 88, 0.1], [0, 0, 0]] };
+  if (!opts.auto) cvs.addEventListener("pointerup", e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) { const s = hit(e); if (s) show(s); } });
+  const V = { overview: [[42, 46, 52], [0, 0, 2]], racking: [[X(10), 9, Z(44)], [X(14), 2, Z(24)]], pick: [[X(70), 6, Z(36)], [X(55), 1, Z(22)]], docks: [[X(36), 34, Z(40)], [X(36), 0, Z(3)]], top: [[0, 88, 0.1], [0, 0, 0]], hero: [[34, 26, 40], [-2, 0, 1]] };
   let anim = null;
   const go = (k, now) => { const [p, t] = V[k] || V.overview; if (now) { camera.position.set(...p); controls.target.set(...t); return; }
     anim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: new T.Vector3(...p), t1: new T.Vector3(...t), s: performance.now() }; };
-  go(ui.mapView || "overview", true);
+  go(opts.view || ui.mapView || "overview", true);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let running = false;
   const size = () => { const h = cvs.parentElement; if (!h) return; renderer.setSize(h.clientWidth, h.clientHeight, false); camera.aspect = h.clientWidth / Math.max(1, h.clientHeight); camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(size);
   const tick = now => {
-    if (current !== "map" || !cvs.isConnected) { running = false; return; }   // paused off the Map view
+    if (!active() || !cvs.isConnected) { running = false; return; }   // paused when not on screen
     if (anim) { const k = reduce ? 1 : Math.min(1, (now - anim.s) / 900), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
       camera.position.lerpVectors(anim.p0, anim.p1, e); controls.target.lerpVectors(anim.t0, anim.t1, e); if (k === 1) anim = null; }
     controls.update(); renderer.render(scene, camera); requestAnimationFrame(tick);

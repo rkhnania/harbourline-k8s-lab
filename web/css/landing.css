@@ -1,0 +1,68 @@
+/* Plimsoll - the front page (11 Dec 2026), shown to anyone signed out.
+
+   One composition: the promise on the left in large condensed type, the real
+   building on the right as the picture, slowly turning. Below it, what the
+   product does and the dock-to-dock flow, set on rules rather than in cards.
+   Uses the Portal's tokens (portal.css), so it follows the light/dark choice;
+   the picture's stage stays dark in both, like a lit building at night. */
+
+/* place-items:normal undoes the sign-in card's centring: Chrome now applies
+   justify-items to block layout, which shrank every band to its content. */
+.gate.landing{display:block;place-items:normal;padding:0;min-height:100vh;min-height:100dvh;color:var(--ink);
+  background:radial-gradient(70% 60% at 78% 18%,var(--glow),transparent 70%),var(--bg)}
+.landing .ld-top,.landing .ld-hero,.landing .ld-band,.landing .ld-foot{max-width:1320px;margin-inline:auto;padding-inline:clamp(16px,4vw,48px)}
+
+/* top bar */
+.ld-top{display:flex;align-items:center;gap:16px;padding-block:20px}
+.ld-brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font:600 20px/1 var(--display);letter-spacing:.01em}
+.ld-brand span span{color:var(--muted);font-weight:600}
+.ld-brand:focus-visible{outline:none;box-shadow:var(--ring);border-radius:var(--r-sm)}
+.ld-org{color:var(--muted);font-size:15px}
+.ld-top .btn{margin-left:auto}
+
+/* hero: the promise and the building */
+.ld-hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center;padding-block:clamp(16px,4vw,48px) clamp(32px,5vw,72px)}
+.ld-copy{display:grid;gap:18px;align-content:center}
+.ld-hero h1{margin:0;font:700 clamp(44px,5.6vw,80px)/1 var(--display);letter-spacing:-.01em;text-wrap:balance;color:var(--ink)}
+.ld-lead{margin:0;font-size:clamp(17px,1.5vw,20px);line-height:1.5;color:var(--ink-2);max-width:46ch}
+.ld-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:6px}
+.ld-cta .gate-btn{height:50px;padding:0 22px;font-size:17px;gap:10px}
+.ld-more{border:0;background:none;padding:6px 0;color:var(--primary);font:600 16px var(--font);cursor:pointer;
+  text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.ld-more:focus-visible{outline:none;box-shadow:var(--ring);border-radius:var(--r-sm)}
+.landing .gate-msg{margin:0;color:var(--muted);font-size:15px;max-width:52ch}
+.landing .gate-foot{margin:0;color:var(--faint);font-size:13px}
+
+.ld-stage{position:relative;margin:0;aspect-ratio:4/3;border-radius:var(--r-lg);overflow:hidden;border:1px solid #22404a;background:#081419}
+.ld-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
+.ld-stage.still{background:#081419 url(../img/warehouse-hero.jpg) center/cover no-repeat}
+.ld-stage figcaption{position:absolute;left:0;right:0;bottom:0;padding:28px 16px 12px;font-size:13px;color:#c3d6d9;
+  background:linear-gradient(transparent,rgba(8,20,25,.85));pointer-events:none}
+
+/* what it does: four statements on a rule, not four cards */
+.ld-band{padding-block:clamp(36px,5vw,72px);border-top:1px solid var(--line)}
+.ld-band h2{margin:0 0 24px;font:700 clamp(28px,3vw,40px)/1.1 var(--display);color:var(--ink)}
+.ld-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px 36px}
+.ld-grid article{display:grid;gap:8px;align-content:start}
+.ld-ic{width:40px;height:40px;border-radius:var(--r);display:grid;place-items:center;color:var(--primary-soft-ink);background:var(--primary-soft)}
+.ld-ic .ic{width:20px;height:20px}
+.ld-grid h3{margin:6px 0 0;font:700 21px/1.2 var(--display);color:var(--ink)}
+.ld-grid p{margin:0;color:var(--ink-2);font-size:16px;line-height:1.55;max-width:42ch}
+
+/* dock to dock: a real sequence, so it is numbered */
+.ld-flow ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px 36px;counter-reset:step}
+.ld-flow li{counter-increment:step;display:grid;gap:6px;padding-top:16px;border-top:2px solid var(--primary)}
+.ld-flow li::before{content:counter(step);font:700 34px/1 var(--display);color:var(--primary)}
+.ld-flow b{font:700 21px/1.2 var(--display);color:var(--ink)}
+.ld-flow span{color:var(--ink-2);font-size:16px;line-height:1.5}
+
+.ld-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding-block:24px 32px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+
+@media (max-width:900px){
+  .ld-hero{grid-template-columns:minmax(0,1fr)}
+  .ld-stage{aspect-ratio:16/11}
+}
+@media (max-width:520px){
+  .ld-org{display:none}
+  .ld-cta .gate-btn{width:100%;justify-content:center}
+}
