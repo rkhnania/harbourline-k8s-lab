@@ -25,7 +25,7 @@ async def snap(page, name, full_page=False):
     if SHOTS:
         Path(SHOTS).mkdir(parents=True, exist_ok=True)
         await page.screenshot(path=f"{SHOTS}/{name}.png", full_page=full_page)
-ROUTES=["overview","stock","inbound","outbound","ledger","audit"]
+ROUTES=["overview","map","stock","inbound","outbound","ledger","audit"]
 problems=[]; log=[]
 def ok(c,msg):
     (log if c else problems).append(("PASS " if c else "FAIL ")+msg)
