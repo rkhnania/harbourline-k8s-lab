@@ -15,6 +15,11 @@ against it. Just as much of the work is everything around it — delivery,
 storage, networking, policy, observability, and what happens when each of those
 breaks.
 
+**Plimsoll runs on two of them at once:** the VM cluster is its home, on
+Longhorn storage behind Traefik with TLS and its own Keycloak, and kind is the
+dev cluster. Both follow `main` through their own Argo CD and run the same
+images.
+
 A fourth, disposable cluster is built **from nothing by Terraform** in four
 minutes, to test whether any of this is actually reproducible.
 
@@ -30,34 +35,43 @@ request.
 
 ## Quick links
 
-**Plimsoll** — on the kind cluster, from the workstation
+**Plimsoll** — on the VM cluster (Longhorn, Traefik, its own Keycloak)
 
 | | |
 |---|---|
-| Portal | **[harbourline.localtest.me](http://harbourline.localtest.me)** |
-| Portal views | [Overview](http://harbourline.localtest.me/#overview) · [Stock](http://harbourline.localtest.me/#stock) · [Inbound](http://harbourline.localtest.me/#inbound) · [Outbound](http://harbourline.localtest.me/#outbound) · [Ledger](http://harbourline.localtest.me/#ledger) · [Audit](http://harbourline.localtest.me/#audit) |
-| Core API (`/api/`) | [`stock`](http://harbourline.localtest.me/api/stock) · [`orders`](http://harbourline.localtest.me/api/orders) · [`receipts`](http://harbourline.localtest.me/api/receipts) · [`movements`](http://harbourline.localtest.me/api/movements) · [`locations`](http://harbourline.localtest.me/api/locations) · [`skus`](http://harbourline.localtest.me/api/skus) · [`health`](http://harbourline.localtest.me/api/health) |
-| Insight (`/reports/`) | [`reconciliation`](http://harbourline.localtest.me/reports/reconciliation) · [`stock`](http://harbourline.localtest.me/reports/stock) · [`throughput`](http://harbourline.localtest.me/reports/throughput) · [`open-orders`](http://harbourline.localtest.me/reports/open-orders) · [`summary`](http://harbourline.localtest.me/reports/summary) |
+| Portal | **[harbourline.hl.internal](https://harbourline.hl.internal)** — sign in with your Keycloak user |
+| Portal views | [Map](https://harbourline.hl.internal/#map) · [Overview](https://harbourline.hl.internal/#overview) · [Stock](https://harbourline.hl.internal/#stock) · [Inbound](https://harbourline.hl.internal/#inbound) · [Outbound](https://harbourline.hl.internal/#outbound) · [Ledger](https://harbourline.hl.internal/#ledger) · [Audit](https://harbourline.hl.internal/#audit) |
+| Core API (`/api/`) | [`stock`](https://harbourline.hl.internal/api/stock) · [`orders`](https://harbourline.hl.internal/api/orders) · [`receipts`](https://harbourline.hl.internal/api/receipts) · [`movements`](https://harbourline.hl.internal/api/movements) · [`locations`](https://harbourline.hl.internal/api/locations) · [`skus`](https://harbourline.hl.internal/api/skus) · [`health`](https://harbourline.hl.internal/api/health) |
+| Insight (`/reports/`) | [`reconciliation`](https://harbourline.hl.internal/reports/reconciliation) · [`stock`](https://harbourline.hl.internal/reports/stock) · [`throughput`](https://harbourline.hl.internal/reports/throughput) · [`open-orders`](https://harbourline.hl.internal/reports/open-orders) · [`summary`](https://harbourline.hl.internal/reports/summary) |
+| Dev copy (kind) | [harbourline.localtest.me](http://harbourline.localtest.me) — the same paths, over plain HTTP |
+
+The first visit needs two certificate warnings accepted, Keycloak's first —
+[why](docs/vm-cluster-access.md#plimsoll-on-the-vm-cluster). Behind sign-in, the
+API and report links answer `401` in a plain browser tab; the Portal sends the
+token.
 
 **Platform**
 
 | Service | URL | Cluster | Sign-in |
 |---|---|---|---|
-| Argo CD — applications | [argocd.localtest.me](http://argocd.localtest.me) | kind | `admin` — [how to get the password](docs/kind-cluster-access.md) |
-| Keycloak — identity (realm `plimsoll`) | [keycloak.localtest.me](http://keycloak.localtest.me/admin/) | kind | `admin` — `make keycloak-admin-password` copies it to the clipboard |
+| Argo CD — dev applications | [argocd.localtest.me](http://argocd.localtest.me) | kind | `admin` — [how to get the password](docs/kind-cluster-access.md) |
+| Keycloak — identity (realm `plimsoll`) | [keycloak.hl.internal](https://keycloak.hl.internal/admin/) | VM | `admin` — `make keycloak-admin-password CTX=harbourline-vm` copies it to the clipboard |
+| Keycloak — dev | [keycloak.localtest.me](http://keycloak.localtest.me/admin/) | kind | `admin` — `make keycloak-admin-password` |
 | Grafana — both clusters + Proxmox | [grafana.localtest.me](http://grafana.localtest.me) | kind | `admin` — [how to get the password](k8s/monitoring/README.md) |
-| Argo CD — VM platform | [argocd.hl.internal](https://argocd.hl.internal) | VM | `admin` — [vm-cluster-access.md](docs/vm-cluster-access.md#argo-cd-password) |
+| Argo CD — VM platform + Plimsoll | [argocd.hl.internal](https://argocd.hl.internal) | VM | `admin` — [vm-cluster-access.md](docs/vm-cluster-access.md#argo-cd-password) |
 | Longhorn | [longhorn.hl.internal](https://longhorn.hl.internal) | VM | `admin` — [set or reset](docs/vm-cluster-access.md#longhorn-ui-password) |
 | Prometheus | [prometheus.hl.internal](https://prometheus.hl.internal) | VM | none — see Known gaps |
 | Argo CD — Terraform lab | `http://localhost:8080` (port-forward) | `kind-harbourline-tf` | [kind-cluster-access.md](docs/kind-cluster-access.md) |
 | Proxmox VE | [192.168.0.50:8006](https://192.168.0.50:8006) | hypervisor | `root`, realm Linux PAM |
 
 No credentials are stored in this repository; each link above says where the
-password comes from.
+password comes from. Your own Portal user is the exception: Keycloak keeps only
+a hash, so it is reset, never recovered
+([how](docs/vm-cluster-access.md#passwords)).
 
 `*.hl.internal` resolves through the workstation's hosts file **and** the kind
 cluster's CoreDNS — browsers and pods are different clients and resolve
-differently. See [`docs/vm-cluster-access.md`](docs/vm-cluster-access.md).
+differently. Five names, one address (`192.168.0.241`, Traefik). See [`docs/vm-cluster-access.md`](docs/vm-cluster-access.md).
 The Terraform lab cluster has no Ingress, so it needs a port-forward and is
 reachable from WSL only.
 
@@ -202,10 +216,11 @@ rack, see its stock and free space, and direct someone to put away or pick.
 | Built with | `kind` (Docker, WSL2) | **`kubeadm` v1.37, from scratch** | `eksctl` |
 | Nodes | 1 control plane + 2 workers | 3 Hyper-V VMs (Ubuntu 24.04) | managed control plane + 2 × t3.medium |
 | CNI | kindnet | **Cilium** | VPC CNI |
-| Storage | local-path | **Longhorn** (iSCSI, 2 replicas) | EBS CSI (gp3) |
+| Storage | local-path | **Longhorn** (iSCSI, 2 replicas) — Plimsoll's and Keycloak's Postgres | EBS CSI (gp3) |
 | Load balancing | Ingress via host ports | **MetalLB L2** → Traefik | Classic LB |
-| Registry | GHCR (pull secret) | — | **ECR (no pull secret — node IAM role)** |
-| Purpose | GitOps, apps, policy, logging | what Kubernetes is *made of* | cloud integration |
+| Registry | GHCR (pull secret) | GHCR (public packages) | **ECR (no pull secret — node IAM role)** |
+| Plimsoll | dev — `harbourline.localtest.me` | **home — `harbourline.hl.internal`** | per session |
+| Purpose | GitOps, apps, policy, logging | what Kubernetes is *made of*, and Plimsoll on it | cloud integration |
 | Cost | £0 | £0 | **destroyed after every session** |
 
 A fifth environment exists on demand: **`kind-harbourline-tf`**, created by
@@ -349,7 +364,7 @@ billing
 Makefile                 operator verbs: make status, make smoke, make test-web, make render
 api/ web/ reports/ deck/ four services, each with a Dockerfile
 web/tests/               Portal UI checks: Playwright + a mock Core and Insight
-helm/harbourline/        one chart, four values files
+helm/harbourline/        one chart, four values files + values-vm.yaml
 k8s/base/                Kustomize: db, config, ingress, NetworkPolicies
 k8s/argocd/              Argo CD Applications (app-of-apps)
 k8s/platform/            kind cluster Ingresses (Grafana, Argo CD)
@@ -357,6 +372,7 @@ k8s/monitoring/          kube-prometheus-stack, Loki, cross-cluster datasource
 k8s/policies/            Kyverno ClusterPolicy
 k8s/kind/                CoreDNS customisation (applied by hand, not by Argo)
 k8s/vm-cluster/          MetalLB, Longhorn, Traefik, platform Ingresses
+k8s/vm-apps/             Plimsoll on the VM cluster: app-of-apps + overlays, secrets sealed for it
 k8s/eks/                 eksctl ClusterConfig, app manifests, teardown check
 k8s/labs/rbac/           RBAC labs and a privileged-permission audit
 terraform/kind-bootstrap/  a cluster + Argo CD, from nothing, in four minutes
@@ -429,17 +445,19 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 Kept visible on purpose. A lab that claims to be finished is a lab nobody
 operated.
 
-- **Sign-in runs over plain HTTP** on `*.localtest.me`, so tokens cross the lab
-  network in clear, and RF operators are vouched for by the Deck gateway
+- **Sign-in runs over plain HTTP on kind** (`*.localtest.me`), so tokens cross
+  the lab network in clear there (the VM cluster uses HTTPS), and RF operators are vouched for by the Deck gateway
   rather than signed in individually. Both are listed in
   [identity.md](docs/identity.md#known-gaps).
 - **The kind cluster still runs ingress-nginx**, which Kubernetes
   [retired in March 2026](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/)
   — no further security patches. The VM cluster has moved to Traefik; kind has not.
+- **The VM cluster's Keycloak still uses its bootstrap `admin`** (the console's
+  "temporary admin" banner). A permanent admin, then delete the bootstrap one.
 - **Prometheus on the VM cluster has no authentication.** Read-only metrics, but
   they leak topology and workload names.
 - **TLS on `*.hl.internal` is a self-signed wildcard**, so the Grafana datasource
-  runs with `tlsSkipVerify`. cert-manager with a local CA issuer is the fix.
+  runs with `tlsSkipVerify` and a browser warns on the Portal and Keycloak. cert-manager with a local CA issuer is the fix.
 - **`cilium` and `metallb` have no values files** — their install-time `--set`
   flags exist only in shell history, which is exactly how a Helm upgrade
   silently reverted a Service and broke a datasource on 16 Oct. `kps`, `loki`
