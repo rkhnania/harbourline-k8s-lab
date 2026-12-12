@@ -85,6 +85,13 @@ svg{display:block}
 .f-cam-btn{height:52px;min-width:52px;padding:0 12px;border-radius:12px;border:0;background:var(--surface-3);display:flex;align-items:center;gap:6px;
   color:var(--ink);font:600 15px var(--font);flex:none}
 .f-cam-btn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+/* Typed a code? A big Enter button takes the camera's place (found on an
+   iPhone, 12 Dec: the keyboard's return key is easy to miss). A hardware
+   scanner presses Enter itself, so it never sees this. */
+.f-go{display:none;height:52px;min-width:84px;padding:0 14px;border-radius:12px;border:0;background:var(--primary);color:var(--on-primary);
+  font:700 19px var(--display);flex:none}
+.f-scan:has(input:not(:placeholder-shown)) .f-go{display:block}
+.f-scan:has(input:not(:placeholder-shown)) .f-cam-btn{display:none}
 .f-hint{font-size:14px;color:var(--muted);margin:-6px 2px 0}
 .f-hint b{color:var(--ink-2)}
 .f-sugg{display:flex;flex-wrap:wrap;gap:8px}

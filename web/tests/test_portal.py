@@ -521,8 +521,17 @@ async def floor_suite(b, p):
        f"floor: Core's ledger has the move, by the operator ({mv[0]})")
     await snap(page, "floor-5-done")
 
+    # Typing a code shows a big Enter button in the camera's place, and it submits.
+    await page.click('[data-act="home"]')
+    ok(not await page.locator(".f-go").is_visible() and await page.locator(".f-cam-btn").is_visible(), "floor: an empty scan box offers the camera, no Enter")
+    await page.fill("#scan-in", "A-01-02")
+    ok(await page.locator(".f-go").is_visible() and not await page.locator(".f-cam-btn").is_visible(), "floor: typing swaps the camera for a big Enter button")
+    await page.click(".f-go"); await page.wait_for_timeout(150)
+    ok(await step(page) == 3, "floor: Enter submits the typed code (no keyboard key needed)")
+    await page.click('[data-act="cancel"]')
+
     # Move: scan a bay at home, take cartons, overfill a face - the load line says no first.
-    await page.click('[data-act="home"]'); await scan(page, "A-01-02")
+    await scan(page, "A-01-02")
     ok(await step(page) == 3 and await page.evaluate("F.s.sku") == "HL-CRT-0002",
        "floor move: a bay holding one item skips straight to how many")
     await page.fill("#qty-in", "100"); await page.click('.f-chip >> text=B-01-02')

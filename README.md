@@ -41,7 +41,7 @@ request.
 |---|---|
 | Portal | **[harbourline.hl.internal](https://harbourline.hl.internal)** — sign in with your Keycloak user |
 | Portal views | [Map](https://harbourline.hl.internal/#map) · [Overview](https://harbourline.hl.internal/#overview) · [Stock](https://harbourline.hl.internal/#stock) · [Inbound](https://harbourline.hl.internal/#inbound) · [Outbound](https://harbourline.hl.internal/#outbound) · [Ledger](https://harbourline.hl.internal/#ledger) · [Audit](https://harbourline.hl.internal/#audit) |
-| Floor app (phones) | **[harbourline.hl.internal/floor/](https://harbourline.hl.internal/floor/)** — scan-first Replenish, Put away and Move; [test labels](https://harbourline.hl.internal/floor/labels.html) · [how it works](docs/floor-app.md) |
+| Floor app (phones) | **[harbourline.hl.internal/floor/](https://harbourline.hl.internal/floor/)** — scan-first Replenish, Put away and Move; [test labels](https://harbourline.hl.internal/floor/labels.html) · [how it works](docs/floor-app.md) · **[try it on an iPhone](docs/floor-iphone-guide.md)** ([public demo](https://plimsoll-floor.harbourline-lab.workers.dev)) |
 | Core API (`/api/`) | [`stock`](https://harbourline.hl.internal/api/stock) · [`orders`](https://harbourline.hl.internal/api/orders) · [`receipts`](https://harbourline.hl.internal/api/receipts) · [`movements`](https://harbourline.hl.internal/api/movements) · [`locations`](https://harbourline.hl.internal/api/locations) · [`skus`](https://harbourline.hl.internal/api/skus) · [`health`](https://harbourline.hl.internal/api/health) |
 | Insight (`/reports/`) | [`reconciliation`](https://harbourline.hl.internal/reports/reconciliation) · [`stock`](https://harbourline.hl.internal/reports/stock) · [`throughput`](https://harbourline.hl.internal/reports/throughput) · [`open-orders`](https://harbourline.hl.internal/reports/open-orders) · [`summary`](https://harbourline.hl.internal/reports/summary) |
 | Dev copy (kind) | [harbourline.localtest.me](http://harbourline.localtest.me) — the same paths, over plain HTTP |
@@ -431,6 +431,7 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 | [`vm-cluster.md`](docs/vm-cluster.md) | building the kubeadm cluster, and what actually bit |
 | [`vm-cluster-access.md`](docs/vm-cluster-access.md) | endpoints, name resolution, credential recovery |
 | [`floor-app.md`](docs/floor-app.md) | the operator app: scan-first flow, refusals, camera, install, Workers demo |
+| [`floor-iphone-guide.md`](docs/floor-iphone-guide.md) | deploy the Floor demo and test it on an iPhone, step by step, with scannable test labels |
 | [`monitoring.md`](docs/monitoring.md) | the stack, and the kubelet x509 failure |
 | [`logging.md`](docs/logging.md) | Loki and Alloy; why Loki indexes labels, not content |
 | [`triage.md`](docs/triage.md) | diagnosing a broken cluster |

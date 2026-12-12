@@ -10,6 +10,7 @@ It is the Portal's code under a second entry: `web/floor/`, served at `/floor/`.
 | On kind | `http://harbourline.localtest.me/floor/` |
 | Public demo | Cloudflare Workers, lab data in memory — see [Demo on Workers](#demo-on-cloudflare-workers) |
 | Test labels | `/floor/labels.html` — real Code 128 labels to scan from a screen |
+| **Step-by-step** | [Deploy and test on an iPhone](floor-iphone-guide.md) — setup, the demo link and QR code, four tests, the labels, troubleshooting |
 
 ## Slice 1 (12 Dec 2026): Replenish, Put away, Move
 

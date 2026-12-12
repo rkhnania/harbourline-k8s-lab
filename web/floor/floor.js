@@ -135,8 +135,9 @@ const F = {
     return `<form class="f-scan" data-form="scan" autocomplete="off">
       <div class="ic-box"><svg class="ic"><use href="#f-scan"/></svg></div>
       <div class="txt"><label for="scan-in">${esc(label)}</label>
-        <input id="scan-in" name="code" enterkeyhint="go" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="${esc(hint || "Scan, or type and press Go")}"></div>
+        <input id="scan-in" name="code" enterkeyhint="go" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="${esc(hint || "Scan, or type the code")}"></div>
       <button class="f-cam-btn" type="button" data-act="camera" aria-label="Scan with the camera"><svg><use href="#f-camera"/></svg></button>
+      <button class="f-go" type="submit">Enter</button>
     </form>`;
   },
   steps(n) { return `<div class="f-steps" aria-label="Step ${n} of 4">${[1, 2, 3, 4].map(i => `<i class="${i < n ? "done" : i === n ? "now" : ""}"></i>`).join("")}</div>`; },
