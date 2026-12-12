@@ -27,6 +27,18 @@ patches:
       - op: replace
         path: /spec/volumeClaimTemplates/0/spec/storageClassName
         value: longhorn-2
+      # No nodeSelector tier=database here. On kind it pins Postgres to the
+      # node whose disk holds the data (hostPath). On Longhorn the data has a
+      # replica on each worker and follows the pod, so a pin would only stop
+      # Postgres moving to the surviving worker when its node dies - the one
+      # thing 2 replicas are for. (First sync, 12 Dec: Pending, "2 node(s)
+      # didn't match Pod's node affinity/selector" - the same failure as the
+      # kind rebuild test, docs/rebuild-test.md.)
+      - op: test
+        path: /spec/template/spec/nodeSelector/tier
+        value: database
+      - op: remove
+        path: /spec/template/spec/nodeSelector
 
   # Browser traffic arrives from Traefik, not ingress-nginx.
   - target:
