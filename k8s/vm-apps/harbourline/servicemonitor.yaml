@@ -1,0 +1,19 @@
+# Core's /metrics into the VM cluster's Prometheus. Same target as kind's
+# k8s/monitoring/manifests/plimsoll-servicemonitor.yaml; this one lives in the
+# harbourline namespace beside what it watches. The VM Prometheus selects
+# ServiceMonitors by release: kps from every namespace, and the base
+# NetworkPolicy allow-prometheus-to-api already admits its pods.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: plimsoll-api
+  labels:
+    release: kps
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: harbourline-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

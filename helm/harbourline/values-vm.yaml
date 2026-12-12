@@ -1,0 +1,14 @@
+# The VM cluster (harbourline-vm): only what differs from kind, layered LAST
+# by the Applications in k8s/vm-apps/apps/.
+#
+# Image tags are deliberately NOT here. They come from values-<release>.yaml,
+# which CI bumps on every deploy, so kind and the VM cluster always run the
+# same build and nothing extra needs updating.
+
+# Tokens on the VM cluster are issued by its own Keycloak, behind Traefik with
+# TLS. The issuer is the PUBLIC URL Keycloak writes into every token, so Core
+# and Insight must expect exactly this string. Signing keys are still fetched
+# in-cluster (OIDC_JWKS_URL, unchanged), so no pod needs to resolve
+# keycloak.hl.internal. Releases without OIDC_ISSUER (web, deck) ignore this.
+envOverrides:
+  OIDC_ISSUER: https://keycloak.hl.internal/realms/plimsoll

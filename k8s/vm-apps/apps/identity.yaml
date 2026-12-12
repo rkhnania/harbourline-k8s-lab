@@ -1,0 +1,36 @@
+# Keycloak for the VM cluster: kind's k8s/identity plus the VM differences.
+# prune false, as on kind: deleting a realm database by accident is not undone
+# by a re-sync.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: identity
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/rkhnania/harbourline-k8s-lab.git
+    targetRevision: main
+    path: k8s/vm-apps/identity
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: identity
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    # This Argo CD has no Application health check (kind's argocd-cm has one),
+    # so waves order the start but do not wait for the previous wave to be
+    # Healthy. A first sync can therefore race - Core up before its database,
+    # the smoke test before Keycloak. Retries absorb that instead of leaving a
+    # failed sync until the next commit.
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

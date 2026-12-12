@@ -1,0 +1,36 @@
+# Plimsoll on the VM cluster (harbourline-vm): the app-of-apps for that
+# cluster's OWN Argo CD. kind stays the dev cluster; this is the second home.
+#
+# Apply once, by hand, after the sealed files exist (scripts/vm-seal-secrets.sh):
+#   kubectl --context harbourline-vm apply -f k8s/vm-apps/root-app.yaml
+# From then on everything under apps/ follows main, like kind's root app.
+#
+# Separate from vm-platform (k8s/vm-cluster/, prune OFF) on purpose: that one
+# owns the MetalLB pool behind Argo CD's own UI. Plimsoll can be pruned safely;
+# the platform it stands on cannot.
+#
+# What differs from kind, and where:
+#   storage    Longhorn longhorn-2 (2 replicas)   harbourline/, identity/ patches
+#   ingress    Traefik, TLS, *.hl.internal         harbourline/ingress.yaml, identity/ patch
+#   identity   its own Keycloak + realm import     identity/
+#   secrets    sealed for THIS cluster's key       scripts/vm-seal-secrets.sh
+#   issuer     https://keycloak.hl.internal        helm/harbourline/values-vm.yaml
+#   metrics    VM Prometheus (release: kps)        harbourline/servicemonitor.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: plimsoll
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/rkhnania/harbourline-k8s-lab.git
+    targetRevision: main
+    path: k8s/vm-apps/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

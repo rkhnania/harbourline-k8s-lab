@@ -84,8 +84,20 @@ spec:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- with .Values.env }}
+          {{- /* envOverrides (values-vm.yaml) replaces the VALUE of a named
+                 entry and keeps its place, so an environment only states what
+                 differs. A second entry with the same name would be a
+                 duplicate key that server-side apply refuses. */}}
+          {{- $over := $.Values.envOverrides | default dict }}
           env:
-            {{- toYaml . | nindent 12 }}
+            {{- range . }}
+            {{- if hasKey $over .name }}
+            - name: {{ .name }}
+              value: {{ index $over .name | quote }}
+            {{- else }}
+            - {{ toYaml . | nindent 14 | trim }}
+            {{- end }}
+            {{- end }}
           {{- end }}
           {{- with .Values.readinessProbe }}
           readinessProbe:

@@ -19,7 +19,8 @@ K = kubectl --context $(CTX)
 
 .PHONY: help status apps sync pve-seal pve-verify pve-logs pve-targets \
         pve-restart deck-why render schema smoke test-api test-deck test-reports test-web test-migrations migrations \
-        waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password auth-check oidc-clients auth-audit figma-capture
+        waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password auth-check oidc-clients auth-audit figma-capture \
+        vm-seal-secrets vm-render
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -201,6 +202,17 @@ auth-check: ## Prove Core verifies live Keycloak tokens (prints verdicts only, n
 
 oidc-clients: ## Give Deck and the smoke test Keycloak logins: set live + seal both namespaces (never displayed)
 	@bash scripts/oidc-clients.sh
+
+vm-seal-secrets: ## VM cluster: generate + seal Plimsoll's 4 secrets for harbourline-vm's own controller (never displayed)
+	@bash scripts/vm-seal-secrets.sh
+
+vm-render: ## VM cluster: render what its Argo CD would apply (kustomize + helm), no cluster needed
+	@kubectl kustomize k8s/vm-apps/identity > /dev/null && echo "  identity     renders"
+	@kubectl kustomize k8s/vm-apps/harbourline > /dev/null && echo "  harbourline  renders"
+	@for r in api reports deck web; do helm template $$r helm/harbourline -f helm/harbourline/values.yaml \
+	    -f helm/harbourline/values-$$r.yaml -f helm/harbourline/values-vm.yaml > /dev/null && echo "  $$r renders"; done
+	@helm template api helm/harbourline -f helm/harbourline/values.yaml -f helm/harbourline/values-api.yaml \
+	    -f helm/harbourline/values-vm.yaml | grep -A1 'name: OIDC_ISSUER'
 
 auth-audit: ## Core's callers by token verdict - all must be verified before enforce. SINCE=2h to widen
 	@bash scripts/auth-audit.sh

@@ -67,11 +67,11 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["http://harbourline.localtest.me/*"],
-      "webOrigins": ["http://harbourline.localtest.me"],
+      "redirectUris": ["http://harbourline.localtest.me/*", "https://harbourline.hl.internal/*"],
+      "webOrigins": ["http://harbourline.localtest.me", "https://harbourline.hl.internal"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://harbourline.localtest.me/*"
+        "post.logout.redirect.uris": "http://harbourline.localtest.me/*##https://harbourline.hl.internal/*"
       },
       "protocolMappers": [
         {

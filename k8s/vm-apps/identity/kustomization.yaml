@@ -1,0 +1,80 @@
+# Keycloak on the VM cluster = kind's k8s/identity with five differences, each a
+# patch below. Nothing is copied: a change to the base reaches both clusters.
+#
+# The realm is the same file (k8s/identity/realm/plimsoll-realm.json), which
+# lists both Portal addresses as redirect URIs. Keycloak imports it only when
+# the realm does not exist yet - on this cluster's first start.
+#
+# Users are not in the realm (no passwords in Git). Create one after the first
+# sync:  make keycloak-user CTX=harbourline-vm KC_USER=ramsin KC_ROLE=admin
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: identity
+
+resources:
+  - ../../identity
+
+patches:
+  # 1-2. Secrets sealed for THIS cluster's controller. Each file is a complete
+  # SealedSecret with the same name as kind's, so as a patch it replaces the
+  # ciphertext and nothing else. Made by scripts/vm-seal-secrets.sh.
+  - path: keycloak-sealedsecret.yaml
+  - path: keycloak-client-secrets-sealedsecret.yaml
+
+  # 3. The public URL Keycloak writes into every token (the issuer). HTTPS
+  # because Traefik terminates TLS for *.hl.internal; Keycloak still speaks
+  # plain HTTP behind it and reads the scheme from X-Forwarded-Proto.
+  - target:
+      kind: Deployment
+      name: keycloak
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: keycloak
+      spec:
+        template:
+          spec:
+            containers:
+              - name: keycloak
+                env:
+                  - name: KC_HOSTNAME
+                    value: https://keycloak.hl.internal
+
+  # 4. Traefik instead of ingress-nginx, on the VM cluster's domain.
+  - target:
+      kind: Ingress
+      name: keycloak
+    patch: |-
+      - op: replace
+        path: /spec/ingressClassName
+        value: traefik
+      - op: replace
+        path: /spec/rules/0/host
+        value: keycloak.hl.internal
+
+  # 5. The realm database on Longhorn, 2 replicas: a worker can die and the
+  # data survives on the other.
+  - target:
+      kind: StatefulSet
+      name: keycloak-db
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: longhorn-2
+
+  # The browser reaches Keycloak through Traefik, so the door in the
+  # NetworkPolicy moves from ingress-nginx to traefik. The test guards the
+  # index: if the base ever reorders its peers, the build fails here instead
+  # of silently opening the wrong one.
+  - target:
+      kind: NetworkPolicy
+      name: allow-to-keycloak
+    patch: |-
+      - op: test
+        path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: ingress-nginx
+      - op: replace
+        path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: traefik

@@ -43,6 +43,11 @@ resources:
 
 env: []
 
+# NAME: value pairs that replace the value of an entry already in env, in
+# place. For an environment that differs in one setting (values-vm.yaml swaps
+# the Keycloak issuer) without copying the whole list.
+envOverrides: {}
+
 service:
   port: 8080
   # nodePort, protocol and sessionAffinity are unset by default. Only Plimsoll

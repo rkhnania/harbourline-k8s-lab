@@ -1,0 +1,38 @@
+# The Portal on the VM cluster. The name matters: the Portal finds its Keycloak
+# by swapping "harbourline." for "keycloak." in its own hostname (web/js/auth.js,
+# and nginx's CSP does the same), so harbourline.hl.internal signs in at
+# keycloak.hl.internal with no configuration. Any other name would hide the
+# sign-in gate and the landing page.
+#
+# TLS comes from Traefik's default TLSStore: the self-signed *.hl.internal
+# wildcard (k8s/vm-cluster/platform-ingress.yaml). Expect a browser warning on
+# BOTH names the first time - accept keycloak.hl.internal too, or the Portal's
+# token request to it fails.
+#
+# Windows hosts file (admin PowerShell, below Docker's "# End of section"):
+#   192.168.0.241 harbourline.hl.internal
+#   192.168.0.241 keycloak.hl.internal
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: harbourline
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: harbourline.hl.internal
+      http:
+        paths:
+          - path: /reports
+            pathType: Prefix
+            backend:
+              service:
+                name: harbourline-reports
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: harbourline-web
+                port:
+                  number: 80

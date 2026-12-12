@@ -1,0 +1,41 @@
+# Plimsoll's database tier on the VM cluster = kind's k8s/base (StatefulSet,
+# migrations and seed via the db-init PostSync job, NetworkPolicies) plus the
+# VM differences below, and two things kind keeps elsewhere: the Ingress
+# (kind: k8s/platform) and the ServiceMonitor (kind: k8s/monitoring).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: harbourline
+
+resources:
+  - ../../base
+  - ingress.yaml
+  - servicemonitor.yaml
+
+patches:
+  # Secrets sealed for THIS cluster's controller (scripts/vm-seal-secrets.sh).
+  # Same names as kind's, so each replaces only the ciphertext.
+  - path: db-secret-sealedsecret.yaml
+  - path: oidc-clients-sealedsecret.yaml
+
+  # The stock ledger on Longhorn, 2 replicas (StorageClass longhorn-2 in
+  # k8s/vm-cluster/). kind's "standard" is a hostPath on one Docker container.
+  - target:
+      kind: StatefulSet
+      name: harbourline-db
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: longhorn-2
+
+  # Browser traffic arrives from Traefik, not ingress-nginx.
+  - target:
+      kind: NetworkPolicy
+      name: allow-ingress-to-(web|reports)
+    patch: |-
+      - op: test
+        path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: ingress-nginx
+      - op: replace
+        path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: traefik
