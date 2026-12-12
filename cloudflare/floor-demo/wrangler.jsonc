@@ -1,0 +1,26 @@
+// Plimsoll Floor - public demo on Cloudflare Workers (12 Dec 2026).
+//
+// The real Floor app (web/floor/) and the Portal's shared scripts, served as
+// static assets, with a small Worker standing in for Core: the lab warehouse's
+// data in memory and Core's real refusals. Lets the app be installed and tried
+// on a phone with a trusted certificate and nothing at home exposed.
+//
+//   make floor-demo        (build dist/, then: npx wrangler deploy)
+//
+// Free tier. Nothing here is real stock, and there is no sign-in: the
+// workers.dev host is not harbourline.<domain>, so the app asks for a name.
+{
+  "name": "plimsoll-floor",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Every request reaches the Worker first, so the API is answered and the
+    // security headers go on the static files too.
+    "run_worker_first": true
+  },
+  "observability": { "enabled": false }
+}

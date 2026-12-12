@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plimsoll Floor - test labels</title>
+<link rel="stylesheet" href="floor.css">
+</head>
+<body class="lb-page">
+<!-- Real Code 128 labels for the lab warehouse: open this on a PC (or print it)
+     and scan it with the Floor app on a phone. Bays carry their full layout
+     code, as the label on the steel would; Floor reads either form. -->
+<header class="lb-head">
+  <h1>Test labels</h1>
+  <p>Open Plimsoll Floor on your phone, tap the camera, and scan these from this screen. Bay labels carry the full layout code; the Floor app knows the short code from it. <a href="./">Back to Floor</a></p>
+</header>
+<main id="labels" class="lb-grid" aria-live="polite"><p>Loading…</p></main>
+<!-- What js/auth.js and js/api.js expect to find if a session ends here. -->
+<div id="gate" hidden><p id="gate-msg"></p><button class="gate-btn" type="button">Sign in</button></div><div id="view" hidden></div><dialog id="modal"></dialog>
+<script defer src="../js/core.js"></script>
+<script defer src="../js/auth.js"></script>
+<script defer src="../js/api.js"></script>
+<script defer src="code128.js"></script>
+<script defer src="labels.js"></script>
+</body>
+</html>

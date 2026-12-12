@@ -473,6 +473,113 @@ async def signin_suite(b):
     await ctx.close()
 
 
+# --------------------------------------------- Plimsoll Floor, the operator app (12 Dec)
+async def floor_suite(b, p):
+    F = BASE + "floor/"
+    async def scan(page, code):
+        await page.fill("#scan-in", code); await page.press("#scan-in", "Enter"); await page.wait_for_timeout(150)
+    async def step(page): return await page.evaluate("F.s && F.s.step")
+    ctx = await b.new_context(**p.devices["iPhone 13"])
+    # The race below provokes Core's 409 on purpose; Chromium logs it as a failed resource.
+    page = await ctx.new_page(); await watch(page, "floor", allow=("409",))
+    await page.goto(BASE + "__reset"); await page.goto(F)
+    await page.wait_for_selector("#name-in")
+    ok(True, "floor: asks who is scanning before any work (no Keycloak beside this host)")
+    await page.fill("#name-in", "Ramsin"); await page.click('[data-form="name"] button')
+    await page.wait_for_selector('[data-act="mode-replenish"]')
+    tiles = [" ".join(t.split()) for t in await page.locator(".f-tile").all_inner_texts()]
+    ok(tiles[0].startswith("Replenish") and "B-01-01 at 18%" in tiles[0] and tiles[0].endswith("1"), f"floor: one pick face to refill, the emptiest ({tiles[0]})")
+    ok("Receiving is clear" in tiles[1], f"floor: nothing to put away until a delivery is received ({tiles[1]})")
+    ok(await overflow(page) <= 0, "floor home: no horizontal overflow on an iPhone")
+    await snap(page, "floor-1-home")
+
+    # Replenish: the task takes from A-01-01; scanning its FULL layout label works.
+    await page.click('[data-act="mode-replenish"]'); await page.click('[data-act="task"]')
+    ok(await page.locator(".f-plate .code").first.inner_text() == "A-01-01", "floor replenish: step 1 shows the bay to go to")
+    await scan(page, "A-02-01"); ok(await step(page) == 1 and "This task takes from A-01-01" in await page.locator(".f-say").inner_text(),
+        "floor replenish: the wrong bay is refused, in words, where the eyes are")
+    await snap(page, "floor-1b-wrong-bay")
+    full = await page.evaluate("F.fullCode('A-01-01')"); await scan(page, full.lower())
+    ok(await step(page) == 2, f"floor replenish: the bay's full label ({full}) is the same bay")
+    await scan(page, "HL-CRT-0002"); ok(await step(page) == 2, "floor replenish: the wrong item is refused")
+    await scan(page, "HL-PAL-0001"); ok(await step(page) == 3, "floor replenish: the right item moves on")
+    ok(await page.input_value("#qty-in") == "164", f"floor replenish: quantity defaults to what fills the face ({await page.input_value('#qty-in')})")
+    chips = [" ".join(c.split()) for c in await page.locator(".f-chip").all_inner_texts()]
+    ok(chips and chips[0].startswith("B-01-01"), f"floor replenish: the face is the first suggestion ({chips})")
+    await snap(page, "floor-2-scan")
+    await scan(page, "B-01-01"); ok(await step(page) == 4, "floor replenish: scanning the face goes to confirm")
+    ll = " ".join((await page.locator(".f-ll").inner_text()).split())
+    ok("200 of 200" in ll and "Room left after: 0" in ll, f"floor: the load line shows the fill before anything moves ({ll})")
+    btn = await page.locator('[data-act="commit"]').inner_text()
+    ok(btn.strip() == "Move 164 to B-01-01", f"floor: the button says exactly what will happen ({btn.strip()})")
+    await snap(page, "floor-3-confirm")
+    await page.click('[data-act="commit"]'); await page.wait_for_selector(".f-done")
+    led = " ".join((await page.locator(".f-ledger").inner_text()).split())
+    ok("floor/Ramsin" in led and "PUTAWAY" in led, f"floor: done shows the ledger line ({led})")
+    mv = await (await page.request.get(BASE + "api/movements?limit=1")).json()
+    ok(mv[0]["from_location"] == "A-01-01" and mv[0]["to_location"] == "B-01-01" and mv[0]["qty"] == 164 and mv[0]["actor"] == "floor/Ramsin",
+       f"floor: Core's ledger has the move, by the operator ({mv[0]})")
+    await snap(page, "floor-5-done")
+
+    # Move: scan a bay at home, take cartons, overfill a face - the load line says no first.
+    await page.click('[data-act="home"]'); await scan(page, "A-01-02")
+    ok(await step(page) == 3 and await page.evaluate("F.s.sku") == "HL-CRT-0002",
+       "floor move: a bay holding one item skips straight to how many")
+    await page.fill("#qty-in", "100"); await page.click('.f-chip >> text=B-01-02')
+    ref = " ".join((await page.locator(".f-refuse").inner_text()).split())
+    ok(ref.startswith("Over the load line by 20") and "room for 80, not 100" in ref and "Nothing has moved" in ref, f"floor: over the line, said in the warehouse's terms ({ref})")
+    ok(await page.locator('[data-act="commit"]').count() == 0, "floor: no Move button while it would not fit")
+    await snap(page, "floor-4-refused")
+    await page.click('[data-act="fit"]')
+    ok((await page.locator('[data-act="commit"]').inner_text()).strip() == "Move 80 to B-01-02", "floor: 'Move 80 instead' offers exactly what fits")
+
+    # A race: someone fills the bay between the check and the button. Core refuses; Floor says why.
+    r = await page.request.post(BASE + "api/putaway", data={"sku": "HL-CRT-0002", "from": "A-01-02", "to": "B-01-02", "qty": 10, "actor": "deck/gun-2/test"})
+    ok(r.status == 201, "floor race: another scanner takes 10 of the room first")
+    await page.click('[data-act="commit"]'); await page.wait_for_selector(".f-refuse")
+    ref = " ".join((await page.locator(".f-refuse").inner_text()).split())
+    ok("room for 70" in ref, f"floor race: Core's 409 comes back with today's numbers ({ref})")
+    await page.click('[data-act="fit"]'); await page.click('[data-act="commit"]'); await page.wait_for_selector(".f-done")
+    ok("200 of 200" in await page.locator(".f-done p").inner_text(), "floor race: moving what fits fills the face exactly")
+
+    # Pick faces hold one SKU; Floor says so before Core has to.
+    await page.click('[data-act="home"]'); await scan(page, "A-02-01")
+    await page.evaluate("F.chooseTo('B-02-01')")
+    ref = " ".join((await page.locator(".f-refuse").inner_text()).split())
+    ok("pick face for HL-STR-0005" in ref, f"floor: another SKU's pick face is refused with its name ({ref})")
+    await page.click('[data-act="back"]'); await page.click('[data-act="cancel"]')
+    ok(await page.locator('[data-act="mode-move"]').count() == 1, "floor: cancel returns home")
+    for sel, w in [(".f-btn", 54), (".f-tile", 44), (".f-cam-btn", 44)]:
+        h = await page.evaluate(f"Math.min(...[...document.querySelectorAll('{sel}')].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect().height))")
+        ok(h >= w, f"floor: {sel} targets at least {w}px ({h:.0f})")
+    m = await (await page.request.get(F + "manifest.webmanifest")).json()
+    ok(m["display"] == "standalone" and m["start_url"] == "/floor/" and any(i["purpose"] == "maskable" for i in m["icons"]),
+       "floor: the manifest makes it an installable, full-screen app")
+    ok(await page.evaluate("document.querySelector('link[rel=apple-touch-icon]').href.endsWith('apple-touch-icon.png')"), "floor: an iPhone home-screen icon")
+    await ctx.close()
+
+    # The label sheet: every barcode decodes, through the zxing path iOS uses.
+    ctx = await b.new_context(viewport={"width": 1280, "height": 900})
+    page = await ctx.new_page(); await watch(page, "labels")
+    await page.goto(BASE + "__reset"); await page.goto(F + "labels.html"); await page.wait_for_selector(".lb")
+    await page.add_script_tag(url=BASE + "vendor/zxing/zxing.min.js")
+    res = await page.evaluate("""async () => {
+      const Z = window.ZXing, out = [];
+      for (const fig of document.querySelectorAll('.lb')) {
+        const want = fig.querySelector('code').textContent, svg = fig.querySelector('.lb-bc svg');
+        const img = new Image(), url = 'data:image/svg+xml,' + encodeURIComponent(svg.outerHTML.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="80"').replace('currentColor', '#000'));
+        await new Promise(r => { img.onload = r; img.src = url; });
+        const c = document.createElement('canvas'); c.width = 640; c.height = 100; const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, 640, 100); g.drawImage(img, 20, 10);
+        try { out.push([want, new Z.MultiFormatReader().decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c)))).getText()]); }
+        catch (e) { out.push([want, 'NO READ']); }
+      }
+      return out; }""")
+    bad = [r for r in res if r[0] != r[1]]
+    ok(len(res) >= 19 and not bad, f"floor labels: all {len(res)} barcodes decode to their code with zxing ({bad[:3]})")
+    await snap(page, "floor-labels", full_page=True)
+    await ctx.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -598,6 +705,7 @@ async def main():
         await putaway_suite(b)
         await mixed_face_suite(b)
         await signin_suite(b)
+        await floor_suite(b, p)
         await b.close()
     print("\n".join(log)); print("\n".join(problems) if problems else "\nNO PROBLEMS")
     print(f"\n{len(log)} passed, {len(problems)} failed")

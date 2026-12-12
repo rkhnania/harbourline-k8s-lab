@@ -29,9 +29,11 @@ async function request(path, opts = {}) {
   let r;
   try {
     const bearer = await auth.accessToken();
+    // The caller's headers are kept (the Floor app sends an Idempotency-Key,
+    // so a retry on flaky warehouse Wi-Fi cannot move the same stock twice).
     r = await fetch(path, { ...opts, headers: {
       Accept: "application/json", ...(opts.body ? { "Content-Type": "application/json" } : {}),
-      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) } });
+      ...(opts.headers || {}), ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) } });
   } catch {
     throw new ApiError("Plimsoll Core is unreachable — check the connection and try again.", null, 0);
   }

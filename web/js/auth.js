@@ -88,7 +88,9 @@ const auth = {
   },
   clear() { this.tokens = null; sess.del("plimsoll.tokens"); },
   endpoint(name) { return `${OIDC.issuer}/protocol/openid-connect/${name}`; },
-  redirectUri() { return `${location.origin}/`; },
+  // Back to the page that started the sign-in: "/" for the Portal, "/floor/"
+  // for the Floor app. Both are under the realm's harbourline.<domain>/* rule.
+  redirectUri() { return `${location.origin}${location.pathname}`; },
 
   async login() {
     const verifier = randomToken(48), state = randomToken(16);

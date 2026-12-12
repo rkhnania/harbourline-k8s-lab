@@ -1,0 +1,3 @@
+@zxing/library 0.21.3 (Apache-2.0), umd/index.min.js from the npm package.
+Loaded only when the Floor app opens the camera on a browser without BarcodeDetector (iOS Safari).
+No eval / new Function: runs under script-src 'self'.

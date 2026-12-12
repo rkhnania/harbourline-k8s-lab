@@ -34,6 +34,8 @@ COPY data/ /usr/share/nginx/html/data/
 COPY vendor/ /usr/share/nginx/html/vendor/
 # The front page's still picture, shown where WebGL is unavailable (landing.css).
 COPY img/ /usr/share/nginx/html/img/
+# Plimsoll Floor: the operator app at /floor/ (shares js/, fonts/, data/, vendor/).
+COPY floor/ /usr/share/nginx/html/floor/
 
 # The base image nginxinc/nginx-unprivileged already runs as uid 101 - this
 # makes it explicit. Trivy DS-0002 reads only THIS Dockerfile and cannot see

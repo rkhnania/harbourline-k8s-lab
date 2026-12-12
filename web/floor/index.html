@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<!-- Plimsoll Floor: the operator's app on a phone or handheld (12 Dec 2026).
+     Same origin, sign-in and security policy as the Portal; its own entry so
+     the home-screen app opens straight on the floor, not on a dashboard. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1d23">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Floor">
+<title>Plimsoll Floor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="floor.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="f-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></symbol>
+  <symbol id="f-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="f-pick" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/></symbol>
+  <symbol id="f-putaway" viewBox="0 0 24 24"><path d="M3 12h13M12 7l5 5-5 5M20 4v16"/></symbol>
+  <symbol id="f-replenish" viewBox="0 0 24 24"><path d="M7 4v16M7 20l-4-4M7 20l4-4M17 20V4M17 4l-4 4M17 4l4 4"/></symbol>
+  <symbol id="f-move" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="f-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="f-tick" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="f-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="f-anchor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><path d="M12 7v13M8.5 10h7M5 12a7 7 0 0 0 14 0"/></symbol>
+  <symbol id="f-hazard" viewBox="0 0 24 24"><path d="M12 2.6 21.4 12 12 21.4 2.6 12 12 2.6Z"/><path d="M12 8v4.8M12 15.6v.2"/></symbol>
+</svg>
+
+<!-- Signed out (only where a Keycloak sits beside this host). The ids are the
+     ones js/auth.js drives: #gate, #gate-msg, .gate-btn, #view, #modal. -->
+<div id="gate" class="f-gate" hidden>
+  <div class="f-gate-in">
+    <span class="f-mark f-mark-lg"><svg><use href="#f-anchor"/></svg></span>
+    <h1>Plimsoll Floor</h1>
+    <p id="gate-msg">Sign in to see your work and record moves against your name.</p>
+    <button class="f-btn gate-btn" type="button" data-act="signin">Sign in</button>
+  </div>
+</div>
+
+<main id="view" class="f-app" aria-live="polite"></main>
+
+<!-- The camera. A <dialog> so it is modal, closes on Escape and returns focus. -->
+<dialog id="modal" class="f-cam" aria-label="Scan with the camera">
+  <video id="cam-video" playsinline muted></video>
+  <div class="f-cam-frame" aria-hidden="true"></div>
+  <div class="f-cam-bar">
+    <p id="cam-msg">Point at a barcode on a bay label or a carton.</p>
+    <button class="f-btn ghost" type="button" data-act="cam-close">Close camera</button>
+  </div>
+</dialog>
+
+<div id="toasts" class="f-toasts" role="status"></div>
+
+<script defer src="../js/core.js"></script>
+<script defer src="../js/auth.js"></script>
+<script defer src="../js/api.js"></script>
+<script defer src="code128.js"></script>
+<script defer src="scan.js"></script>
+<script defer src="floor.js"></script>
+</body>
+</html>

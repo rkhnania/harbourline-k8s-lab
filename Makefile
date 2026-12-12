@@ -20,7 +20,7 @@ K = kubectl --context $(CTX)
 .PHONY: help status apps sync pve-seal pve-verify pve-logs pve-targets \
         pve-restart deck-why render schema smoke test-api test-deck test-reports test-web test-migrations migrations \
         waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password auth-check oidc-clients auth-audit figma-capture \
-        vm-seal-secrets vm-render
+        vm-seal-secrets vm-render floor-demo
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -213,6 +213,10 @@ vm-render: ## VM cluster: render what its Argo CD would apply (kustomize + helm)
 	    -f helm/harbourline/values-$$r.yaml -f helm/harbourline/values-vm.yaml > /dev/null && echo "  $$r renders"; done
 	@helm template api helm/harbourline -f helm/harbourline/values.yaml -f helm/harbourline/values-api.yaml \
 	    -f helm/harbourline/values-vm.yaml | grep -A1 'name: OIDC_ISSUER'
+
+floor-demo: ## Build the Floor app's Workers demo (cloudflare/floor-demo/dist) from web/ - then: cd cloudflare/floor-demo && npx wrangler deploy
+	@bash cloudflare/floor-demo/build.sh
+	@echo "  next: cd cloudflare/floor-demo && npx wrangler login (once) && npx wrangler deploy"
 
 auth-audit: ## Core's callers by token verdict - all must be verified before enforce. SINCE=2h to widen
 	@bash scripts/auth-audit.sh
