@@ -128,7 +128,13 @@ jobs:
           python-version: '3.12'
 
       - name: Install Playwright and Chromium
+        # --with-deps runs apt-get update over EVERY source on the runner, and
+        # one broken source fails the lot. 12 Dec 2026: the image's
+        # packages.microsoft.com repo answered 403 ("no longer signed") and
+        # test-web failed before a single check ran. Nothing here comes from
+        # Microsoft's repo, so it is dropped from this throwaway runner first.
         run: |
+          grep -l 'packages.microsoft.com' /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
           pip install --only-binary=:all: -r web/tests/requirements.txt
           python -m playwright install --with-deps chromium
 
