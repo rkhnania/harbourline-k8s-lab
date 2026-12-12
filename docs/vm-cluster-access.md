@@ -308,6 +308,54 @@ value** and is only safe before the first sync (it refuses without `FORCE=1`).
   waves order the start but do not wait. Core started before its database;
   the Applications retry (`retry:` in each) instead of failing the first sync.
 
+### Failover drill: drain the database's node (2026-12-12)
+
+The reason for unpinning Postgres, tested. Postgres, Keycloak and its database,
+Traefik and Prometheus were all on `hl-w1`. Baseline fingerprint first (row
+counts + md5 of every row of `movements`, `stock`, `locations`), after one real
+stock move in the Portal so recent writes were part of the test.
+
+```
+kubectl --context harbourline-vm drain hl-w1 --ignore-daemonsets --delete-emptydir-data --timeout=300s
+```
+
+| | Result |
+|---|---|
+| Drain | finished on its own, after waiting on **two PodDisruptionBudgets** |
+| Postgres | Ready on `hl-w2` **122 s** after the drain started |
+| Data | **identical** - 15 movements, 12 stock rows, 462 locations, same md5 |
+| Portal page | **1 s** of errors in 133 s |
+| Volumes while `hl-w1` was out | all 5 `degraded` (1 of 2 replicas), attached on `hl-w2` |
+| After `uncordon` | all 5 `healthy` in **42 s** - Longhorn reused the old replicas and synced only the changed blocks |
+| Pods after `uncordon` | **stayed on `hl-w2`** - nothing moves back by itself |
+
+What it showed:
+
+- **The eviction errors were the protection working.** Core's PDB
+  (`maxUnavailable: 1`) refused a second eviction until the first replacement
+  was Ready. Longhorn's PDB on its `instance-manager` held until every volume
+  had detached from `hl-w1` - evicting it earlier would pull the disks out from
+  under running databases. Drain retries every 5 s until both allow it.
+- **A replica is not a backup.** Longhorn writes both replicas at once, which is
+  why nothing was lost - and why a `DROP TABLE` would be lost twice. Backups
+  (point-in-time, elsewhere) are a separate job: **not configured yet.**
+- **Storage replication is not database HA.** One Postgres process, so a move
+  is stop, detach, attach, start: about two minutes. Seconds would need a
+  running standby (e.g. CloudNativePG) - a different design, not a setting.
+- **A green front page is not a working service.** The probe fetched the
+  Portal's static page (2 nginx replicas) and saw 1 s of errors; anything that
+  needed data failed for most of those two minutes. A probe must touch the
+  database to measure what users feel.
+- **The scheduler places, it does not rebalance.** After `uncordon`, `hl-w1`
+  was nearly empty and `hl-w2` ran everything: a second failure now would take
+  the lot. `kubectl rollout restart` on the Deployments spreads them again
+  (Postgres can stay put - moving it costs another two minutes); the
+  Descheduler does it continuously.
+
+**Debt found:** Traefik runs **one replica** (every `*.hl.internal` name
+shares it); Core's replicas have no topology spread (2 of 3 were on `hl-w1`);
+no Longhorn backup target; no probe that exercises the database.
+
 ### Checks
 
 ```
