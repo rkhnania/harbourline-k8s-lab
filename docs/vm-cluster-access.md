@@ -26,15 +26,18 @@ SSH: `ssh ramsin@192.168.0.201` (and .202, .203).
 
 ## Web endpoints
 
-**One address, three names.** Traefik ([`k8s/vm-cluster/traefik-values.yaml`](../k8s/vm-cluster/traefik-values.yaml))
+**One address, five names.** Traefik ([`k8s/vm-cluster/traefik-values.yaml`](../k8s/vm-cluster/traefik-values.yaml))
 holds `192.168.0.241` and routes by `Host` header. Routing is declared in
-[`k8s/vm-cluster/platform-ingress.yaml`](../k8s/vm-cluster/platform-ingress.yaml).
+[`k8s/vm-cluster/platform-ingress.yaml`](../k8s/vm-cluster/platform-ingress.yaml)
+and, for Plimsoll, [`k8s/vm-apps/`](../k8s/vm-apps/).
 
 | Service | URL | User | Password |
 |---|---|---|---|
 | Argo CD | https://argocd.hl.internal | `admin` | see below |
 | Longhorn UI | https://longhorn.hl.internal | `admin` | BasicAuth - **cannot be read back**, see below |
 | Prometheus | https://prometheus.hl.internal | - | **none - known gap, see Security** |
+| Plimsoll Portal | https://harbourline.hl.internal | your Keycloak user | yours - see [Plimsoll](#plimsoll-on-the-vm-cluster) |
+| Keycloak admin console | https://keycloak.hl.internal | `admin` | `make keycloak-admin-password CTX=harbourline-vm` |
 
 **No credentials are stored in this repository.**
 
@@ -66,6 +69,8 @@ kinds of client:
 | A pod (e.g. Grafana) | the **kind** cluster's CoreDNS | [`k8s/kind/coredns.yaml`](../k8s/kind/coredns.yaml) |
 
 Both point `argocd`/`longhorn`/`prometheus`.`hl.internal` at `192.168.0.241`.
+`harbourline` and `keycloak`.`hl.internal` are in the hosts file only: no pod
+needs them (Plimsoll fetches Keycloak's keys through the in-cluster Service).
 
 Hosts file entries must sit **below** Docker Desktop's `# End of section`
 marker - Docker rewrites everything inside that block, and your entries vanish
@@ -74,13 +79,17 @@ on its next restart with no warning.
 Add them from an **administrator** PowerShell:
 
 ```
-$h="$env:WINDIR\System32\drivers\etc\hosts"; $c=@((Get-Content $h) -notmatch 'hl\.internal'); $c+="192.168.0.241 argocd.hl.internal","192.168.0.241 longhorn.hl.internal","192.168.0.241 prometheus.hl.internal"; Set-Content -Encoding ASCII $h $c
+$h="$env:WINDIR\System32\drivers\etc\hosts"; $c=@((Get-Content $h) -notmatch 'hl\.internal'); $c+="192.168.0.241 argocd.hl.internal","192.168.0.241 longhorn.hl.internal","192.168.0.241 prometheus.hl.internal","192.168.0.241 harbourline.hl.internal","192.168.0.241 keycloak.hl.internal"; Set-Content -Encoding ASCII $h $c
 ```
 
 If a name fails to resolve in Chrome but `ping` resolves it, the cause is
 Chrome's own DNS cache or its **Secure DNS** setting, which bypasses the hosts
 file. Clear `chrome://net-internals/#dns` and turn off Secure DNS in
 `chrome://settings/security`.
+
+The command removes **every** `hl.internal` line before adding the list back,
+so the list must name all five. Add a sixth name here, not by hand, or the
+next run deletes it.
 
 ### Testing routing without DNS
 
@@ -92,7 +101,8 @@ curl -sSk -o /dev/null -w '%{http_code}\n' --resolve argocd.hl.internal:443:192.
 **separates "routing is broken" from "the name does not resolve"**. Prove the
 proxy first, add DNS second.
 
-Expected: Argo CD `200`, Longhorn `401` (BasicAuth), Prometheus `302`.
+Expected: Argo CD `200`, Longhorn `401` (BasicAuth), Prometheus `302`,
+Plimsoll `200`, Keycloak `302` (to its admin console).
 A `404` means Traefik has no router for that Host; a `503` means the router
 exists but the backing Service has no endpoints.
 
@@ -213,6 +223,100 @@ restarting will help.
 **Debt:** `apr1` is Apache's MD5 variant. Traefik also accepts bcrypt, which is
 stronger - `htpasswd -nbB admin "$LHPW"` produces it.
 
+## Plimsoll on the VM cluster
+
+Since 2026-12-12 the VM cluster runs a second, complete Plimsoll: database,
+Core, Insight, Deck, Portal and its **own** Keycloak. kind stays the dev
+cluster. Both follow `main`, and both run the same images: tags live in
+`helm/harbourline/values-<release>.yaml`, which CI bumps once for both.
+
+| | kind (dev) | VM cluster |
+|---|---|---|
+| Portal | http://harbourline.localtest.me | https://harbourline.hl.internal |
+| Keycloak | http://keycloak.localtest.me | https://keycloak.hl.internal |
+| Postgres volume | hostPath (`standard`), pinned to `tier=database` | Longhorn `longhorn-2`, 2 replicas, unpinned |
+| Ingress | ingress-nginx | Traefik, `*.hl.internal` wildcard |
+| Sealed Secrets | kind's controller | its own controller, own key |
+| Metrics | kind Prometheus | VM Prometheus (`ServiceMonitor` `plimsoll-api`) |
+
+Everything is an overlay on kind's manifests ([`k8s/vm-apps/`](../k8s/vm-apps/)),
+plus one values file ([`helm/harbourline/values-vm.yaml`](../helm/harbourline/values-vm.yaml)).
+`make vm-render` renders it all without a cluster.
+
+**The hostname is load-bearing.** The Portal finds its Keycloak by turning
+`harbourline.<domain>` into `keycloak.<domain>` (`web/js/auth.js`, and nginx's
+CSP does the same). Serve it under any other name and the sign-in gate and the
+landing page disappear.
+
+**First visit in a browser:** open https://keycloak.hl.internal once and accept
+the certificate warning, then https://harbourline.hl.internal. The Portal asks
+Keycloak for tokens in the background, and Chrome refuses that silently until
+the certificate has been accepted on that host.
+
+### Passwords
+
+**None is stored in this repository or written down.** Each is fetched from
+where it lives, or reset.
+
+| Password | Lives in | Get it back |
+|---|---|---|
+| Keycloak `admin` (admin console, realm `master`) | Secret `identity/keycloak-secrets` | `make keycloak-admin-password CTX=harbourline-vm` copies it to the clipboard, never printed |
+| Your Portal user (realm `plimsoll`) | only Keycloak, as a hash | cannot be read back; reset with `make keycloak-user CTX=harbourline-vm KC_USER=ramsin KC_ROLE=admin` |
+| Postgres, Deck and smoke-test client secrets | SealedSecrets in `k8s/vm-apps/` | not needed by a person |
+
+Your Portal user does not exist in the admin console's realm (`master`), so
+typing it there always fails. That is expected, not a broken password.
+
+The admin console shows a **temporary admin** banner: `admin` is the bootstrap
+account. **Debt:** create a permanent admin and delete the bootstrap one.
+
+### The sealing key - back it up
+
+Every file in `k8s/vm-apps/` ending in `-sealedsecret.yaml` opens only with
+**this cluster's** controller key (kind's cannot open them, and the reverse).
+Rebuild the cluster without that key and they are unreadable; the only way back
+is new passwords, which an existing database will not accept. Back the key up
+**outside** the repository:
+
+```
+mkdir -p ~/secure-backup && chmod 700 ~/secure-backup && kubectl --context harbourline-vm -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml > ~/secure-backup/harbourline-vm-sealing-key.yaml && chmod 600 ~/secure-backup/harbourline-vm-sealing-key.yaml && echo "backed up (not printed)"
+```
+
+Restore on a rebuilt cluster: `kubectl --context harbourline-vm apply -f` the
+file, then `kubectl --context harbourline-vm -n kube-system rollout restart
+deploy/sealed-secrets-controller` so the controller loads it.
+
+`scripts/vm-seal-secrets.sh` made the four files. Re-running it **rotates every
+value** and is only safe before the first sync (it refuses without `FORCE=1`).
+
+### What the first sync taught (2026-12-12)
+
+- **`harbourline-db-0` Pending, PVC Bound.** "2 node(s) didn't match Pod's node
+  affinity/selector": the base pins Postgres to `tier=database`, a label only
+  kind's Terraform applies. Fixed in the overlay by removing the pin, not by
+  labelling a node: Longhorn keeps a replica on each worker, so the pod must be
+  free to move to the surviving one.
+- **The fix did not arrive.** The first sync was still `Running`, "waiting for
+  healthy state of apps/StatefulSet/harbourline-db", on the old commit. An
+  Application runs one operation at a time, so the fix queued behind a sync
+  that could never finish. Terminate it (UI: app, **Terminate**; or
+  `kubectl patch application <app> --type merge -p '{"status":{"operationState":{"phase":"Terminating"}}}'`).
+- **StatefulSet forced rollback.** With the template fixed, the Pending pod was
+  still not replaced: a StatefulSet does not replace a pod that never became
+  Ready. Delete it by hand (safe - it never started, so it holds no data).
+- **This Argo CD has no Application health check** (kind's has one), so sync
+  waves order the start but do not wait. Core started before its database;
+  the Applications retry (`retry:` in each) instead of failing the first sync.
+
+### Checks
+
+```
+K="kubectl --context harbourline-vm"; $K -n argocd get applications; $K -n harbourline exec harbourline-db-0 -- psql -U postgres -Atc "SELECT max(version) FROM schema_migrations; SELECT count(*) FROM locations;"
+```
+
+Expected: every Application `Synced`/`Healthy`, the latest migration, and the
+same location count as kind (462 after migration 005).
+
 ## Gotchas
 
 - **`argocd-server` runs with `--insecure`.** It speaks plain HTTP inside the
@@ -241,9 +345,12 @@ Argo CD manages the cluster's own platform config from this repository:
 | Application | Source path | Policy |
 |---|---|---|
 | `vm-platform` | [`k8s/vm-cluster/`](../k8s/vm-cluster/) | automated, selfHeal on, **prune off** |
+| `plimsoll` (app-of-apps) | [`k8s/vm-apps/apps/`](../k8s/vm-apps/apps/) | automated, selfHeal on, prune on |
 
 Prune is deliberately **off**. This Application owns the MetalLB IPAddressPool
 that serves Argo CD's own UI - with pruning enabled, a renamed file or a bad
 path would delete the load balancer and take away the way back in.
+`plimsoll` is a separate root for that reason: Plimsoll can be pruned, the
+platform it stands on cannot.
 
 See also [monitoring.md](monitoring.md) and [vm-cluster.md](vm-cluster.md).
