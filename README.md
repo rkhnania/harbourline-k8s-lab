@@ -61,6 +61,7 @@ token.
 | Grafana — both clusters + Proxmox | [grafana.localtest.me](http://grafana.localtest.me) | kind | `admin` — [how to get the password](k8s/monitoring/README.md) |
 | Argo CD — VM platform + Plimsoll | [argocd.hl.internal](https://argocd.hl.internal) | VM | `admin` — [vm-cluster-access.md](docs/vm-cluster-access.md#argo-cd-password) |
 | Longhorn | [longhorn.hl.internal](https://longhorn.hl.internal) | VM | `admin` — [set or reset](docs/vm-cluster-access.md#longhorn-ui-password) |
+| Longhorn backups | S3 bucket `harbourline-longhorn-backups-<account>` (Sydney) | VM → AWS | `make longhorn-backup-status` — [runbook](docs/longhorn-backups.md) |
 | Prometheus | [prometheus.hl.internal](https://prometheus.hl.internal) | VM | none — see Known gaps |
 | Argo CD — Terraform lab | `http://localhost:8080` (port-forward) | `kind-harbourline-tf` | [kind-cluster-access.md](docs/kind-cluster-access.md) |
 | Proxmox VE | [192.168.0.50:8006](https://192.168.0.50:8006) | hypervisor | `root`, realm Linux PAM |
@@ -218,6 +219,7 @@ rack, see its stock and free space, and direct someone to put away or pick.
 | Nodes | 1 control plane + 2 workers | 3 Hyper-V VMs (Ubuntu 24.04) | managed control plane + 2 × t3.medium |
 | CNI | kindnet | **Cilium** | VPC CNI |
 | Storage | local-path | **Longhorn** (iSCSI, 2 replicas) — Plimsoll's and Keycloak's Postgres | EBS CSI (gp3) |
+| Backups | — | **nightly to Amazon S3** (Longhorn, keep 7; bucket by Terraform) | — |
 | Load balancing | Ingress via host ports | **MetalLB L2** → Traefik | Classic LB |
 | Registry | GHCR (pull secret) | GHCR (public packages) | **ECR (no pull secret — node IAM role)** |
 | Plimsoll | dev — `harbourline.localtest.me` | **home — `harbourline.hl.internal`** | per session |
@@ -380,6 +382,7 @@ k8s/eks/                 eksctl ClusterConfig, app manifests, teardown check
 k8s/labs/rbac/           RBAC labs and a privileged-permission audit
 terraform/kind-bootstrap/  a cluster + Argo CD, from nothing, in four minutes
 terraform/proxmox/       VMs as code on the Proxmox hypervisor
+terraform/aws-backups/   S3 bucket, a bucket-only IAM user and a US$1 budget alert for Longhorn backups
 scripts/                 sealing a credential without it touching disk
 docs/                    architecture, security decisions, runbooks
 docs/images/             Portal screenshots and architecture diagrams
@@ -432,6 +435,7 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 | [`vm-cluster-access.md`](docs/vm-cluster-access.md) | endpoints, name resolution, credential recovery |
 | [`floor-app.md`](docs/floor-app.md) | the operator app: scan-first flow, refusals, camera, install, Workers demo |
 | [`floor-iphone-guide.md`](docs/floor-iphone-guide.md) | deploy the Floor demo and test it on an iPhone, step by step, with scannable test labels |
+| [`longhorn-backups.md`](docs/longhorn-backups.md) | off-site backups of the databases to S3: why replicas are not backups, the pieces, runbook |
 | [`monitoring.md`](docs/monitoring.md) | the stack, and the kubelet x509 failure |
 | [`logging.md`](docs/logging.md) | Loki and Alloy; why Loki indexes labels, not content |
 | [`triage.md`](docs/triage.md) | diagnosing a broken cluster |
@@ -450,6 +454,9 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 Kept visible on purpose. A lab that claims to be finished is a lab nobody
 operated.
 
+- **Backups are not restore-tested yet.** Plimsoll's and Keycloak's databases
+  back up to S3 every night (first run 14 Dec); a backup only counts once it
+  has been restored from. The restore drill is next ([runbook](docs/longhorn-backups.md)).
 - **Sign-in runs over plain HTTP on kind** (`*.localtest.me`), so tokens cross
   the lab network in clear there (the VM cluster uses HTTPS), and RF operators are vouched for by the Deck gateway
   rather than signed in individually. Both are listed in
