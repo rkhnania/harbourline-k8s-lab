@@ -20,7 +20,8 @@ K = kubectl --context $(CTX)
 .PHONY: help status apps sync pve-seal pve-verify pve-logs pve-targets \
         pve-restart deck-why render schema smoke test-api test-deck test-reports test-web test-migrations migrations \
         waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password auth-check oidc-clients auth-audit figma-capture \
-        vm-seal-secrets vm-render floor-demo
+        vm-seal-secrets vm-render floor-demo \
+        longhorn-s3-key longhorn-backup-volumes longhorn-backup-now longhorn-backup-status
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -217,6 +218,26 @@ vm-render: ## VM cluster: render what its Argo CD would apply (kustomize + helm)
 floor-demo: ## Build the Floor app's Workers demo (cloudflare/floor-demo/dist) from web/ - then: cd cloudflare/floor-demo && npx wrangler deploy
 	@bash cloudflare/floor-demo/build.sh
 	@echo "  next: cd cloudflare/floor-demo && npx wrangler login (once) && npx wrangler deploy"
+
+# Longhorn backups to S3 on the VM cluster (docs/longhorn-backups.md). These always
+# name harbourline-vm: kind has no Longhorn, and CTX defaults to kind.
+longhorn-s3-key: ## VM cluster: create Longhorn's S3 key, seal it, prove it (never displayed). FORCE=1 rotates
+	@bash scripts/seal-longhorn-s3.sh
+
+longhorn-backup-volumes: ## VM cluster: put Plimsoll's and Keycloak's Postgres volumes in the nightly backup group
+	@kubectl --context harbourline-vm -n harbourline label pvc pgdata-harbourline-db-0 recurring-job.longhorn.io/source=enabled recurring-job-group.longhorn.io/plimsoll=enabled --overwrite
+	@kubectl --context harbourline-vm -n identity label pvc data-keycloak-db-0 recurring-job.longhorn.io/source=enabled recurring-job-group.longhorn.io/plimsoll=enabled --overwrite
+	@sleep 5; kubectl --context harbourline-vm -n longhorn-system get volumes.longhorn.io -l recurring-job-group.longhorn.io/plimsoll=enabled \
+	   -o custom-columns='VOLUME:.metadata.name,PVC:.status.kubernetesStatus.pvcName,ROBUSTNESS:.status.robustness'
+
+longhorn-backup-now: ## VM cluster: run the nightly backup job now
+	@kubectl --context harbourline-vm -n longhorn-system create job --from=cronjob/plimsoll-nightly-backup plimsoll-backup-$$(date +%s)
+	@echo "  started - watch: make longhorn-backup-status"
+
+longhorn-backup-status: ## VM cluster: backup target, backups Longhorn knows, and what is in S3
+	@kubectl --context harbourline-vm -n longhorn-system get backuptargets.longhorn.io -o custom-columns='TARGET:.metadata.name,URL:.spec.backupTargetURL,AVAILABLE:.status.available'
+	@kubectl --context harbourline-vm -n longhorn-system get backups.longhorn.io -o custom-columns='BACKUP:.metadata.name,VOLUME:.status.volumeName,STATE:.status.state,SIZE:.status.size,AT:.status.backupCreatedAt' 2>/dev/null || true
+	@aws s3 ls s3://harbourline-longhorn-backups-$$(aws sts get-caller-identity --query Account --output text)/ --recursive --summarize | tail -2
 
 auth-audit: ## Core's callers by token verdict - all must be verified before enforce. SINCE=2h to widen
 	@bash scripts/auth-audit.sh

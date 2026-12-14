@@ -1,0 +1,50 @@
+# Longhorn backups to Amazon S3 (14 Dec 2026). Applied by the vm-platform
+# Argo CD Application with the rest of k8s/vm-cluster/.
+#
+# Replicas protect against losing a node; they are written at the same instant,
+# so a bad migration or a DROP TABLE is on both at once. Backups are separate,
+# point-in-time, and off-site. The bucket, the IAM user and the budget alert
+# are terraform/aws-backups; the key is longhorn-backup-sealedsecret.yaml,
+# made by scripts/seal-longhorn-s3.sh. Runbook: docs/longhorn-backups.md.
+
+# Where backups go. Longhorn creates a BackupTarget called "default" when it
+# starts (empty URL = no backups); this fills it in. Since Longhorn 1.8 this
+# object replaces the old backup-target settings.
+apiVersion: longhorn.io/v1beta2
+kind: BackupTarget
+metadata:
+  name: default
+  namespace: longhorn-system
+spec:
+  backupTargetURL: s3://harbourline-longhorn-backups-633032492701@ap-southeast-2/
+  credentialSecret: longhorn-s3-backup
+  # How often Longhorn lists the bucket to learn what backups exist - what a
+  # restore picks from. Every LIST is a (fraction of a cent) S3 request.
+  pollInterval: 5m0s
+---
+# When, and how many to keep.
+#
+# 16:00 UTC is 03:00 in Sydney in summer (02:00 in winter): the quietest hour.
+# retain 7 = a week of nightlies. Longhorn, not S3, deletes the eighth: its
+# backups are incremental (each stores only changed blocks and points at older
+# ones), so only Longhorn knows which blocks are still needed. That is why the
+# bucket has no expiry rule.
+#
+# Group "plimsoll", not "default": the default group would also back up
+# Prometheus and Alertmanager, whose data churns all day - big incrementals for
+# data nobody restores. Volumes join the group by a PVC label
+# (make longhorn-backup-volumes): Plimsoll's Postgres and Keycloak's.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: plimsoll-nightly-backup
+  namespace: longhorn-system
+spec:
+  task: backup
+  cron: "0 16 * * *"
+  groups:
+    - plimsoll
+  retain: 7
+  concurrency: 1
+  labels:
+    harbourline.io/backup: nightly
