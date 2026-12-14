@@ -62,6 +62,28 @@ backup succeeds, then delete the old key (the script prints its id).
 (vm-platform has prune off, so also `kubectl delete` the RecurringJob and clear
 the BackupTarget URL), then `terraform -chdir=terraform/aws-backups destroy`.
 
+## First backup — 14 Dec 2026
+
+| Volume | Backup | |
+|---|---|---|
+| Plimsoll's Postgres (`pgdata-harbourline-db-0`) | 115 MB | Completed |
+| Keycloak's Postgres (`data-keycloak-db-0`) | 151 MB | Completed |
+| **In S3** | **88 objects, 21.9 MB** | about US$0.0005 a month |
+
+266 MB of backups is 22 MB in S3 because Longhorn compresses each block and
+stores it once, and most of a small database's disk is empty. Each night after
+this uploads only the blocks that changed.
+
+**What it taught:**
+- The key was proven before Longhorn used it: it reached the bucket and could
+  not list the account's other buckets (least privilege, checked, not assumed).
+- **A race.** The first `make longhorn-backup-now` ran seconds after the PVCs
+  were labelled; Longhorn had not yet copied the labels onto its volumes, so
+  the job logged *Found 0 volumes* and did nothing — a green job that backed up
+  nothing. `make longhorn-backup-volumes` now waits until both volumes carry
+  the group label. The lesson: check what a backup job *backed up*, not that
+  it ran.
+
 ## Restore drill
 
 Not done yet — the next session. A backup only counts once it has been

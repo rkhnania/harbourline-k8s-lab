@@ -227,7 +227,10 @@ longhorn-s3-key: ## VM cluster: create Longhorn's S3 key, seal it, prove it (nev
 longhorn-backup-volumes: ## VM cluster: put Plimsoll's and Keycloak's Postgres volumes in the nightly backup group
 	@kubectl --context harbourline-vm -n harbourline label pvc pgdata-harbourline-db-0 recurring-job.longhorn.io/source=enabled recurring-job-group.longhorn.io/plimsoll=enabled --overwrite
 	@kubectl --context harbourline-vm -n identity label pvc data-keycloak-db-0 recurring-job.longhorn.io/source=enabled recurring-job-group.longhorn.io/plimsoll=enabled --overwrite
-	@sleep 5; kubectl --context harbourline-vm -n longhorn-system get volumes.longhorn.io -l recurring-job-group.longhorn.io/plimsoll=enabled \
+# Longhorn copies PVC labels onto its volumes a few seconds later. Wait for both
+# (14 Dec: a backup started right after found 0 volumes and did nothing).
+	@for i in $$(seq 1 30); do [ "$$(kubectl --context harbourline-vm -n longhorn-system get volumes.longhorn.io -l recurring-job-group.longhorn.io/plimsoll=enabled -o name | wc -l)" -ge 2 ] && break; sleep 2; done
+	@kubectl --context harbourline-vm -n longhorn-system get volumes.longhorn.io -l recurring-job-group.longhorn.io/plimsoll=enabled \
 	   -o custom-columns='VOLUME:.metadata.name,PVC:.status.kubernetesStatus.pvcName,ROBUSTNESS:.status.robustness'
 
 longhorn-backup-now: ## VM cluster: run the nightly backup job now
