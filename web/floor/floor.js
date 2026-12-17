@@ -141,16 +141,20 @@ const F = {
     </form>`;
   },
   steps(n) { return `<div class="f-steps" aria-label="Step ${n} of 4">${[1, 2, 3, 4].map(i => `<i class="${i < n ? "done" : i === n ? "now" : ""}"></i>`).join("")}</div>`; },
-  top(title, right, back = true) {
+  top(title, right, back = true, avatar = "") {
     return `<header class="f-top">${back ? `<button class="f-back" type="button" data-act="back" aria-label="Back"><svg><use href="#f-back"/></svg></button>`
-      : `<span class="f-mark"><svg><use href="#f-anchor"/></svg></span>`}<h1>${esc(title)}</h1><div class="who">${right}</div></header>`;
+      : `<span class="f-mark"><svg><use href="#f-anchor"/></svg></span>`}<h1>${esc(title)}</h1><div class="who">${right}</div>${avatar ? `<span class="f-av" aria-hidden="true">${esc(avatar)}</span>` : ""}</header>`;
   },
   gauge(to, qty) {
     const L = this.data.loc[to], held = this.held(to), after = held + qty, over = after > L.capacity;
-    const scale = Math.max(L.capacity, after), nowW = held / scale * 100, addW = qty / scale * 100;
-    return `<div class="f-ll z-${esc(L.zone)}${over ? " over" : ""}"><div class="row"><span>Load line</span><b>${fmt(after)} of ${fmt(L.capacity)}</b></div>
-      <div class="f-gauge" role="img" aria-label="${fmt(held)} there now, ${fmt(qty)} added, ${over ? `${fmt(after - L.capacity)} over` : `${fmt(L.capacity - after)} room left`}">
-        <div class="now" style="width:${nowW.toFixed(2)}%"></div><div class="add" style="left:${nowW.toFixed(2)}%;width:${addW.toFixed(2)}%"></div></div>
+    // v3 (17 Dec 2026): the load line is a drum - what is there, what you add
+    // (striped), and anything past the line spilling over the lid in red.
+    const dr = loadDrumSvg(held, qty, L.capacity), chip = Math.max(14, Math.min(80, dr.top * 100));
+    return `<div class="f-ll st-${over ? "over" : dr.st} z-${esc(L.zone)}${over ? " over" : ""}"><div class="row"><span>Load line</span><b>${fmt(after)} of ${fmt(L.capacity)}</b></div>
+      <div class="f-ll-in"><div class="f-drum" role="img" aria-label="${fmt(held)} there now, ${fmt(qty)} added, ${over ? `${fmt(after - L.capacity)} over` : `${fmt(L.capacity - after)} room left`}">
+        ${dr.svg}<span class="pct" style="top:${chip.toFixed(0)}%">${pctText(dr.pct)}</span>${over ? `<span class="tag">Over</span>` : ""}</div>
+      <div class="f-ll-key"><span><i class="k-now"></i><b>${fmt(held)}</b> there now</span><span><i class="k-add"></i><b>+${fmt(qty)}</b> from you</span>
+        ${over ? `<span><i class="k-over"></i><b>${fmt(after - L.capacity)}</b> past the line</span>` : `<span><i class="k-room"></i><b>${fmt(L.capacity - after)}</b> room left</span>`}</div></div>
       ${over ? "" : `<div class="note"><b>${fmt(held)}</b> there now, <b>+${fmt(qty)}</b> from you. Room left after: ${fmt(L.capacity - after)}.</div>`}</div>`;
   },
 
@@ -166,7 +170,7 @@ const F = {
 
   render() {
     const v = document.getElementById("view");
-    v.innerHTML = this.s ? this.flow() : this.home();
+    v.innerHTML = ART_DEFS + (this.s ? this.flow() : this.home());
     if (this.msg) {
       const body = v.querySelector(".f-body");
       if (body) body.insertAdjacentHTML("afterbegin", `<div class="f-say" role="alert"><b>${esc(this.msg.title)}</b>${esc(this.msg.msg)}</div>`);
@@ -186,19 +190,26 @@ const F = {
     if (!this.who().name) return this.nameScreen();
     const w = this.who(), rep = this.replenishTasks(), pa = this.putawayTasks(), ord = this.openOrders();
     const pu = pa.reduce((n, t) => n + t.qty, 0);
-    const tile = (act, icon, title, sub, count, cls = "") => `<button class="f-tile ${cls}" type="button" data-act="${act}">
-      <span class="ti"><svg><use href="#f-${icon}"/></svg></span><span><b>${esc(title)}</b><span>${esc(sub)}</span></span><span class="ct">${count}</span></button>`;
-    return `${this.top("Floor", `<b>${esc(w.name)}</b><br>${esc(w.role)}`, false)}
+    // v3 (17 Dec 2026): cards in the reference style. The first refill shows
+    // its face as a drum - how empty it is, before reading a word.
+    const tile = (act, icon, title, sub, count, cls = "", art = "") => `<button class="f-tile ${cls}" type="button" data-act="${act}">
+      <span class="ti"><svg><use href="#f-${icon}"/></svg></span><span class="tx"><b>${esc(title)}</b><span>${esc(sub)}</span></span>${art}<span class="ct">${count}</span></button>`;
+    const r0 = rep[0], face = r0 ? `<span class="t-art" aria-hidden="true">${drumSvg(this.held(r0.to) / this.data.loc[r0.to].capacity, "low").svg}</span>` : "";
+    const hour = new Date().getHours(), hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+    const jobs = rep.length + pa.length;
+    return `${this.top("Floor", `<b>${esc(w.name)}</b><br>${esc(w.role)}`, false, (w.name || "?").slice(0, 1).toUpperCase())}
       ${this.demo ? `<p class="f-demo">Demo warehouse: lab data, reset now and then. Test labels to scan: <a href="labels.html">open the label sheet</a>.</p>` : ""}
       <div class="f-body">
+        <div class="f-hello"><span class="f-pill"><b>${esc(new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short" }).format(new Date()))}</b>${esc(new Intl.DateTimeFormat("en-AU", { timeStyle: "short" }).format(new Date()))}</span>
+          <h2>${hello}, ${esc(w.name)}.</h2><p>${jobs ? `${plural(jobs, "job")} waiting on the floor.` : "Nothing waiting. Scan anything to move it."}</p></div>
         ${this.scanBox("Scan anything", "A bay, a pallet or an item")}
         <p class="f-lbl">Your work</p>
         <div class="f-tiles">
-          ${tile("mode-replenish", "replenish", "Replenish", rep.length ? `${rep[0].why}, refill from ${rep[0].from}` : "Every pick face is above a quarter", rep.length, rep.length ? "hot" : "")}
-          ${tile("mode-putaway", "putaway", "Put away", pa.length ? `${plural(pu, "unit")} in Receiving` : "Receiving is clear", pa.length)}
+          ${tile("mode-replenish", "replenish", "Replenish", rep.length ? `${rep[0].why}, refill from ${rep[0].from}` : "Every pick face is above a quarter", rep.length, rep.length ? "hot wide" : "wide plain", face)}
+          ${tile("mode-putaway", "putaway", "Put away", pa.length ? `${plural(pu, "unit")} in Receiving` : "Receiving is clear", pa.length, pa.length ? "go" : "clear")}
           ${tile("mode-move", "move", "Move", "Stock between any two bays", "", "plain")}
-          <div class="f-tile later" aria-disabled="true"><span class="ti"><svg><use href="#f-pick"/></svg></span>
-            <span><b>Pick</b><span>${ord.length ? `${plural(ord.length, "order")} waiting. Picking comes to Floor next; use the Portal for now.` : "No open orders"}</span></span><span class="ct">Next</span></div>
+          <div class="f-tile later wide" aria-disabled="true"><span class="ti"><svg><use href="#f-pick"/></svg></span>
+            <span class="tx"><b>Pick</b><span>${ord.length ? `${plural(ord.length, "order")} waiting. Picking comes to Floor next; use the Portal for now.` : "No open orders"}</span></span><span class="ct">Next</span></div>
         </div>
       </div>
       <div class="f-foot">${OIDC ? `<button class="f-btn ghost" type="button" data-act="signout">Sign out at end of shift</button>`
@@ -215,7 +226,8 @@ const F = {
   // A list of tasks for Replenish and Put away; Move goes straight to step 1.
   taskList() {
     const s = this.s, tasks = s.mode === "replenish" ? this.replenishTasks() : this.putawayTasks();
-    const body = tasks.length ? `<div class="f-tasks">${tasks.map((t, i) => `<button class="f-task" type="button" data-act="task" data-i="${i}">
+    const body = tasks.length ? `<div class="f-tasks">${tasks.map((t, i) => `<button class="f-task${s.mode === "replenish" ? " has-art" : ""}" type="button" data-act="task" data-i="${i}">
+        ${s.mode === "replenish" ? `<span class="t-art" aria-hidden="true">${drumSvg(this.held(t.to) / this.data.loc[t.to].capacity, "low").svg}</span>` : ""}
         <span class="r1"><b>${esc(t.sku)}</b><span class="q">${fmt(t.qty)}</span></span>
         <span>${s.mode === "replenish" ? `${esc(t.from)} to ${esc(t.to)} · ${esc(t.why)}` : `from ${esc(t.from)} · ${esc((this.data.skus[t.sku] || {}).description || "")}`}</span></button>`).join("")}</div>`
       : `<div class="f-empty"><b>${s.mode === "replenish" ? "No pick face needs refilling" : "Nothing waiting in Receiving"}</b>${s.mode === "replenish"
