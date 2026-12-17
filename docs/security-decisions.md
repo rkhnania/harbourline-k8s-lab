@@ -49,6 +49,25 @@ case, so an immutable root filesystem removes little attacker capability here.
 Revisit if the database is ever multi-tenant or internet-reachable.
 Review date: 2027-01-07.
 
+### AWS-0132 — S3 backup bucket without a customer managed KMS key (2026-12-17)
+
+**Accepted.** The Longhorn backup bucket is encrypted with S3-managed keys
+(SSE-S3) and denies non-TLS requests. A customer managed key would add
+rotation under our control, a key policy for who may decrypt, and CloudTrail
+records of every decrypt - at about US$1 a month before requests, which is the
+lab's whole budget. Not silenced with `alias/aws/s3`: that is an AWS managed
+key and would pass the check without providing what it asks for.
+
+Production: SSE-KMS with a CMK and an S3 bucket key.
+Review date: 2027-06-17.
+
+### AWS-0090 — bucket versioning (2026-12-17): fixed, not accepted
+
+Versioning is on, with old versions expired after 14 days. Longhorn's key can
+`DeleteObject` but not `DeleteObjectVersion`, so a leaked key can hide backups
+behind delete markers but cannot destroy them. That is the property a backup
+needs most and the scanner was right to ask for it.
+
 ## Noise, not accepted-with-reason
 
 These were judged false positives for this environment and are not tracked:

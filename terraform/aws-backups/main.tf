@@ -27,7 +27,10 @@ resource "aws_s3_bucket_ownership_controls" "longhorn" {
   rule { object_ownership = "BucketOwnerEnforced" }    # ACLs off; the policy decides
 }
 
-# Encrypted at rest with S3-managed keys (SSE-S3: free; KMS keys cost per request).
+# Encrypted at rest with S3-managed keys (SSE-S3: free). Trivy's AWS-0132 asks
+# for a customer managed KMS key instead - accepted for the lab, not fixed: a
+# CMK is ~US$1/month on its own, the whole lab budget. See .trivyignore and
+# docs/security-decisions.md. In production: SSE-KMS with a CMK and a bucket key.
 resource "aws_s3_bucket_server_side_encryption_configuration" "longhorn" {
   bucket = aws_s3_bucket.longhorn.id
   rule {
@@ -35,19 +38,41 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "longhorn" {
   }
 }
 
-# NO expiry rule, on purpose. Longhorn backups are incremental: a new backup
+# VERSIONING (Trivy AWS-0090, fixed 17 Dec 2026). With versioning on, a delete
+# only hides an object behind a "delete marker"; the data stays as an older
+# version. Longhorn's key has s3:DeleteObject but NOT s3:DeleteObjectVersion,
+# so a stolen key - or a bug - can hide backups but cannot destroy them. That
+# is the ransomware case for backups: the copy an attacker can't erase.
+resource "aws_s3_bucket_versioning" "longhorn" {
+  bucket = aws_s3_bucket.longhorn.id
+  versioning_configuration { status = "Enabled" }
+}
+
+# NO expiry rule for CURRENT backups, on purpose. Longhorn backups are incremental: a new backup
 # stores only changed blocks and points at blocks stored by older ones. If S3
 # expired old objects by age, newer backups would point at missing blocks and
 # restore nothing - silently. Retention belongs to Longhorn (the RecurringJob's
 # `retain`), which deletes a backup only when no newer one needs its blocks.
-# The one thing S3 may clean up: uploads that were started and never finished.
+# What S3 may clean up: uploads that were started and never finished, and
+# OLD VERSIONS - copies that Longhorn already deleted or overwrote (it rewrites
+# its small metadata files on every backup). They are kept 14 days, the window
+# to notice a bad deletion and undo it, then removed so they don't bill forever.
+# Expiring a NONcurrent version never touches a block a live backup points at.
 resource "aws_s3_bucket_lifecycle_configuration" "longhorn" {
-  bucket = aws_s3_bucket.longhorn.id
+  bucket     = aws_s3_bucket.longhorn.id
+  depends_on = [aws_s3_bucket_versioning.longhorn]
   rule {
     id     = "abort-incomplete-uploads"
     status = "Enabled"
     filter {}
     abort_incomplete_multipart_upload { days_after_initiation = 1 }
+  }
+  rule {
+    id     = "expire-old-versions"
+    status = "Enabled"
+    filter {}
+    noncurrent_version_expiration { noncurrent_days = 14 }
+    expiration { expired_object_delete_marker = true }
   }
 }
 

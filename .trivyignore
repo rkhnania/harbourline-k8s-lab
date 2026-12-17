@@ -47,3 +47,21 @@ KSV-01010
 # time. The same image is used by the smoke-test Job inside helm/, which the
 # config scan does not see at all - skip-dirs: helm is its own open debt.
 KSV-0125
+
+# AWS-0132 "Bucket does not encrypt data with a customer managed key".
+# Added 2026-12-17, review 2027-06-17.
+#
+# Fires on the Longhorn backup bucket (terraform/aws-backups). It IS encrypted
+# at rest, with S3-managed keys (SSE-S3), and refuses anything but TLS. A
+# customer managed KMS key would add key rotation under our control, a key
+# policy deciding who may decrypt, and a CloudTrail record of every decrypt.
+#
+# WHY ACCEPTED: a CMK costs about US$1 a month before requests - the lab's
+# entire budget - for lab data. Not "fixed" with alias/aws/s3 either: that is an
+# AWS managed key, and pointing at it would pass the check without giving any
+# of the control the check is asking for.
+#
+# KNOWN COST: repository-wide, so a second bucket without a CMK would also pass.
+# There is one bucket in this repository. In production: SSE-KMS with a CMK and
+# an S3 bucket key (which cuts the per-request KMS cost by ~99%).
+AWS-0132
