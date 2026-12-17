@@ -3,46 +3,69 @@
    load() fetches, paint() returns HTML; optional after() runs once it is in the page.
 */
 
-// A 20 ft ISO container, side-on: body, corrugations, door end with locking
-// bars, corner castings. currentColor is the zone's colour.
-const BOX_ART = `<rect x="2" y="4" width="116" height="44" rx="2" fill="currentColor"/>
-  <g stroke="rgba(0,0,0,.22)" stroke-width="2">${Array.from({ length: 13 }, (_, i) => `<line x1="${10 + i * 6.5}" y1="9" x2="${10 + i * 6.5}" y2="43"/>`).join("")}</g>
-  <rect x="96" y="7" width="19" height="38" fill="rgba(0,0,0,.14)"/>
-  <g stroke="rgba(255,255,255,.55)" stroke-width="1.6"><line x1="101" y1="8" x2="101" y2="44"/><line x1="110" y1="8" x2="110" y2="44"/></g>
-  <g fill="rgba(0,0,0,.35)"><rect x="2" y="4" width="6" height="5"/><rect x="112" y="4" width="6" height="5"/><rect x="2" y="43" width="6" height="5"/><rect x="112" y="43" width="6" height="5"/></g>
-  <rect x="2" y="4" width="116" height="44" rx="2" fill="none" stroke="rgba(255,255,255,.18)"/>`;
-
-
 // "0%" for 900 units in a 224,000-unit zone is a lie of rounding: say <1%.
 const pctText = v => v <= 0 ? "0%" : v < 1 ? "<1%" : v < 10 ? `${(Math.round(v * 10) / 10).toString()}%` : `${Math.round(v)}%`;
 
-// A 20 ft container that fills from the back wall to the doors: shell dark,
-// cargo in the zone's colour, the doors (the load line) always drawn on top.
-function containerSvg(f, id) {
-  const w = 156 * Math.max(0, Math.min(1, f));
-  return `<svg viewBox="0 0 160 70" aria-hidden="true"><defs><clipPath id="zc-${id}"><rect x="2" y="6" width="156" height="58" rx="3"/></clipPath></defs>
-    <rect x="2" y="6" width="156" height="58" rx="3" class="c-shell"/>
-    <g clip-path="url(#zc-${id})"><rect x="2" y="6" width="${w.toFixed(1)}" height="58" class="c-fill"/>
-      <rect x="2" y="6" width="${w.toFixed(1)}" height="7" fill="rgba(255,255,255,.18)"/></g>
-    <g stroke="rgba(0,0,0,.28)" stroke-width="2">${Array.from({ length: 17 }, (_, i) => `<line x1="${12 + i * 7}" y1="12" x2="${12 + i * 7}" y2="58"/>`).join("")}</g>
-    <rect x="132" y="9" width="24" height="52" fill="rgba(0,0,0,.22)"/>
-    <g stroke="rgba(255,255,255,.55)" stroke-width="1.6"><line x1="138" y1="10" x2="138" y2="60"/><line x1="150" y1="10" x2="150" y2="60"/></g>
-    <g fill="rgba(0,0,0,.4)"><rect x="2" y="6" width="7" height="6"/><rect x="151" y="6" width="7" height="6"/><rect x="2" y="58" width="7" height="6"/><rect x="151" y="58" width="7" height="6"/></g>
-    <rect x="2" y="6" width="156" height="58" rx="3" fill="none" stroke="rgba(255,255,255,.2)"/></svg>`;
+/* ART, v3 (17 Dec 2026): drawn objects that LOOK solid, after Ramsin's
+   reference shots. Gradients live once in ART_DEFS and every drawing reuses
+   them by id - the geometry is the same for every bin, so one clip path and one
+   set of fills serve the whole page. Colour is STATE (ok/low/over), never zone. */
+const LIQ = { ok: ["#0e3a17", "#2f8a3a", "#56b65d", "#6fcd74"], low: ["#5e2702", "#dd6c0c", "#ff9a3c", "#ffb468"],
+              over: ["#561105", "#c4351a", "#e8532f", "#f27657"], empty: ["#1c2023", "#3a4146", "#535b61", "#666f75"] };
+const ART_DEFS = `<svg class="art-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="dr-body" x1="0" x2="1"><stop offset="0" stop-color="#08090a"/><stop offset=".22" stop-color="#2b3033"/><stop offset=".5" stop-color="#15181a"/><stop offset=".86" stop-color="#090a0b"/><stop offset="1" stop-color="#1d2124"/></linearGradient>
+  <radialGradient id="dr-lid" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="#3a4044"/><stop offset="1" stop-color="#121416"/></radialGradient>
+  <linearGradient id="dr-rim" x1="0" x2="1"><stop offset="0" stop-color="#7d8589"/><stop offset=".5" stop-color="#2a2f32"/><stop offset="1" stop-color="#6a7276"/></linearGradient>
+  <linearGradient id="dr-gloss" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <filter id="dr-soft" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="3.5"/></filter>
+  <clipPath id="dr-clip"><path d="M20 24V138A40 9 0 0 0 100 138V24A40 9 0 0 0 20 24Z"/></clipPath>
+  ${Object.entries(LIQ).map(([k, c]) => `<linearGradient id="lq-${k}" x1="0" x2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset=".26" stop-color="${c[2]}"/><stop offset=".55" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[0]}"/></linearGradient>
+  <radialGradient id="lt-${k}" cx=".42" cy=".4" r=".7"><stop offset="0" stop-color="${c[3]}"/><stop offset="1" stop-color="${c[1]}"/></radialGradient>
+  <linearGradient id="mt-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[3]}"/><stop offset=".45" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[0]}"/></linearGradient>`).join("")}
+  <linearGradient id="ct-steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4044"/><stop offset="1" stop-color="#16191b"/></linearGradient>
+</defs></svg>`;
+
+// A drum, three-quarter view, filling from the floor up. Returns the drawing
+// and where the surface sits (0-1 of its height), so the % chip can sit on it.
+const DR_TOP = 24, DR_BOT = 138, DR_MAX = 34;
+function drumSvg(f, st) {
+  f = Math.max(0, Math.min(1, f));
+  const yt = f > 0 ? Math.min(DR_BOT - 5, DR_BOT - f * (DR_BOT - DR_MAX)) : DR_BOT, n = v => v.toFixed(1);
+  const liquid = f > 0 ? `<path d="M20 ${n(yt)}V138A40 9 0 0 0 100 138V${n(yt)}A40 9 0 0 1 20 ${n(yt)}Z" fill="url(#lq-${st})"/>
+      <ellipse cx="60" cy="${n(yt)}" rx="40" ry="9" fill="url(#lt-${st})"/>
+      <ellipse cx="60" cy="${n(yt)}" rx="40" ry="9" fill="none" stroke="rgba(255,255,255,.28)"/>` : "";
+  const hoop = y => `<path d="M20 ${y}A40 9 0 0 0 100 ${y}" fill="none" stroke="rgba(0,0,0,.42)" stroke-width="3"/>
+      <path d="M20 ${y - 2}A40 9 0 0 0 100 ${y - 2}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1"/>`;
+  return {
+    top: yt / 160,
+    svg: `<svg viewBox="0 0 120 160" aria-hidden="true">
+    <ellipse cx="60" cy="146" rx="46" ry="7" fill="rgba(0,0,0,.6)" filter="url(#dr-soft)"/>
+    <path d="M20 24V138A40 9 0 0 0 100 138V24A40 9 0 0 0 20 24Z" fill="url(#dr-body)"/>
+    <g clip-path="url(#dr-clip)">${liquid}${hoop(64)}${hoop(106)}
+      <rect x="27" y="20" width="16" height="130" fill="url(#dr-gloss)"/><rect x="91" y="20" width="4" height="130" fill="rgba(255,255,255,.05)"/></g>
+    <g fill="none" stroke="rgba(255,255,255,.42)" stroke-width="2.2" stroke-linecap="round"><circle cx="60" cy="88" r="8.5"/><path d="M46 88h28"/></g>
+    <path d="M20 135A40 9 0 0 0 100 135" fill="none" stroke="rgba(255,255,255,.12)"/>
+    <ellipse cx="60" cy="24" rx="40" ry="9" fill="url(#dr-lid)" stroke="url(#dr-rim)" stroke-width="2.4"/>
+    <ellipse cx="60" cy="24.6" rx="34" ry="6.4" fill="#0b0d0e" opacity=".85"/>
+    <ellipse cx="44" cy="22.4" rx="4.6" ry="1.8" fill="#9aa1a5"/><ellipse cx="77" cy="25.6" rx="3" ry="1.3" fill="#717a7e"/></svg>` };
 }
-// A pick-face bin, front on, filling from its floor up. The cargo is drawn as
-// its own shape along the bin's tapered sides, so no clip ids repeat when
-// several bins share a page.
-function binSvg(f) {
-  const xl = y => 10 + (y - 14) * 6 / 62, xr = y => 86 - (y - 14) * 6 / 62;
-  const y0 = Math.max(16, 80 - 64 * Math.max(0, Math.min(1, f))), n = v => v.toFixed(1);
-  const cargo = f > 0 ? `<path d="M${n(xl(y0))} ${n(y0)}H${n(xr(y0))}L80 76Q79.6 80 76 80H20Q16.4 80 16 76Z" class="b-fill"/>
-    <path d="M${n(xl(y0))} ${n(y0)}H${n(xr(y0))}" stroke="rgba(255,255,255,.35)" stroke-width="2.5"/>` : "";
-  return `<svg viewBox="0 0 96 84" aria-hidden="true">
-    <path d="M10 14h76l-6 62q-.4 4-4 4H20q-3.6 0-4-4Z" class="b-shell"/>${cargo}
-    <rect x="6" y="8" width="84" height="10" rx="3" class="b-lip"/>
-    <rect x="36" y="22" width="24" height="6" rx="3" fill="rgba(0,0,0,.35)"/>
-    <path d="M10 14h76l-6 62q-.4 4-4 4H20q-3.6 0-4-4Z" fill="none" stroke="rgba(255,255,255,.22)"/></svg>`;
+
+// A 20 ft container, three-quarter view. Fill is bays in use, loaded from the
+// back wall towards the doors.
+function containerSvg(f, st) {
+  f = Math.max(0, Math.min(1, f));
+  const w = 136 * f, ribs = Array.from({ length: 19 }, (_, i) => `<path d="M${21 + i * 7} 44V98"/>`).join("");
+  return `<svg viewBox="0 0 200 124" aria-hidden="true">
+    <ellipse cx="100" cy="110" rx="92" ry="8" fill="rgba(0,0,0,.55)" filter="url(#dr-soft)"/>
+    <path d="M14 40L50 22H188L152 40Z" fill="#30363a"/><path d="M14 40L50 22H188L152 40Z" fill="none" stroke="rgba(255,255,255,.14)"/>
+    <rect x="14" y="40" width="138" height="62" fill="url(#ct-steel)"/>
+    ${f > 0 ? `<rect x="15" y="41" width="${w.toFixed(1)}" height="60" fill="url(#mt-${st})"/>` : ""}
+    <g stroke="rgba(0,0,0,.32)" stroke-width="2.2">${ribs}</g>
+    <path d="M152 40L188 22V84L152 102Z" fill="${f >= 0.999 ? `url(#mt-${st})` : "#121517"}"/>
+    <path d="M152 40L188 22V84L152 102Z" fill="rgba(0,0,0,.28)"/>
+    <g stroke="rgba(255,255,255,.4)" stroke-width="1.6"><path d="M162 37V96"/><path d="M176 30V89"/></g>
+    <g fill="#0b0d0e"><rect x="14" y="40" width="7" height="6"/><rect x="145" y="40" width="7" height="6"/><rect x="14" y="96" width="7" height="6"/><rect x="145" y="96" width="7" height="6"/></g>
+    <rect x="14" y="40" width="138" height="62" fill="none" stroke="rgba(255,255,255,.16)"/></svg>`;
 }
 
 // --------------------------------------------------------------- overview
@@ -116,32 +139,39 @@ views.overview = {
     }).filter(f => f.sku).sort((a, b) => (b.raw > 100) - (a.raw > 100) || b.mixed - a.mixed || a.p - b.p);   // overfilled, mixed, then emptiest
     const lowCount = faces.filter(f => f.p <= 10).length;
 
-    // Pick faces as BINS THAT FILL (redesign, 17 Dec 2026). The card's colour is
-    // the face's state - the question a supervisor asks of a pick face is "does
-    // it need me?": green no, orange low, grey empty, red over or mixed.
-    const faceState = f => f.qty === 0 ? { label: "Empty", tone: "bad", st: "empty" }
-      : f.raw > 100 ? { label: `${Math.round(f.raw)}% · over capacity`, tone: "bad", st: "over" }
-      : f.mixed ? { label: "Mixed SKUs", tone: "bad", st: "over" }
+    // Pick faces as DRUMS THAT FILL (v3, 17 Dec 2026, after Ramsin's reference
+    // shots). The card's colour is the face's state - the question a supervisor
+    // asks of a pick face is "does it need me?": green no, orange low, grey
+    // empty, red over or mixed. Tabs filter them in place.
+    const faceState = f => f.qty === 0 ? { label: "Empty", tone: "bad", st: "empty", tag: "Empty" }
+      : f.raw > 100 ? { label: `${Math.round(f.raw)}% · over capacity`, tone: "bad", st: "over", tag: "Over" }
+      : f.mixed ? { label: "Mixed SKUs", tone: "bad", st: "over", tag: "Mixed" }
       : f.p <= 10 ? { label: "Low", tone: "warn", st: "low" } : { label: "Stocked", tone: "ok", st: "ok" };
-    const lowRows = faces.slice(0, 4).map(f => {
+    const fCount = { all: faces.length, low: 0, empty: 0, over: 0, ok: 0 };
+    faces.forEach(f => fCount[faceState(f).st]++);
+    const lowRows = faces.slice(0, 24).map(f => {
       const state = faceState(f);
       const s = f.sku ? d.skus[f.sku] || {} : {};
       const stray = f.strays[0], strayBulk = stray ? bulkFor(stray.sku) : null;
       const act = f.mixed && f.raw <= 100
-        ? `<button type="button" class="btn btn-secondary btn-sm" data-action="move" data-sku="${esc(stray.sku)}" data-loc="${esc(f.code)}" data-qty="${stray.qty}" data-default="${stray.qty}"${strayBulk ? ` data-to="${esc(strayBulk.location)}"` : ""}>${ic("move")}Move out ${esc(stray.sku)}</button>`
+        ? `<button type="button" class="btn btn-chip" data-action="move" data-sku="${esc(stray.sku)}" data-loc="${esc(f.code)}" data-qty="${stray.qty}" data-default="${stray.qty}"${strayBulk ? ` data-to="${esc(strayBulk.location)}"` : ""}>${ic("move")}Move out ${esc(stray.sku)}</button>`
         : f.raw > 100 && f.sku
-        ? `<button type="button" class="btn btn-secondary btn-sm" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.code)}" data-qty="${f.qty}" data-default="${f.qty - f.cap}"${f.src ? ` data-to="${esc(f.src.location)}"` : ""}>${ic("move")}Move out</button>`
+        ? `<button type="button" class="btn btn-chip" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.code)}" data-qty="${f.qty}" data-default="${f.qty - f.cap}"${f.src ? ` data-to="${esc(f.src.location)}"` : ""}>${ic("move")}Move out</button>`
         : f.src
-        ? `<button type="button" class="btn btn-secondary btn-sm" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.src.location)}" data-qty="${f.src.qty}" data-to="${esc(f.code)}">${ic("move")}Replenish</button>`
+        ? `<button type="button" class="btn btn-chip" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.src.location)}" data-qty="${f.src.qty}" data-to="${esc(f.code)}">${ic("move")}Replenish</button>`
         : `<span class="l-act">${f.sku ? "No bulk stock" : "No SKU assigned"}</span>`;
-      return `<li class="face st-${state.st}">
-          <div class="l-top"><span class="mono">${esc(f.code)}</span>${pill(state)}</div>
-          <div class="art">${binSvg(Math.min(f.raw, 100) / 100)}<span class="pct">${pctText(f.raw)}</span></div>
-          <div class="l-sub">${f.sku ? `<span class="mono">${esc(f.sku)}</span> · ${esc(s.description || "")}` : "Empty location"}</div>
+      const art = drumSvg(Math.min(f.raw, 100) / 100, state.st);
+      const chipAt = Math.max(16, Math.min(80, art.top * 100));
+      return `<li class="face st-${state.st}" data-st="${state.st}">
+          <div class="l-top"><span class="mono">${esc(f.code)}</span><a class="more" href="#stock" data-find="${esc(f.code)}" aria-label="Show ${esc(f.code)} in Stock" title="Show in Stock"><i></i><i></i><i></i></a></div>
+          <div class="art drum">${art.svg}${f.qty ? `<span class="pct" style="top:${chipAt.toFixed(0)}%">${pctText(f.raw)}</span>` : ""}${state.tag ? `<span class="tag">${state.tag}</span>` : ""}</div>
+          <div class="l-sub">${esc(s.description || f.sku || "Empty location")}</div>
+          <div class="l-meta"><span class="mono">${esc(f.sku || "")}</span> · <span class="l-cap">${fmt(f.qty)} of ${fmt(f.cap)}</span>${state.st !== "ok" ? ` · <span class="l-state">${esc(state.label)}</span>` : ""}</div>
           ${f.mixed ? `<div class="l-sub l-stray">${ic("alert")}also ${f.strays.map(x => `<span class="mono">${esc(x.sku)}</span> ×${fmt(x.qty)}`).join(", ")}</div>` : ""}
-          <div class="l-foot"><span class="l-cap">${fmt(f.qty)} of ${fmt(f.cap)}</span>${act}</div>
+          <div class="l-foot">${act}</div>
         </li>`;
     }).join("");
+    const F_TABS = [["all", "All"], ["low", "Low"], ["empty", "Empty"], ["over", "Needs a move"], ["ok", "Stocked"]];
 
     // On hand, last 7 days, from the ledger.
     const wk = d.daily ? d.daily.slice(-7) : null;
@@ -151,7 +181,6 @@ views.overview = {
     const sentence = queue.length
       ? `${plural(queue.length, "task needs", "tasks need")} attention across receiving, picking and despatch.`
       : "Everything is up to date. No loads waiting, no orders to pick.";
-    const first = queue[0];
 
     // Zones as shipping containers THAT FILL (redesign, 17 Dec 2026). The fill
     // is BAYS IN USE - "where is there room?" is the question a zone answers.
@@ -164,11 +193,11 @@ views.overview = {
     const zoneRows = Object.keys(ZONES).map(z => {
       const q = qtyBy[z] || 0, c = capBy[z] || 0, raw = c ? (q / c) * 100 : 0, Z = ZONES[z];
       const bays = locsBy[z] || 0, used = usedBy[z] || 0, fill = bays ? used / bays : 0;
-      const st = raw > 100 ? { label: "Over", tone: "bad" } : fill >= 0.9 ? { label: "Full", tone: "bad" }
-        : fill >= 0.7 ? { label: "Busy", tone: "warn" } : { label: used ? "Room" : "Empty", tone: used ? "ok" : "slate" };
-      return `<div class="box-tile zbox z-${z.toLowerCase()}" style="--zc:var(${ZONE_COLOUR[z] || "--slate"})">
-        <div class="z-head"><span class="bt-name">${esc(Z.name)}</span>${pill(st)}</div>
-        <div class="art">${containerSvg(fill, z)}<span class="pct">${pctText(fill * 100)}</span></div>
+      const st = raw > 100 ? { label: "Over", st: "over" } : fill >= 0.9 ? { label: "Full", st: "over" }
+        : fill >= 0.7 ? { label: "Busy", st: "low" } : { label: used ? "Room" : "Empty", st: used ? "ok" : "empty" };
+      return `<div class="box-tile zbox st-${st.st} z-${z.toLowerCase()}" style="--zc:var(${ZONE_COLOUR[z] || "--slate"})">
+        <div class="z-head"><span class="bt-name"><i class="z-dot"></i>${esc(Z.name)}</span><span class="tag">${st.label}</span></div>
+        <div class="art box">${containerSvg(fill, st.st)}<span class="pct">${pctText(fill * 100)}</span></div>
         <div class="bt-bays"><b>${fmt(used)}</b> of ${plural(bays, "bay")} in use</div>
         <div class="bt-val">${fmt(q)} of ${fmt(c)} units<span${raw > 100 ? ' class="over"' : ""}>${pctText(raw)}${raw > 100 ? " · over" : ""}</span></div>
       </div>`;
@@ -180,17 +209,17 @@ views.overview = {
     faces.filter(f => f.src && !f.mixed && f.raw <= 100 && f.p <= 25).forEach(f => {
       const room = f.cap - f.qty, n = Math.min(room, f.src.qty);
       sugg.push({ text: `<b class="mono">${esc(f.code)}</b> is ${f.qty ? `at ${pctText(f.raw)}` : "empty"}. Refill ${fmt(n)} × <span class="mono">${esc(f.sku)}</span> from <b class="mono">${esc(f.src.location)}</b>.`,
-        btn: `<button type="button" class="btn btn-primary btn-sm" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.src.location)}" data-qty="${f.src.qty}" data-default="${n}" data-to="${esc(f.code)}">${ic("move")}Replenish ${esc(f.code)}</button>` });
+        btn: `<button type="button" class="sg-go" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.src.location)}" data-qty="${f.src.qty}" data-default="${n}" data-to="${esc(f.code)}"><span class="ring">${ic("arrow")}</span>Replenish ${esc(f.code)}</button>` });
     });
     d.orders.filter(o => o.status === "PICKED").forEach(o => sugg.push({
       text: `<b class="mono">${esc(o.id)}</b> for ${esc(o.customer)} is fully picked and waiting in despatch.`,
-      btn: `<a class="btn btn-primary btn-sm" href="#outbound">${ic("send")}Dispatch ${esc(o.id)}</a>` }));
+      btn: `<a class="sg-go" href="#outbound"><span class="ring">${ic("arrow")}</span>Dispatch ${esc(o.id)}</a>` }));
     open.filter(o => o.status !== "PICKED").slice(0, 2).forEach(o => sugg.push({
       text: `<b class="mono">${esc(o.id)}</b> for ${esc(o.customer)} has ${plural(o.ordered - o.picked, "unit")} to pick.`,
-      btn: `<a class="btn btn-primary btn-sm" href="#outbound">${ic("pick")}Pick ${esc(o.id)}</a>` }));
+      btn: `<a class="sg-go" href="#outbound"><span class="ring">${ic("arrow")}</span>Pick ${esc(o.id)}</a>` }));
     due.slice(0, 2).forEach(r => sugg.push({
       text: `<b class="mono">${esc(r.id)}</b> from ${esc(r.carrier)} is due: ${plural(r.expected - r.received, "unit")} to receive.`,
-      btn: `<a class="btn btn-primary btn-sm" href="#inbound">${ic("inbound")}Receive ${esc(r.id)}</a>` }));
+      btn: `<a class="sg-go" href="#inbound"><span class="ring">${ic("arrow")}</span>Receive ${esc(r.id)}</a>` }));
 
     // The work queue, grouped for the tabs.
     const group = q => q.tone === "bad" ? "urgent" : q.tone === "info" ? "in" : q.tone === "violet" ? "stock" : "out";
@@ -214,16 +243,19 @@ views.overview = {
         <div class="f-time">${timeTag(m.occurred_at)}</div></li>`;
     }).join("");
 
-    return `<div class="ov">
+    const dateTxt = new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short" }).format(new Date());
+    const timeTxt = new Intl.DateTimeFormat("en-AU", { hour: "numeric", minute: "2-digit" }).format(new Date());
+    const tag = q => q.tone === "bad" ? `<span class="tag t-crit">Critical</span>` : q.tone === "warn" ? `<span class="tag t-ready">Ready</span>`
+      : `<span class="tag t-todo">To-do</span>`;
+
+    return `<div class="ov">${ART_DEFS}
      <div class="ov-main">
       <section class="hero" aria-label="Summary">
-        ${HERO_MARK}
-        <div class="eyebrow">${esc(new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long" }).format(new Date()))} · Harbourline Sydney DC</div>
-        <h2>${esc(greeting())}${who ? `, ${esc(who)}` : ""}.</h2>
-        <p>${esc(sentence)}</p>
-        <div class="hero-actions">
-          ${first ? `<a class="btn btn-light" href="${first.href}">${ic(first.icon)}${esc(first.title)}</a>` : ""}
-          <a class="btn btn-glass" href="#map">${ic("map")}Open the map</a>
+        <div class="hero-top">
+          <div class="hero-pills"><span class="chip-pill">${ic("clock")}<b>${esc(dateTxt)}</b><span>${esc(timeTxt)}</span></span>
+            <span class="chip-pill">${ic("map")}Harbourline Sydney DC</span></div>
+          <h2>${esc(greeting())}${who ? `, ${esc(who)}` : ""}.</h2>
+          <p>${esc(sentence)}</p>
         </div>
         <div class="kpis">
           <a class="kpi" href="#stock">
@@ -251,21 +283,24 @@ views.overview = {
         </div>
       </section>
 
+      <section class="card panel ov-faces">
+        <div class="card-head"><div><h2>${ic("layers")}Pick faces</h2><div class="sub">${[fCount.over ? `${plural(fCount.over, "face")} to move stock out of` : "",
+            lowCount ? `${plural(lowCount, "face")} at 10% or less` : ""].filter(Boolean).join(" · ") || "Lowest first, none below 10%"}</div></div>
+          <div class="head-acts"><a class="act-link" href="#stock"><span class="ring">${ic("arrow")}</span>Stock</a>
+            <a class="ring-btn" href="#map" aria-label="Open the map" title="Open the map">${ic("map")}</a></div></div>
+        ${faces.length ? `<div class="q-tabs" role="tablist" aria-label="Filter pick faces">${F_TABS.filter(([k]) => k === "all" || fCount[k]).map(([k, label]) =>
+            `<button type="button" role="tab" data-ff="${k}" aria-selected="${k === "all"}">${label}<span>${fCount[k]}</span></button>`).join("")}</div>
+          <ul class="low faces">${lowRows}</ul>` : emptyState("layers", "slate", "No pick faces", "Locations in the PICK zone appear here.")}
+      </section>
+
       <section class="card panel ov-zones">
-        <div class="card-head"><div><h2>Zone utilisation</h2><div class="sub">Fill shows bays in use; units are counted against each bay's load line</div></div>
-          <a class="link" href="#map">Map ${ic("chevron")}</a></div>
+        <div class="card-head"><div><h2>${ic("map")}Zones</h2><div class="sub">Fill shows bays in use; units are counted against each bay's load line</div></div>
+          <div class="head-acts"><a class="act-link" href="#map"><span class="ring">${ic("arrow")}</span>Map</a></div></div>
         <div class="boxes zones">${zoneRows}</div>
       </section>
 
-      <section class="card panel ov-faces">
-        <div class="card-head"><div><h2>Pick faces</h2><div class="sub">${[faces.filter(f => f.raw > 100).length ? `${plural(faces.filter(f => f.raw > 100).length, "face")} over capacity` : "",
-            lowCount ? `${plural(lowCount, "face")} at 10% or less` : ""].filter(Boolean).join(" · ") || "Lowest first, none below 10%"}</div></div>
-          <a class="link" href="#stock">Stock ${ic("chevron")}</a></div>
-        ${faces.length ? `<ul class="low faces">${lowRows}</ul>` : emptyState("layers", "slate", "No pick faces", "Locations in the PICK zone appear here.")}
-      </section>
-
       <section class="card panel ov-trend">
-        <div class="card-head"><div><h2>Stock on hand</h2><div class="sub">Units in the building at the end of each day, rebuilt from the ledger</div></div>
+        <div class="card-head"><div><h2>${ic("stock")}Stock on hand</h2><div class="sub">Units in the building at the end of each day, rebuilt from the ledger</div></div>
           ${d.daily ? `<div class="seg sm" role="tablist" aria-label="Period">${[7, 14, 30].map(n =>
             `<button type="button" role="tab" data-trend="${n}" aria-selected="${ui.trendDays === n}">${n}d</button>`).join("")}</div>` : ""}</div>
         ${d.daily ? `<div class="trend-body" id="trend-body">${this.trendSummary(d.daily)}</div>`
@@ -275,26 +310,28 @@ views.overview = {
 
      <aside class="ov-rail" aria-label="What to do next">
       <section class="card panel suggest" aria-roledescription="carousel" aria-label="Suggestions">
-        <div class="card-head"><div><h2>${ic("sparkle")}Suggested next</h2><div class="sub">${sugg.length ? `${plural(sugg.length, "suggestion")} from live stock and orders` : "From live stock and orders"}</div></div>
-          ${sugg.length > 1 ? `<div class="sg-nav"><button type="button" class="icon-btn" data-sg="-1" aria-label="Previous suggestion">${ic("chevron")}</button><span class="sg-pos" aria-live="polite">1 / ${sugg.length}</span><button type="button" class="icon-btn" data-sg="1" aria-label="Next suggestion">${ic("chevron")}</button></div>` : ""}</div>
-        ${sugg.length ? sugg.map((g, i) => `<div class="sg"${i ? " hidden" : ""}><p>${g.text}</p>${g.btn}</div>`).join("")
+        <div class="card-head"><div><h2>${ic("sparkle")}Suggestions</h2></div>
+          ${sugg.length > 1 ? `<span class="sg-pos" aria-live="polite">1 of ${sugg.length}</span>` : ""}</div>
+        ${sugg.length ? sugg.map((g, i) => `<div class="sg"${i ? " hidden" : ""}><p>${g.text}</p>
+            <div class="sg-foot">${sugg.length > 1 ? `<span class="sg-nav"><button type="button" class="ring-btn" data-sg="-1" aria-label="Previous suggestion">${ic("arrow")}</button><button type="button" class="ring-btn" data-sg="1" aria-label="Next suggestion">${ic("arrow")}</button></span>` : "<span></span>"}${g.btn}</div></div>`).join("")
           : `<div class="sg"><p>Nothing to suggest. Every face has stock, and nothing is waiting.</p></div>`}
       </section>
 
       <section class="card panel tasks">
-        <div class="card-head"><div><h2>Work queue</h2><div class="sub">What needs a person next</div></div></div>
-        ${queue.length ? `<div class="q-tabs" role="tablist" aria-label="Filter the work queue">${TABS.filter(([k]) => k === "all" || counts[k]).map(([k, label]) =>
+        <div class="card-head"><div><h2><span class="sq">${ic("check")}</span>Tasks</h2></div>
+          ${queue.length > 8 ? `<button type="button" class="act-link" data-qall><span class="ring">${ic("arrow")}</span>See all</button>` : ""}</div>
+        ${queue.length ? `<div class="q-tabs dark" role="tablist" aria-label="Filter the work queue">${TABS.filter(([k]) => k === "all" || counts[k]).map(([k, label]) =>
             `<button type="button" role="tab" data-qf="${k}" aria-selected="${k === "all"}">${label}<span>${counts[k]}</span></button>`).join("")}</div>
-          <ul class="queue">${queue.slice(0, 8).map(q => `<li data-g="${group(q)}"><a class="q-item" href="${q.href}"${q.find ? ` data-find="${esc(q.find)}"` : ""}>
+          <ul class="queue">${queue.map((q, i) => `<li data-g="${group(q)}"${i >= 8 ? " hidden data-more" : ""}><a class="q-item" href="${q.href}"${q.find ? ` data-find="${esc(q.find)}"` : ""}>
                <span class="q-ico t-${q.tone}">${ic(q.icon)}</span>
-               <span><span class="q-title" style="display:block">${esc(q.title)}</span><span class="q-meta">${esc(q.meta)}</span></span>
+               <span class="q-body"><span class="q-row"><span class="q-title">${esc(q.title)}</span>${tag(q)}</span><span class="q-meta">${esc(q.meta)}</span></span>
                <span class="q-go">${ic("chevron")}</span></a></li>`).join("")}</ul>`
           : emptyState("check", "ok", "All caught up", "No loads to receive, no orders to pick, and the ledger balances.")}
       </section>
 
       <section class="card panel ov-feed">
-        <div class="card-head"><div><h2>Recent activity</h2><div class="sub">The latest movements on the ledger</div></div>
-          <a class="link" href="#ledger">Ledger ${ic("chevron")}</a></div>
+        <div class="card-head"><div><h2>${ic("ledger")}Recent activity</h2></div>
+          <a class="act-link" href="#ledger"><span class="ring">${ic("arrow")}</span>Ledger</a></div>
         ${feed ? `<ul class="feed">${feed}</ul>` : emptyState("ledger", "slate", "No movements yet", "Receive, move, pick or dispatch stock and it will appear here.")}
       </section>
      </aside>
@@ -325,12 +362,23 @@ views.overview = {
     const sg = $$(".suggest .sg"), pos = $(".sg-pos"); let at = 0;
     $$("[data-sg]").forEach(b => b.addEventListener("click", () => {
       sg[at].hidden = true; at = (at + Number(b.dataset.sg) + sg.length) % sg.length; sg[at].hidden = false;
-      if (pos) pos.textContent = `${at + 1} / ${sg.length}`;
+      if (pos) pos.textContent = `${at + 1} of ${sg.length}`;
     }));
-    // Work queue tabs: filter in place; nothing is fetched.
+    // Work queue tabs: filter in place; nothing is fetched. "All" shows the
+    // first eight until See all is pressed; a filtered tab shows every match.
+    let qAll = false;
+    const qShow = k => $$(".queue li").forEach(li => {
+      li.hidden = k === "all" ? (!qAll && li.hasAttribute("data-more")) : li.dataset.g !== k; });
     $$("[data-qf]").forEach(b => b.addEventListener("click", () => {
-      $$("[data-qf]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
-      $$(".queue li").forEach(li => { li.hidden = b.dataset.qf !== "all" && li.dataset.g !== b.dataset.qf; });
+      $$("[data-qf]").forEach(x => x.setAttribute("aria-selected", String(x === b))); qShow(b.dataset.qf);
+    }));
+    const more = $("[data-qall]");
+    if (more) more.addEventListener("click", () => { qAll = true; more.hidden = true;
+      $$("[data-qf]").forEach(x => x.setAttribute("aria-selected", String(x.dataset.qf === "all"))); qShow("all"); });
+    // Pick-face tabs, the same way.
+    $$("[data-ff]").forEach(b => b.addEventListener("click", () => {
+      $$("[data-ff]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+      $$(".faces .face").forEach(li => { li.hidden = b.dataset.ff !== "all" && li.dataset.st !== b.dataset.ff; });
     }));
     if (!d.daily) return;
     const sp = $("[data-spark]"); if (sp) sp.innerHTML = sparkSvg(d.daily.slice(-14).map(x => x.on_hand));

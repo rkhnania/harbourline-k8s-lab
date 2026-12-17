@@ -145,16 +145,16 @@
     <nav class="nav" aria-label="Primary">
       <div class="nav-group">
         <div class="nav-label">Operations</div>
-        <a class="nav-btn" href="#overview" data-route="overview"><svg class="ic" aria-hidden="true"><use href="#i-overview"></use></svg><span class="lbl">Overview</span></a>
-        <a class="nav-btn" href="#map" data-route="map"><svg class="ic" aria-hidden="true"><use href="#i-map"></use></svg><span class="lbl">Map</span></a>
-        <a class="nav-btn" href="#stock" data-route="stock"><svg class="ic" aria-hidden="true"><use href="#i-stock"></use></svg><span class="lbl">Stock</span></a>
-        <a class="nav-btn" href="#inbound" data-route="inbound"><svg class="ic" aria-hidden="true"><use href="#i-inbound"></use></svg><span class="lbl">Inbound</span><span class="count" hidden></span></a>
-        <a class="nav-btn" href="#outbound" data-route="outbound"><svg class="ic" aria-hidden="true"><use href="#i-outbound"></use></svg><span class="lbl">Outbound</span><span class="count" hidden></span></a>
+        <a class="nav-btn" href="#overview" data-route="overview" title="Overview"><svg class="ic" aria-hidden="true"><use href="#i-overview"></use></svg><span class="lbl">Overview</span></a>
+        <a class="nav-btn" href="#map" data-route="map" title="Map"><svg class="ic" aria-hidden="true"><use href="#i-map"></use></svg><span class="lbl">Map</span></a>
+        <a class="nav-btn" href="#stock" data-route="stock" title="Stock"><svg class="ic" aria-hidden="true"><use href="#i-stock"></use></svg><span class="lbl">Stock</span></a>
+        <a class="nav-btn" href="#inbound" data-route="inbound" title="Inbound"><svg class="ic" aria-hidden="true"><use href="#i-inbound"></use></svg><span class="lbl">Inbound</span><span class="count" hidden></span></a>
+        <a class="nav-btn" href="#outbound" data-route="outbound" title="Outbound"><svg class="ic" aria-hidden="true"><use href="#i-outbound"></use></svg><span class="lbl">Outbound</span><span class="count" hidden></span></a>
       </div>
       <div class="nav-group">
         <div class="nav-label">Control</div>
-        <a class="nav-btn" href="#ledger" data-route="ledger"><svg class="ic" aria-hidden="true"><use href="#i-ledger"></use></svg><span class="lbl">Ledger</span></a>
-        <a class="nav-btn" href="#audit" data-route="audit"><svg class="ic" aria-hidden="true"><use href="#i-audit"></use></svg><span class="lbl">Audit</span><span class="dot" hidden></span></a>
+        <a class="nav-btn" href="#ledger" data-route="ledger" title="Ledger"><svg class="ic" aria-hidden="true"><use href="#i-ledger"></use></svg><span class="lbl">Ledger</span></a>
+        <a class="nav-btn" href="#audit" data-route="audit" title="Audit"><svg class="ic" aria-hidden="true"><use href="#i-audit"></use></svg><span class="lbl">Audit</span><span class="dot" hidden></span></a>
       </div>
     </nav>
 
@@ -184,6 +184,10 @@
     </header>
 
     <main id="view" class="view" tabindex="-1" aria-live="polite" aria-busy="true"></main>
+
+    <!-- Desktop: search as a floating bar at the foot of the screen (v3, after
+         the references' assistant bar). The same palette as Ctrl K and #find. -->
+    <button class="find-bar" type="button" data-action="find" aria-label="Search SKUs, locations, orders and receipts" aria-keyshortcuts="Control+K"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"></use></svg><span>Find a SKU, location, order or receipt</span><kbd>Ctrl K</kbd></button>
 
     <footer class="foot">
       Plimsoll WMS · Harbourline Logistics — Portal proxies Core at <code>/api/</code> and Insight at <code>/reports/</code>.

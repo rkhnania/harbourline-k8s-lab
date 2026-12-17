@@ -95,3 +95,126 @@ body{background:var(--backdrop),var(--bg);background-attachment:fixed}
   .card.panel>.card-head{padding:16px 16px 4px}
   .q-tabs{padding:4px 16px 10px}
 }
+
+/* =====================================================================
+   v3 (17 Dec 2026) - CLOSER TO THE REFERENCES, at Ramsin's request ("as close
+   as the pics"). What changes for every page:
+   - the ground: a soft, out-of-focus blue-grey, like the references' photo
+   - panels: smoked glass, 32px corners; cards inside are graphite
+   - the shell: an icon rail with a white disc for the current page, round
+     controls in the top bar, and on desktop a floating search bar at the
+     foot of the screen (the references' "How can I help you?" - here it is
+     Plimsoll's search, the same palette as Ctrl K)
+   Brand teal stays the one accent; state colours stay state.
+   ===================================================================== */
+:root{
+  --bg:#121a20; --surface:#1a2329; --surface-2:#161e23; --surface-3:#222c33;
+  --line:#26323a; --line-strong:#36444d;
+  --ink:#f1f4f5; --ink-2:#cdd5d9; --muted:#9aa5ab; --faint:#6f7b82;
+  --panel:rgba(12,16,19,.58);
+  --card-bg:rgba(58,66,72,.42);
+  --card-muted:#aab3b8;
+  --task-bg:#0b0e10;
+  --pill-bg:rgba(30,38,44,.72);
+  --glass:var(--panel);
+  --glass-line:rgba(255,255,255,.07);
+  --backdrop:
+    radial-gradient(900px 420px at 48% -6%,rgba(196,206,212,.20),transparent 62%),
+    radial-gradient(760px 620px at 88% 40%,rgba(132,150,160,.16),transparent 66%),
+    radial-gradient(820px 560px at 6% 92%,rgba(56,84,100,.40),transparent 70%),
+    radial-gradient(600px 400px at 30% 40%,rgba(80,100,112,.14),transparent 70%),
+    linear-gradient(180deg,#2b3943 0%,#18222a 46%,#0f161b 100%);
+}
+:root[data-theme="light"]{
+  --panel:rgba(255,255,255,.72);
+  --card-bg:rgba(24,36,44,.86);
+  --card-muted:#b3bdc2;
+  --task-bg:#ffffff;
+  --pill-bg:rgba(255,255,255,.8);
+  --glass:var(--panel);
+  --glass-line:rgba(18,50,74,.10);
+  --backdrop:
+    radial-gradient(900px 420px at 48% -6%,rgba(255,255,255,.7),transparent 62%),
+    radial-gradient(820px 560px at 6% 92%,rgba(120,150,165,.28),transparent 70%),
+    linear-gradient(180deg,#d9e1e5 0%,#e8edf0 60%,#dde4e8 100%);
+}
+/* In light mode the cards stay dark graphite (the drums are drawn for a dark
+   card), so their text is light whatever the page's ink. */
+:root[data-theme="light"] .ov .faces .face,:root[data-theme="light"] .ov .zbox{--ink:#f1f4f5;--ink-2:#cdd5d9;color:#f1f4f5}
+
+.card.panel{border-radius:32px;background:var(--panel)}
+@supports (backdrop-filter:blur(10px)){ .card.panel{backdrop-filter:blur(28px) saturate(1.15)} }
+
+/* ---------- the shell, from 720px up: an icon rail ---------- */
+@media (min-width:720px){
+  :root{--side-w:96px}
+  .app{background:none}
+  .sidebar{background:transparent;align-items:center;padding:26px 0 22px;gap:30px;border:0}
+  .brand{padding:0}
+  .brand-text{display:none}
+  .mark{border-radius:50%}
+  .nav{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .nav-group{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .nav-label{display:none}
+  .nav-btn{width:52px;height:52px;min-height:0;padding:0;border-radius:50%;justify-content:center;gap:0;color:var(--ink-2);flex-direction:row}
+  .nav-btn .ic{width:23px;height:23px;opacity:1}
+  .nav-btn .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .nav-btn:hover{background:rgba(255,255,255,.08);color:var(--ink)}
+  .nav-btn[aria-current="page"]{background:#f4f6f7;color:#0b1013}
+  .nav-btn[aria-current="page"]::before{display:none}
+  .nav-btn .count{position:absolute;top:-3px;right:-4px;margin:0;min-width:21px;height:21px;padding:0 6px;border-radius:999px;
+    background:var(--primary);color:var(--on-primary);font-size:11px;font-weight:700;border:2px solid var(--bg)}
+  .nav-btn .dot{position:absolute;top:5px;right:5px;margin:0}
+  .side-foot{margin-top:auto;padding:0;border:0;background:none}
+  .side-foot .sf-row{display:none}
+  .side-foot .live{font-size:0;gap:0}
+  .topbar{background:color-mix(in srgb,var(--bg) 62%,transparent)!important;border-bottom:0;padding:18px 32px 12px}
+  @supports (backdrop-filter:blur(10px)){ .topbar{backdrop-filter:blur(22px) saturate(1.2)!important} }
+  .page-head h1{font:500 30px/1.1 var(--font);letter-spacing:-.01em}
+  .updated,.pill-status,.find-btn,.operator{border-radius:999px}
+  .updated{height:44px;display:inline-flex;align-items:center;padding:0 16px;background:var(--pill-bg);border:1px solid var(--glass-line)}
+  .pill-status{height:44px;padding:0 16px}
+  .icon-btn{width:44px;height:44px;border-radius:50%;background:var(--pill-bg);border:1px solid var(--glass-line)}
+  .operator{height:44px;background:var(--pill-bg);border-color:var(--glass-line)}
+  .operator .avatar{border-radius:50%}
+}
+:root[data-theme="light"] .nav-btn[aria-current="page"]{background:#12324a;color:#fff}
+
+/* ---------- desktop: the floating search bar ---------- */
+.find-bar{display:none}
+@media (min-width:1100px){
+  #find{min-width:0;height:44px;width:44px;padding:0;justify-content:center;border-radius:50%;background:var(--pill-bg);border-color:var(--glass-line)}
+  #find span,#find kbd{display:none}
+  .find-bar{display:flex;align-items:center;gap:14px;position:fixed;z-index:40;bottom:22px;
+    left:calc(var(--side-w) + (100vw - var(--side-w)) / 2);transform:translateX(-50%);width:min(560px,calc(100vw - var(--side-w) - 64px));
+    height:62px;padding:0 22px;border-radius:999px;border:1px solid rgba(255,255,255,.1);cursor:pointer;
+    background:rgba(52,62,68,.72);color:var(--ink-2);font:500 17px var(--font);box-shadow:0 24px 48px -18px rgba(0,0,0,.7)}
+  @supports (backdrop-filter:blur(10px)){ .find-bar{backdrop-filter:blur(22px) saturate(1.3)} }
+  .find-bar .ic{width:22px;height:22px;color:var(--ink)}
+  .find-bar span{flex:1;text-align:left}
+  .find-bar kbd{font:600 12px var(--font);color:var(--muted);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:4px 8px}
+  .find-bar:hover{border-color:rgba(255,255,255,.2);color:var(--ink)}
+  .find-bar:focus-visible{outline:none;box-shadow:var(--ring)}
+  .view{padding-bottom:110px}
+  .foot{padding-bottom:104px}
+}
+:root[data-theme="light"] .find-bar{background:rgba(255,255,255,.85);border-color:rgba(18,50,74,.12)}
+
+/* ---------- phone: header and the floating nav, as in the references ---------- */
+@media (max-width:719px){
+  .sidebar{background:rgba(30,36,40,.82);border-color:rgba(255,255,255,.09)}
+  .nav-btn[aria-current="page"]{background:rgba(255,255,255,.14);color:#fff}
+  .topbar{background:color-mix(in srgb,var(--bg) 62%,transparent)!important}
+  .page-head h1{font:500 22px/1.15 var(--font)}
+  .icon-btn,.find-btn,.operator,.pill-status{border-radius:999px}
+  .find-btn{border-radius:50%}
+}
+:root[data-theme="light"] .sidebar{background:rgba(255,255,255,.86)}
+/* iPad / small laptop: the top bar keeps to what fits beside the title. */
+@media (min-width:720px) and (max-width:1099px){
+  #page-sub,.updated{display:none}
+  .find-btn{min-width:0;height:44px;width:44px;padding:0;justify-content:center;border-radius:50%;background:var(--pill-bg);border-color:var(--glass-line)}
+  .find-btn span,.find-btn kbd{display:none}
+  .operator .meta{display:none}
+  .operator{padding:0 4px}
+}

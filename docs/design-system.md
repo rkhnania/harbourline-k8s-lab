@@ -1,4 +1,33 @@
-# Plimsoll design system — v2 (17 Dec 2026)
+# Plimsoll design system — v3 (17 Dec 2026)
+
+## v3: closer to the references
+
+Ramsin's follow-up to v2: make it look "as close as the pics". v2 borrowed the
+references' ideas; v3 takes their look as well:
+
+| Reference | v3 in Plimsoll |
+|---|---|
+| Solid 3D drums whose fill is the data, white % chip on the surface, black status tag (EMPTY, CLOSED) | Pick faces are shaded drums (`drumSvg`, overview.js): liquid in the state colour, chip sits on the surface, tag says Empty / Over / Mixed. The mark on the drum is a Plimsoll line, not a recycling symbol |
+| Cards glow their state from below: red, green, orange, graphite | `.face` / `.zbox` with `--st-card` per state |
+| Large code top-left, round `…` button top-right | Location code + a round `…` that opens Stock at that location |
+| Tabs with counts, white pill selected | Pick faces: All · Low · Empty · Needs a move · Stocked (filter in place) |
+| Suggestions: sparkle title, `1 of N`, round arrows, `↗ action` | Same, the action is the real one (Replenish, Pick, Dispatch, Receive) |
+| Tasks: black cards, coloured tag (Critical, System), To-Do outline, See all | The work queue: Critical / Ready / To-do tags; See all past eight |
+| Icon rail with a white disc for the current page, teal count badges | The shell from 720 px up; labels kept for screen readers and as tooltips |
+| Round pills in the top bar (weather, date, score) | Date and site pills on the Overview; round controls in the top bar |
+| "How can I help you?" bar floating at the foot | Plimsoll's search (same palette as Ctrl K), desktop only |
+| Phone: two cards a row, floating nav with a lighter pill for the current page | Same |
+| Blurred blue-grey photo ground | A soft blue-grey gradient ground (no image to download) |
+
+Not taken: the weather, the football score, the avatar photo, and an AI chat
+(Plimsoll has none; nothing on the page pretends otherwise).
+
+Light mode still works; the drum cards stay dark graphite in it, because the
+drums are drawn for a dark card.
+
+---
+
+# v2 (17 Dec 2026) — kept for the record
 
 The redesign brief: a premium, consistent product across desktop, iPad,
 Android and iPhone; each page shaped to its own job; every existing behaviour
@@ -70,8 +99,8 @@ object.
 
 | Page | Status |
 |---|---|
-| Overview | **v2 — 17 Dec** |
-| Phone navigation | **v2 — 17 Dec** (floating pill) |
+| Overview | **v3 — 17 Dec** (drums, state cards, Suggestions, Tasks) |
+| Shell | **v3 — 17 Dec** (icon rail, round top-bar controls, floating search on desktop, floating pill nav on phones) |
 | Stock | next: bays as cards with fill and filters with counts; a table view kept for desktop |
 | Inbound / Outbound | then: documents as cards with progress, thumb-first actions on phones |
 | Ledger, Audit | then: the tabs component; audit verdict as the hero |
