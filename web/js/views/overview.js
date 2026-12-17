@@ -13,6 +13,38 @@ const BOX_ART = `<rect x="2" y="4" width="116" height="44" rx="2" fill="currentC
   <rect x="2" y="4" width="116" height="44" rx="2" fill="none" stroke="rgba(255,255,255,.18)"/>`;
 
 
+// "0%" for 900 units in a 224,000-unit zone is a lie of rounding: say <1%.
+const pctText = v => v <= 0 ? "0%" : v < 1 ? "<1%" : v < 10 ? `${(Math.round(v * 10) / 10).toString()}%` : `${Math.round(v)}%`;
+
+// A 20 ft container that fills from the back wall to the doors: shell dark,
+// cargo in the zone's colour, the doors (the load line) always drawn on top.
+function containerSvg(f, id) {
+  const w = 156 * Math.max(0, Math.min(1, f));
+  return `<svg viewBox="0 0 160 70" aria-hidden="true"><defs><clipPath id="zc-${id}"><rect x="2" y="6" width="156" height="58" rx="3"/></clipPath></defs>
+    <rect x="2" y="6" width="156" height="58" rx="3" class="c-shell"/>
+    <g clip-path="url(#zc-${id})"><rect x="2" y="6" width="${w.toFixed(1)}" height="58" class="c-fill"/>
+      <rect x="2" y="6" width="${w.toFixed(1)}" height="7" fill="rgba(255,255,255,.18)"/></g>
+    <g stroke="rgba(0,0,0,.28)" stroke-width="2">${Array.from({ length: 17 }, (_, i) => `<line x1="${12 + i * 7}" y1="12" x2="${12 + i * 7}" y2="58"/>`).join("")}</g>
+    <rect x="132" y="9" width="24" height="52" fill="rgba(0,0,0,.22)"/>
+    <g stroke="rgba(255,255,255,.55)" stroke-width="1.6"><line x1="138" y1="10" x2="138" y2="60"/><line x1="150" y1="10" x2="150" y2="60"/></g>
+    <g fill="rgba(0,0,0,.4)"><rect x="2" y="6" width="7" height="6"/><rect x="151" y="6" width="7" height="6"/><rect x="2" y="58" width="7" height="6"/><rect x="151" y="58" width="7" height="6"/></g>
+    <rect x="2" y="6" width="156" height="58" rx="3" fill="none" stroke="rgba(255,255,255,.2)"/></svg>`;
+}
+// A pick-face bin, front on, filling from its floor up. The cargo is drawn as
+// its own shape along the bin's tapered sides, so no clip ids repeat when
+// several bins share a page.
+function binSvg(f) {
+  const xl = y => 10 + (y - 14) * 6 / 62, xr = y => 86 - (y - 14) * 6 / 62;
+  const y0 = Math.max(16, 80 - 64 * Math.max(0, Math.min(1, f))), n = v => v.toFixed(1);
+  const cargo = f > 0 ? `<path d="M${n(xl(y0))} ${n(y0)}H${n(xr(y0))}L80 76Q79.6 80 76 80H20Q16.4 80 16 76Z" class="b-fill"/>
+    <path d="M${n(xl(y0))} ${n(y0)}H${n(xr(y0))}" stroke="rgba(255,255,255,.35)" stroke-width="2.5"/>` : "";
+  return `<svg viewBox="0 0 96 84" aria-hidden="true">
+    <path d="M10 14h76l-6 62q-.4 4-4 4H20q-3.6 0-4-4Z" class="b-shell"/>${cargo}
+    <rect x="6" y="8" width="84" height="10" rx="3" class="b-lip"/>
+    <rect x="36" y="22" width="24" height="6" rx="3" fill="rgba(0,0,0,.35)"/>
+    <path d="M10 14h76l-6 62q-.4 4-4 4H20q-3.6 0-4-4Z" fill="none" stroke="rgba(255,255,255,.22)"/></svg>`;
+}
+
 // --------------------------------------------------------------- overview
 views.overview = {
   title: "Overview", sub: "Live position of the warehouse",
@@ -34,6 +66,7 @@ views.overview = {
     const lines = d.stock.lines.filter(l => l.qty > 0);
     const skuCount = new Set(lines.map(l => l.sku)).size;
 
+    const ZONE_COLOUR = { RECV: "--z-recv", BULK: "--z-bulk", PICK: "--z-pick", DISP: "--z-desp" };
     const capBy = {}, qtyBy = {}, locsBy = {};
     d.locs.forEach(l => { capBy[l.zone] = (capBy[l.zone] || 0) + l.capacity; locsBy[l.zone] = (locsBy[l.zone] || 0) + 1; });
     d.stock.lines.forEach(l => { qtyBy[l.zone] = (qtyBy[l.zone] || 0) + l.qty; });
@@ -82,10 +115,16 @@ views.overview = {
     // space, not a face running low - listing them would bury the real ones.
     }).filter(f => f.sku).sort((a, b) => (b.raw > 100) - (a.raw > 100) || b.mixed - a.mixed || a.p - b.p);   // overfilled, mixed, then emptiest
     const lowCount = faces.filter(f => f.p <= 10).length;
+
+    // Pick faces as BINS THAT FILL (redesign, 17 Dec 2026). The card's colour is
+    // the face's state - the question a supervisor asks of a pick face is "does
+    // it need me?": green no, orange low, grey empty, red over or mixed.
+    const faceState = f => f.qty === 0 ? { label: "Empty", tone: "bad", st: "empty" }
+      : f.raw > 100 ? { label: `${Math.round(f.raw)}% · over capacity`, tone: "bad", st: "over" }
+      : f.mixed ? { label: "Mixed SKUs", tone: "bad", st: "over" }
+      : f.p <= 10 ? { label: "Low", tone: "warn", st: "low" } : { label: "Stocked", tone: "ok", st: "ok" };
     const lowRows = faces.slice(0, 4).map(f => {
-      const state = f.qty === 0 ? { label: "Empty", tone: "bad" } : f.raw > 100 ? { label: `${Math.round(f.raw)}% · over capacity`, tone: "bad" }
-        : f.mixed ? { label: "Mixed SKUs", tone: "bad" }
-        : f.p <= 10 ? { label: "Low", tone: "warn" } : { label: `${Math.round(f.p)}%`, tone: "slate" };
+      const state = faceState(f);
       const s = f.sku ? d.skus[f.sku] || {} : {};
       const stray = f.strays[0], strayBulk = stray ? bulkFor(stray.sku) : null;
       const act = f.mixed && f.raw <= 100
@@ -95,12 +134,13 @@ views.overview = {
         : f.src
         ? `<button type="button" class="btn btn-secondary btn-sm" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.src.location)}" data-qty="${f.src.qty}" data-to="${esc(f.code)}">${ic("move")}Replenish</button>`
         : `<span class="l-act">${f.sku ? "No bulk stock" : "No SKU assigned"}</span>`;
-      return `<li><div style="min-width:0"><div class="l-top"><span class="mono">${esc(f.code)}</span>${pill(state)}</div>
+      return `<li class="face st-${state.st}">
+          <div class="l-top"><span class="mono">${esc(f.code)}</span>${pill(state)}</div>
+          <div class="art">${binSvg(Math.min(f.raw, 100) / 100)}<span class="pct">${pctText(f.raw)}</span></div>
           <div class="l-sub">${f.sku ? `<span class="mono">${esc(f.sku)}</span> · ${esc(s.description || "")}` : "Empty location"}</div>
-          ${f.mixed ? `<div class="l-sub l-stray">${ic("alert")}also ${f.strays.map(x => `<span class="mono">${esc(x.sku)}</span> ×${fmt(x.qty)}`).join(", ")}</div>` : ""}</div>
-        ${act}
-        <div class="progress load bar-${f.raw > 100 ? "bad" : f.p <= 10 ? "warn" : "teal"}" role="progressbar" aria-label="${esc(f.code)} fill" aria-valuenow="${Math.round(f.p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${f.p}%"></span></div>
-      </li>`;
+          ${f.mixed ? `<div class="l-sub l-stray">${ic("alert")}also ${f.strays.map(x => `<span class="mono">${esc(x.sku)}</span> ×${fmt(x.qty)}`).join(", ")}</div>` : ""}
+          <div class="l-foot"><span class="l-cap">${fmt(f.qty)} of ${fmt(f.cap)}</span>${act}</div>
+        </li>`;
     }).join("");
 
     // On hand, last 7 days, from the ledger.
@@ -113,22 +153,52 @@ views.overview = {
       : "Everything is up to date. No loads waiting, no orders to pick.";
     const first = queue[0];
 
-    // Zones as shipping containers (visual refresh, 8 Dec 2026). Each box is
-    // painted in its zone's colour and carries the load-line gauge under it,
-    // so "how full is Bulk storage" reads the way a yard planner reads a stack.
-    const ZONE_COLOUR = { RECV: "--z-recv", BULK: "--z-bulk", PICK: "--z-pick", DISP: "--z-desp" };
+    // Zones as shipping containers THAT FILL (redesign, 17 Dec 2026). The fill
+    // is BAYS IN USE - "where is there room?" is the question a zone answers.
+    // Units against capacity is the second line, never rounded down to a
+    // misleading 0%: the layout import made Bulk 224,000 units of capacity, so
+    // a busy warehouse reads 0.4%, and says so.
+    const usedBy = {};
+    const heldAt = {}; d.stock.lines.forEach(l => { if (l.qty > 0) heldAt[l.location] = (heldAt[l.location] || 0) + l.qty; });
+    d.locs.forEach(l => { if (heldAt[l.code]) usedBy[l.zone] = (usedBy[l.zone] || 0) + 1; });
     const zoneRows = Object.keys(ZONES).map(z => {
-      const q = qtyBy[z] || 0, c = capBy[z] || 0, p = pct(q, c), raw = c ? (q / c) * 100 : 0, Z = ZONES[z];
-      return `<div class="box-tile">
-        <svg class="box" viewBox="0 0 120 52" style="color:var(${ZONE_COLOUR[z] || "--slate"})" aria-hidden="true">${BOX_ART}</svg>
-        <div class="bt-name">${esc(Z.name)}</div>
-        <div class="bt-sub">${plural(locsBy[z] || 0, "location")}</div>
-        <div class="bt-val"><b>${fmt(q)}</b> / ${fmt(c)}<span${raw > 100 ? ' class="over"' : ""}>${Math.round(raw)}%${raw > 100 ? " · over" : ""}</span></div>
-        <div class="progress load bar-${raw > 100 ? "bad" : "zone"}" style="--zone:var(${ZONE_COLOUR[z] || "--slate"})" role="progressbar" aria-label="${esc(Z.name)} utilisation" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div>
+      const q = qtyBy[z] || 0, c = capBy[z] || 0, raw = c ? (q / c) * 100 : 0, Z = ZONES[z];
+      const bays = locsBy[z] || 0, used = usedBy[z] || 0, fill = bays ? used / bays : 0;
+      const st = raw > 100 ? { label: "Over", tone: "bad" } : fill >= 0.9 ? { label: "Full", tone: "bad" }
+        : fill >= 0.7 ? { label: "Busy", tone: "warn" } : { label: used ? "Room" : "Empty", tone: used ? "ok" : "slate" };
+      return `<div class="box-tile zbox z-${z.toLowerCase()}" style="--zc:var(${ZONE_COLOUR[z] || "--slate"})">
+        <div class="z-head"><span class="bt-name">${esc(Z.name)}</span>${pill(st)}</div>
+        <div class="art">${containerSvg(fill, z)}<span class="pct">${pctText(fill * 100)}</span></div>
+        <div class="bt-bays"><b>${fmt(used)}</b> of ${plural(bays, "bay")} in use</div>
+        <div class="bt-val">${fmt(q)} of ${fmt(c)} units<span${raw > 100 ? ' class="over"' : ""}>${pctText(raw)}${raw > 100 ? " · over" : ""}</span></div>
       </div>`;
     }).join("");
 
-    const feed = d.moves.map(m => {
+    // What to do next, one at a time - the queue's actionable items as
+    // sentences with the button that does them.
+    const sugg = [];
+    faces.filter(f => f.src && !f.mixed && f.raw <= 100 && f.p <= 25).forEach(f => {
+      const room = f.cap - f.qty, n = Math.min(room, f.src.qty);
+      sugg.push({ text: `<b class="mono">${esc(f.code)}</b> is ${f.qty ? `at ${pctText(f.raw)}` : "empty"}. Refill ${fmt(n)} × <span class="mono">${esc(f.sku)}</span> from <b class="mono">${esc(f.src.location)}</b>.`,
+        btn: `<button type="button" class="btn btn-primary btn-sm" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.src.location)}" data-qty="${f.src.qty}" data-default="${n}" data-to="${esc(f.code)}">${ic("move")}Replenish ${esc(f.code)}</button>` });
+    });
+    d.orders.filter(o => o.status === "PICKED").forEach(o => sugg.push({
+      text: `<b class="mono">${esc(o.id)}</b> for ${esc(o.customer)} is fully picked and waiting in despatch.`,
+      btn: `<a class="btn btn-primary btn-sm" href="#outbound">${ic("send")}Dispatch ${esc(o.id)}</a>` }));
+    open.filter(o => o.status !== "PICKED").slice(0, 2).forEach(o => sugg.push({
+      text: `<b class="mono">${esc(o.id)}</b> for ${esc(o.customer)} has ${plural(o.ordered - o.picked, "unit")} to pick.`,
+      btn: `<a class="btn btn-primary btn-sm" href="#outbound">${ic("pick")}Pick ${esc(o.id)}</a>` }));
+    due.slice(0, 2).forEach(r => sugg.push({
+      text: `<b class="mono">${esc(r.id)}</b> from ${esc(r.carrier)} is due: ${plural(r.expected - r.received, "unit")} to receive.`,
+      btn: `<a class="btn btn-primary btn-sm" href="#inbound">${ic("inbound")}Receive ${esc(r.id)}</a>` }));
+
+    // The work queue, grouped for the tabs.
+    const group = q => q.tone === "bad" ? "urgent" : q.tone === "info" ? "in" : q.tone === "violet" ? "stock" : "out";
+    const counts = { all: queue.length, urgent: 0, in: 0, out: 0, stock: 0 };
+    queue.forEach(q => counts[group(q)]++);
+    const TABS = [["all", "All"], ["urgent", "Urgent"], ["in", "Inbound"], ["out", "Outbound"], ["stock", "Stock"]];
+
+    const feed = d.moves.slice(0, 6).map(m => {
       const R = REASONS[m.reason] || { label: m.reason, tone: "slate", icon: "adjust" };
       const a = parseActor(m.actor);
       const s = `<b>${fmt(m.qty)}</b> × <a class="mono" href="#stock" data-find="${esc(m.sku)}" title="Show ${esc(m.sku)} in Stock">${esc(m.sku)}</a>`;
@@ -144,81 +214,91 @@ views.overview = {
         <div class="f-time">${timeTag(m.occurred_at)}</div></li>`;
     }).join("");
 
-    return `
+    return `<div class="ov">
+     <div class="ov-main">
       <section class="hero" aria-label="Summary">
         ${HERO_MARK}
-        <div class="eyebrow">${esc(new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long" }).format(new Date()))}</div>
+        <div class="eyebrow">${esc(new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long" }).format(new Date()))} · Harbourline Sydney DC</div>
         <h2>${esc(greeting())}${who ? `, ${esc(who)}` : ""}.</h2>
         <p>${esc(sentence)}</p>
         <div class="hero-actions">
           ${first ? `<a class="btn btn-light" href="${first.href}">${ic(first.icon)}${esc(first.title)}</a>` : ""}
-          <a class="btn btn-glass" href="#stock">${ic("stock")}View stock</a>
+          <a class="btn btn-glass" href="#map">${ic("map")}Open the map</a>
+        </div>
+        <div class="kpis">
+          <a class="kpi" href="#stock">
+            <div class="k-top">${ic("stock")}On hand</div>
+            <div class="k-val">${fmt(d.stock.on_hand)}<small>units</small></div>
+            ${wk ? `<div class="k-spark"><div class="k-foot"><span class="delta">${inWk || outWk ? `${inWk ? `+${fmt(inWk)}` : "0"} in · ${outWk ? `−${fmt(outWk)}` : "0"} out` : "No receipts or dispatches"}</span> · last 7 days</div>
+              <div class="spark" data-spark aria-hidden="true"></div></div>`
+                 : `<div class="k-foot">${plural(skuCount, "SKU")} across ${plural(lines.length, "location")}</div>`}
+          </a>
+          <a class="kpi" href="#outbound">
+            <div class="k-top">${ic("outbound")}Open orders</div>
+            <div class="k-val">${fmt(open.length)}</div>
+            <div class="k-foot">${open.length ? `${plural(toPick, "unit")} to pick${ready ? ` · ${fmt(ready)} ready to ship` : ""}` : "No orders waiting"}</div>
+          </a>
+          <a class="kpi" href="#inbound">
+            <div class="k-top">${ic("inbound")}Inbound due</div>
+            <div class="k-val">${fmt(dueUnits)}<small>units</small></div>
+            <div class="k-foot">${due.length ? `${plural(due.length, "load")} awaiting receipt` : "No loads due"}</div>
+          </a>
+          <a class="kpi ${d.rec.balanced ? "ok" : "bad"}" href="#audit">
+            <div class="k-top">${ic(d.rec.balanced ? "audit" : "audit-bad")}Ledger</div>
+            <div class="k-val">${d.rec.balanced ? "In balance" : fmt(d.rec.discrepancy_count)}</div>
+            <div class="k-foot">${d.rec.balanced ? "Stock matches the movement ledger" : "discrepancies between ledger and stock"}</div>
+          </a>
         </div>
       </section>
 
-      <div class="kpis">
-        <a class="card kpi" href="#stock">
-          <div class="k-top">On hand<span class="k-ico t-teal">${ic("stock")}</span></div>
-          <div class="k-val">${fmt(d.stock.on_hand)}<small>units</small></div>
-          ${wk ? `<div class="k-spark"><div class="k-foot"><span class="delta">${inWk || outWk ? `${inWk ? `+${fmt(inWk)}` : "0"} in · ${outWk ? `−${fmt(outWk)}` : "0"} out` : "No receipts or dispatches"}</span><br>last 7 days</div>
-            <div class="spark" data-spark aria-hidden="true"></div></div>`
-               : `<div class="k-foot">${plural(skuCount, "SKU")} across ${plural(lines.length, "location")}</div>`}
-        </a>
-        <a class="card kpi" href="#outbound">
-          <div class="k-top">Open orders<span class="k-ico t-warn">${ic("outbound")}</span></div>
-          <div class="k-val">${fmt(open.length)}</div>
-          <div class="k-foot">${open.length ? `${plural(toPick, "unit")} to pick${ready ? ` · ${fmt(ready)} ready to ship` : ""}` : "No orders waiting"}</div>
-        </a>
-        <a class="card kpi" href="#inbound">
-          <div class="k-top">Inbound due<span class="k-ico t-info">${ic("inbound")}</span></div>
-          <div class="k-val">${fmt(dueUnits)}<small>units</small></div>
-          <div class="k-foot">${due.length ? `${plural(due.length, "load")} awaiting receipt` : "No loads due"}</div>
-        </a>
-        <a class="card kpi ${d.rec.balanced ? "ok" : "bad"}" href="#audit">
-          <div class="k-top">Ledger integrity<span class="k-ico ${d.rec.balanced ? "t-ok" : "t-bad"}">${ic(d.rec.balanced ? "audit" : "audit-bad")}</span></div>
-          <div class="k-val">${d.rec.balanced ? "In balance" : fmt(d.rec.discrepancy_count)}</div>
-          <div class="k-foot">${d.rec.balanced ? "Stock matches the movement ledger" : "discrepancies between ledger and stock"}</div>
-        </a>
-      </div>
+      <section class="card panel ov-zones">
+        <div class="card-head"><div><h2>Zone utilisation</h2><div class="sub">Fill shows bays in use; units are counted against each bay's load line</div></div>
+          <a class="link" href="#map">Map ${ic("chevron")}</a></div>
+        <div class="boxes zones">${zoneRows}</div>
+      </section>
 
-      <div class="two-col">
-        <section class="card">
-          <div class="card-head"><div><h2>Stock on hand</h2><div class="sub">Units in the building at the end of each day, rebuilt from the ledger</div></div>
-            ${d.daily ? `<div class="seg sm" role="tablist" aria-label="Period">${[7, 14, 30].map(n =>
-              `<button type="button" role="tab" data-trend="${n}" aria-selected="${ui.trendDays === n}">${n}d</button>`).join("")}</div>` : ""}</div>
-          ${d.daily ? `<div class="trend-body" id="trend-body">${this.trendSummary(d.daily)}</div>`
-                    : emptyState("clock", "slate", "Trend unavailable", "Insight's daily report did not answer. The rest of the Overview is live.")}
-        </section>
-        <section class="card">
-          <div class="card-head"><div><h2>Pick faces</h2><div class="sub">${[faces.filter(f => f.raw > 100).length ? `${plural(faces.filter(f => f.raw > 100).length, "face")} over capacity` : "",
-              lowCount ? `${plural(lowCount, "face")} at 10% or less` : ""].filter(Boolean).join(" · ") || "Lowest first, none below 10%"}</div></div>
-            <a class="link" href="#stock">Stock ${ic("chevron")}</a></div>
-          ${faces.length ? `<ul class="low">${lowRows}</ul>` : emptyState("layers", "slate", "No pick faces", "Locations in the PICK zone appear here.")}
-        </section>
-      </div>
+      <section class="card panel ov-faces">
+        <div class="card-head"><div><h2>Pick faces</h2><div class="sub">${[faces.filter(f => f.raw > 100).length ? `${plural(faces.filter(f => f.raw > 100).length, "face")} over capacity` : "",
+            lowCount ? `${plural(lowCount, "face")} at 10% or less` : ""].filter(Boolean).join(" · ") || "Lowest first, none below 10%"}</div></div>
+          <a class="link" href="#stock">Stock ${ic("chevron")}</a></div>
+        ${faces.length ? `<ul class="low faces">${lowRows}</ul>` : emptyState("layers", "slate", "No pick faces", "Locations in the PICK zone appear here.")}
+      </section>
 
-      <div class="two-col">
-        <section class="card">
-          <div class="card-head"><div><h2>Zone utilisation</h2><div class="sub">Units held against location capacity</div></div>
-            <a class="link" href="#stock">Stock ${ic("chevron")}</a></div>
-          <div class="boxes">${zoneRows}</div>
-        </section>
-        <section class="card">
-          <div class="card-head"><div><h2>Work queue</h2><div class="sub">What needs a person next</div></div></div>
-          ${queue.length
-            ? `<ul class="queue">${queue.slice(0, 6).map(q => `<li><a class="q-item" href="${q.href}"${q.find ? ` data-find="${esc(q.find)}"` : ""}>
-                 <span class="q-ico t-${q.tone}">${ic(q.icon)}</span>
-                 <span><span class="q-title" style="display:block">${esc(q.title)}</span><span class="q-meta">${esc(q.meta)}</span></span>
-                 <span class="q-go">${ic("chevron")}</span></a></li>`).join("")}</ul>`
-            : emptyState("check", "ok", "All caught up", "No loads to receive, no orders to pick, and the ledger balances.")}
-        </section>
-      </div>
+      <section class="card panel ov-trend">
+        <div class="card-head"><div><h2>Stock on hand</h2><div class="sub">Units in the building at the end of each day, rebuilt from the ledger</div></div>
+          ${d.daily ? `<div class="seg sm" role="tablist" aria-label="Period">${[7, 14, 30].map(n =>
+            `<button type="button" role="tab" data-trend="${n}" aria-selected="${ui.trendDays === n}">${n}d</button>`).join("")}</div>` : ""}</div>
+        ${d.daily ? `<div class="trend-body" id="trend-body">${this.trendSummary(d.daily)}</div>`
+                  : emptyState("clock", "slate", "Trend unavailable", "Insight's daily report did not answer. The rest of the Overview is live.")}
+      </section>
+     </div>
 
-      <section class="card">
-        <div class="card-head"><div><h2>Recent activity</h2><div class="sub">The latest movements written to the ledger</div></div>
-          <a class="link" href="#ledger">Full ledger ${ic("chevron")}</a></div>
+     <aside class="ov-rail" aria-label="What to do next">
+      <section class="card panel suggest" aria-roledescription="carousel" aria-label="Suggestions">
+        <div class="card-head"><div><h2>${ic("sparkle")}Suggested next</h2><div class="sub">${sugg.length ? `${plural(sugg.length, "suggestion")} from live stock and orders` : "From live stock and orders"}</div></div>
+          ${sugg.length > 1 ? `<div class="sg-nav"><button type="button" class="icon-btn" data-sg="-1" aria-label="Previous suggestion">${ic("chevron")}</button><span class="sg-pos" aria-live="polite">1 / ${sugg.length}</span><button type="button" class="icon-btn" data-sg="1" aria-label="Next suggestion">${ic("chevron")}</button></div>` : ""}</div>
+        ${sugg.length ? sugg.map((g, i) => `<div class="sg"${i ? " hidden" : ""}><p>${g.text}</p>${g.btn}</div>`).join("")
+          : `<div class="sg"><p>Nothing to suggest. Every face has stock, and nothing is waiting.</p></div>`}
+      </section>
+
+      <section class="card panel tasks">
+        <div class="card-head"><div><h2>Work queue</h2><div class="sub">What needs a person next</div></div></div>
+        ${queue.length ? `<div class="q-tabs" role="tablist" aria-label="Filter the work queue">${TABS.filter(([k]) => k === "all" || counts[k]).map(([k, label]) =>
+            `<button type="button" role="tab" data-qf="${k}" aria-selected="${k === "all"}">${label}<span>${counts[k]}</span></button>`).join("")}</div>
+          <ul class="queue">${queue.slice(0, 8).map(q => `<li data-g="${group(q)}"><a class="q-item" href="${q.href}"${q.find ? ` data-find="${esc(q.find)}"` : ""}>
+               <span class="q-ico t-${q.tone}">${ic(q.icon)}</span>
+               <span><span class="q-title" style="display:block">${esc(q.title)}</span><span class="q-meta">${esc(q.meta)}</span></span>
+               <span class="q-go">${ic("chevron")}</span></a></li>`).join("")}</ul>`
+          : emptyState("check", "ok", "All caught up", "No loads to receive, no orders to pick, and the ledger balances.")}
+      </section>
+
+      <section class="card panel ov-feed">
+        <div class="card-head"><div><h2>Recent activity</h2><div class="sub">The latest movements on the ledger</div></div>
+          <a class="link" href="#ledger">Ledger ${ic("chevron")}</a></div>
         ${feed ? `<ul class="feed">${feed}</ul>` : emptyState("ledger", "slate", "No movements yet", "Receive, move, pick or dispatch stock and it will appear here.")}
-      </section>`;
+      </section>
+     </aside>
+    </div>`;
   },
   trendSummary(all) {
     const days = all.slice(-ui.trendDays);
@@ -241,6 +321,17 @@ views.overview = {
       </details>`;
   },
   after(d) {
+    // Suggestions: one at a time, arrows step through them.
+    const sg = $$(".suggest .sg"), pos = $(".sg-pos"); let at = 0;
+    $$("[data-sg]").forEach(b => b.addEventListener("click", () => {
+      sg[at].hidden = true; at = (at + Number(b.dataset.sg) + sg.length) % sg.length; sg[at].hidden = false;
+      if (pos) pos.textContent = `${at + 1} / ${sg.length}`;
+    }));
+    // Work queue tabs: filter in place; nothing is fetched.
+    $$("[data-qf]").forEach(b => b.addEventListener("click", () => {
+      $$("[data-qf]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+      $$(".queue li").forEach(li => { li.hidden = b.dataset.qf !== "all" && li.dataset.g !== b.dataset.qf; });
+    }));
     if (!d.daily) return;
     const sp = $("[data-spark]"); if (sp) sp.innerHTML = sparkSvg(d.daily.slice(-14).map(x => x.on_hand));
     const t = $("#trend"); if (t) drawTrend(t, d.daily.slice(-ui.trendDays));

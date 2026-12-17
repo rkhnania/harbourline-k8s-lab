@@ -1,0 +1,97 @@
+/* Plimsoll design system, v2 (17 Dec 2026) - layered over portal.css.
+
+   Ramsin's brief: a premium, consistent product across desktop, iPad and
+   phone, from three reference designs (a waste-container platform: objects
+   whose fill IS the data, cards tinted by state, a suggestions + tasks rail,
+   a floating pill nav on phones, glass panels on a deep backdrop).
+
+   What this file owns, for every page:
+   - depth: a lit backdrop and glass panels, instead of flat slabs
+   - shape: one radius scale - 24 panels, 16 cards, 12 controls, pill nav/tabs
+   - state colour: the four fills a stocked object can be in (ok, low, over,
+     empty), used by the Overview's bins and containers and, page by page,
+     everywhere else that draws a fill
+   - tabs with counts, and the phone's floating navigation
+   The palette is unchanged: "dark harbour" (8 Dec) already sits where the
+   references sit - deep teal-slate, one bright teal, orange for "needs you". */
+
+:root{
+  --r-xl:24px;
+  --glass:color-mix(in srgb,var(--surface) 82%,transparent);
+  --glass-line:color-mix(in srgb,#ffffff 8%,var(--line));
+  /* State fills: what a bay, bin or container is - not what zone it is. */
+  --st-ok:#1f9d63; --st-low:#f08c3a; --st-over:#e5484d; --st-empty:#4b5d63;
+  --st-ok-ink:#7ee2ad; --st-low-ink:#ffbe8a; --st-over-ink:#ff9ea1; --st-empty-ink:#b9c8cc;
+  --backdrop:
+    radial-gradient(1100px 620px at 78% -8%,rgba(45,212,191,.11),transparent 62%),
+    radial-gradient(900px 520px at -6% 108%,rgba(56,189,248,.08),transparent 60%),
+    radial-gradient(700px 420px at 40% 45%,rgba(255,138,76,.035),transparent 70%);
+}
+:root[data-theme="light"]{
+  --glass:color-mix(in srgb,var(--surface) 88%,transparent);
+  --glass-line:var(--line);
+  --st-ok-ink:#146c45; --st-low-ink:#a8521a; --st-over-ink:#b4232a; --st-empty-ink:#40535a;
+  --backdrop:
+    radial-gradient(1100px 620px at 78% -8%,rgba(15,118,110,.10),transparent 62%),
+    radial-gradient(900px 520px at -6% 108%,rgba(3,105,161,.07),transparent 60%);
+}
+
+/* ---------- depth: the lit backdrop and glass panels ---------- */
+body{background:var(--backdrop),var(--bg);background-attachment:fixed}
+.main{background:transparent}
+.card{background:var(--glass);border-color:var(--glass-line);border-radius:var(--r-lg)}
+@supports (backdrop-filter:blur(10px)){
+  .card{backdrop-filter:blur(14px) saturate(1.2)}
+}
+.card.panel{border-radius:var(--r-xl)}
+.card.panel>.card-head{border-bottom:0;padding:20px 22px 6px}
+.card-head h2{display:flex;align-items:center;gap:8px}
+.card-head h2 .ic{width:20px;height:20px;color:var(--primary)}
+
+/* ---------- tabs with counts (references: "All 24 · Open 18 · Flagged 2") ---------- */
+.q-tabs{display:flex;gap:6px;padding:4px 22px 10px;overflow-x:auto;scrollbar-width:none}
+.q-tabs::-webkit-scrollbar{display:none}
+.q-tabs button{flex:none;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--glass-line);background:transparent;color:var(--ink-2);font:600 14px var(--font)}
+.q-tabs button span{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.q-tabs button:hover{color:var(--ink);border-color:var(--line-strong)}
+.q-tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.q-tabs button[aria-selected="true"] span{color:color-mix(in srgb,var(--bg) 65%,var(--ink))}
+.q-tabs button:focus-visible{outline:none;box-shadow:var(--ring)}
+
+/* ---------- state-tinted cards (references: the card glows its state from below) ---------- */
+.st-ok{--st:var(--st-ok);--st-ink:var(--st-ok-ink)}
+.st-low{--st:var(--st-low);--st-ink:var(--st-low-ink)}
+.st-over{--st:var(--st-over);--st-ink:var(--st-over-ink)}
+.st-empty{--st:var(--st-empty);--st-ink:var(--st-empty-ink)}
+.tinted{background:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--st) 30%,transparent)),var(--surface-2);
+  border:1px solid color-mix(in srgb,var(--st) 35%,var(--glass-line))}
+
+/* The percentage chip that sits on a drawn object (references: the white
+   "28%" on each barrel). */
+.art{position:relative;display:grid;place-items:center}
+.art svg{display:block;width:100%;height:auto}
+.art .pct{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:52px;height:28px;padding:0 10px;border-radius:999px;
+  display:grid;place-items:center;background:#f3f6f4;color:#0b1a1e;font:700 15px var(--display);font-variant-numeric:tabular-nums;
+  box-shadow:0 6px 16px -6px rgba(0,0,0,.55)}
+
+/* ---------- phone: a floating pill navigation ---------- */
+@media (max-width:719px){
+  .sidebar{inset:auto 12px calc(12px + env(safe-area-inset-bottom,0px)) 12px;padding:6px;border-radius:999px;border:1px solid rgba(255,255,255,.1);
+    background:color-mix(in srgb,var(--hull) 86%,transparent);box-shadow:0 18px 40px -14px rgba(0,0,0,.7)}
+  @supports (backdrop-filter:blur(10px)){ .sidebar{backdrop-filter:blur(16px) saturate(1.3)} }
+  .nav{gap:0}
+  .nav-btn{min-height:50px;padding:0;border-radius:999px;gap:0}
+  .nav-btn .ic{width:23px;height:23px}
+  /* Icons only, as in the references: seven words do not fit a phone. The
+     label stays for screen readers and as the tooltip. */
+  .nav-btn .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .nav-btn[aria-current="page"]{background:var(--primary);color:var(--on-primary)}
+  .nav-btn[aria-current="page"]::before{display:none}
+  .nav-btn .count,.nav-btn .dot{top:5px;left:calc(50% + 7px)}
+  .main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+  #toasts{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+  .card.panel{border-radius:20px}
+  .card.panel>.card-head{padding:16px 16px 4px}
+  .q-tabs{padding:4px 16px 10px}
+}

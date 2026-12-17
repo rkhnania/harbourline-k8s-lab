@@ -1,0 +1,143 @@
+/* Plimsoll Overview, redesigned 17 Dec 2026 (design system v2: css/system.css).
+
+   Desktop: the warehouse on the left, what to do next on the right - a rail
+   with the suggestion, the work queue and recent activity (references: the
+   Suggestions + Tasks column). iPad: one column, the rail's cards side by
+   side. Phone: one column, two-up objects, thumb-first actions.
+
+   Hooks the UI tests rely on are kept: .hero, .kpi .k-spark, .low li with
+   .l-top .mono, .queue a[data-find], .feed, #trend. */
+
+.ov{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.ov-main,.ov-rail{display:grid;gap:20px;min-width:0}
+.ov-rail{position:sticky;top:96px}
+.ov .card{margin:0}
+
+/* ---------- hero: the shift, in one panel ---------- */
+.ov .hero{margin:0;border-radius:var(--r-xl);padding:28px 30px 22px}
+.ov .hero .eyebrow{font-size:14px}
+.ov .hero h2{font-size:42px}
+.ov .hero p{font-size:17px;margin-top:8px}
+.ov .hero-actions{margin-top:18px}
+.ov .hero .wm{right:36px;top:34px;transform:none;width:150px;height:150px;opacity:.16}
+/* The four figures sit in the hero as one strip, not four big-number tiles. */
+.ov .kpis{position:relative;margin:22px 0 0;gap:0;grid-template-columns:repeat(4,minmax(0,1fr));
+  border-top:1px solid rgba(255,255,255,.14);padding-top:16px}
+.ov .kpi{background:none;border:0;border-radius:var(--r);padding:4px 16px 4px 0;color:#e6f1f2}
+.ov .kpi+.kpi{padding-left:16px;border-left:1px solid rgba(255,255,255,.12)}
+.ov .kpis .kpi:first-child{background:none;border-color:transparent}
+.ov .kpi:hover .k-val{color:#5eead4}
+.ov .k-top{color:#9fc3c4;font-size:14px;justify-content:flex-start;gap:7px}
+.ov .k-top .ic{width:16px;height:16px}
+.ov .k-val{font-size:32px;margin-top:6px;color:#fff}
+.ov .k-val small{color:#9fc3c4;font-size:14px}
+.ov .k-foot,.ov .k-foot .delta{color:#b5cfd1;font-size:13px;margin-top:4px}
+.ov .kpi.ok .k-val{color:#86efac} .ov .kpi.bad .k-val{color:#fda4af}
+.ov .kpi.ok::after,.ov .kpi.bad::after{display:none}
+.ov .k-spark{margin-top:4px;align-items:center}
+.ov .k-spark .spark{color:#5eead4}
+
+/* ---------- zones: containers that fill ---------- */
+.ov .boxes.zones{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:10px 22px 22px}
+.ov .zbox{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:14px 14px 16px;border-radius:var(--r-lg);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--zc) 16%,transparent),color-mix(in srgb,var(--zc) 4%,transparent) 70%),var(--surface-2);
+  border:1px solid color-mix(in srgb,var(--zc) 30%,var(--glass-line))}
+.ov .z-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ov .z-head .pill,.ov .low .l-top .pill{flex:none}
+.ov .zbox .art{padding:0 6px}
+.ov .bt-name{font:700 18px/1.15 var(--display)}
+.ov .zbox .art{margin:6px 0 4px}
+.ov .zbox .c-shell{fill:#0d1b20}
+:root[data-theme="light"] .ov .zbox .c-shell{fill:#dfe7ea}
+.ov .zbox .c-fill{fill:var(--zc)}
+.ov .bt-bays{font-size:15px;color:var(--ink-2)}
+.ov .bt-bays b{font:700 20px var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.ov .bt-val{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:left;grid-row:auto;grid-column:auto}
+.ov .bt-val span{display:inline}
+.ov .bt-val span{font-weight:600;color:var(--ink-2)}
+.ov .bt-val .over{color:var(--bad)}
+
+/* ---------- pick faces: bins that fill, tinted by state ---------- */
+.ov .low.faces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:10px 22px 22px}
+.ov .low.faces li{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:var(--r-lg);border-bottom:0;
+  background:linear-gradient(180deg,transparent 35%,color-mix(in srgb,var(--st) 32%,transparent)),var(--surface-2);
+  border:1px solid color-mix(in srgb,var(--st) 38%,var(--glass-line))}
+.ov .low.faces li:not(:last-child){border-bottom:1px solid color-mix(in srgb,var(--st) 38%,var(--glass-line))}
+.ov .low .l-top{justify-content:space-between}
+.ov .low .l-top .mono{font-size:19px;white-space:nowrap}
+.ov .face .art{width:72%;margin:4px auto 2px}
+.ov .face .b-shell{fill:#0d1b20}
+:root[data-theme="light"] .ov .face .b-shell{fill:#dfe7ea}
+.ov .face .b-lip{fill:#24414a}
+:root[data-theme="light"] .ov .face .b-lip{fill:#b9c8cc}
+.ov .face .b-fill{fill:var(--st)}
+.ov .face .art .pct{top:58%}
+.ov .low .l-sub{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:2.8em;font-size:13.5px}
+.ov .l-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding-top:4px}
+.ov .l-cap{font-size:13px;color:var(--st-ink);font-weight:600;font-variant-numeric:tabular-nums}
+.ov .l-foot .btn{width:100%;justify-content:center}
+.ov .l-foot .l-act{text-align:center;padding:7px 0;border:1px dashed var(--line-strong);border-radius:var(--r)}
+
+/* ---------- rail ---------- */
+.ov .suggest{background:linear-gradient(150deg,color-mix(in srgb,var(--primary) 16%,transparent),transparent 60%),var(--glass)}
+.ov .sg{padding:4px 22px 20px;display:grid;gap:14px;justify-items:start}
+.ov .sg p{margin:0;font-size:16px;line-height:1.5;color:var(--ink-2)}
+.ov .sg p b{color:var(--ink)}
+.ov .sg-nav{display:flex;align-items:center;gap:6px}
+.ov .sg-nav .icon-btn{width:34px;height:34px;border-radius:999px}
+.ov .sg-nav [data-sg="-1"] .ic{transform:rotate(180deg)}
+.ov .sg-pos{font-size:13px;color:var(--muted);min-width:34px;text-align:center;font-variant-numeric:tabular-nums}
+.ov .tasks .queue{padding:0 10px 12px}
+.ov .feed{padding:2px 22px 14px}
+.ov .feed li{grid-template-columns:30px minmax(0,1fr) auto;gap:12px;padding:9px 0}
+.ov .f-text{font-size:14px}
+
+/* ---------- iPad and small laptops: one flow, in the order a supervisor
+   acts - the shift, the next thing to do, the queue, then the warehouse,
+   then the history. The suggestion and the queue pair up side by side. */
+@media (max-width:1239px){
+  .ov{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ov-main,.ov-rail{display:contents}
+  .ov>*>*{grid-column:1/-1}
+  .ov .hero{order:1}
+  .ov .suggest{order:2;grid-column:1}
+  .ov .tasks{order:3;grid-column:2}
+  .ov .ov-zones{order:4} .ov .ov-faces{order:5} .ov .ov-trend{order:6} .ov .ov-feed{order:7}
+  .ov .boxes.zones{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ov .low.faces{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (max-width:980px){
+  .ov .boxes.zones{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ov .low.faces{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* an odd last bin takes the row rather than sitting alone in it */
+  .ov .low.faces li:last-child:nth-child(odd){grid-column:1/-1}
+  .ov .low.faces li:last-child:nth-child(odd) .art{width:34%}
+  .ov .kpis{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
+  .ov .kpi:nth-child(3){padding-left:0;border-left:0}
+}
+/* ---------- phone ---------- */
+@media (max-width:719px){
+  .ov,.ov-main{gap:14px}
+  .ov{grid-template-columns:minmax(0,1fr)}
+  .ov .suggest,.ov .tasks{grid-column:1/-1}
+  .ov .hero{padding:20px 18px 16px;border-radius:20px}
+  .ov .hero h2{font-size:30px}
+  .ov .hero p{font-size:15px}
+  .ov .hero .wm{display:none}
+  .ov .hero-actions .btn{flex:1 1 auto;justify-content:center}
+  .ov .k-val{font-size:26px}
+  .ov .kpi{padding-right:10px}
+  .ov .kpi+.kpi{padding-left:12px}
+  .ov .boxes.zones,.ov .low.faces{gap:10px;padding:8px 12px 14px}
+  .ov .zbox{padding:12px 10px 12px;gap:4px}
+  .ov .bt-name{font-size:16px}
+  .ov .bt-bays b{font-size:18px}
+  .ov .bt-val{flex-direction:column;gap:0}
+  .ov .low.faces li{padding:12px 10px}
+  .ov .low .l-top .mono{font-size:16px}
+  .ov .low .l-top .pill{height:22px;padding:0 7px;font-size:12px}
+  .ov .art .pct{min-width:44px;height:24px;font-size:13px}
+  .ov .sg{padding:2px 16px 16px}
+  .ov .sg .btn{width:100%;justify-content:center}
+  .ov .feed{padding:2px 16px 12px}
+}
