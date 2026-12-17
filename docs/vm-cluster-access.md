@@ -158,6 +158,17 @@ kubectl --context harbourline-vm -n argocd rollout restart deploy/argocd-server
 
 Wait about 45 seconds, then read the new password with the command above.
 
+If the patch prints `patched (no change)`, the fields were already empty - an
+earlier reset cleared them but the server was never restarted, so **no** admin
+password worked. The restart alone fixes it (seen 17 Dec 2026).
+
+To log in without the password ever appearing on screen, copy it straight to the
+Windows clipboard from WSL and paste it into the login page:
+
+```
+p=$(kubectl --context harbourline-vm -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}') && [ -n "$p" ] && printf %s "$p" | base64 -d | clip.exe && echo "Copied to clipboard"; unset p
+```
+
 ## Longhorn UI password
 
 **It cannot be read back.** The `longhorn-basic-auth` Secret holds an `apr1`
