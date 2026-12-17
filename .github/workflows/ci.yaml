@@ -6,6 +6,14 @@ name: CI
 # values-deck.yaml therefore still asked for :latest, a tag this pipeline has
 # never published, and the tier sat in ImagePullBackOff under a green pipeline.
 # A path filter is a silent gate: nothing fails, the work simply never happens.
+#
+# The same again, 2026-12-17: terraform/aws-backups was added on 14 Dec and the
+# config scan never saw it until a web/ change happened to trigger CI three days
+# later - then it failed on two findings nobody had been told about. And the
+# commit that fixed them (terraform + .trivyignore) triggered nothing at all.
+# Anything the scan job reads must be able to start it: terraform/** and
+# .trivyignore are now in both filters. (k8s/** is not, yet: the deploy job
+# commits to it - check that cannot loop before adding it.)
 on:
   push:
     branches: [main]
@@ -15,6 +23,8 @@ on:
       - 'reports/**'
       - 'deck/**'
       - 'k8s/base/sql/**'
+      - 'terraform/**'
+      - '.trivyignore'
       - '.github/workflows/ci.yaml'
   # Run everything BEFORE merge, not after. Without this, a broken change is
   # only caught once it is already on main - which is also the branch Argo CD
@@ -27,6 +37,8 @@ on:
       - 'reports/**'
       - 'deck/**'
       - 'k8s/base/sql/**'
+      - 'terraform/**'
+      - '.trivyignore'
       - '.github/workflows/ci.yaml'
   workflow_dispatch:
 
