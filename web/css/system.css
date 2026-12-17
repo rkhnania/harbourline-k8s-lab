@@ -177,6 +177,9 @@ body{background:var(--backdrop),var(--bg);background-attachment:fixed}
   .icon-btn{width:44px;height:44px;border-radius:50%;background:var(--pill-bg);border:1px solid var(--glass-line)}
   .operator{height:44px;background:var(--pill-bg);border-color:var(--glass-line)}
   .operator .avatar{border-radius:50%}
+  /* v3: the page uses the whole window. v2 stopped at 1380 px, which left
+     half of a 2560 px monitor empty and made maximising do nothing. */
+  .view{max-width:none}
 }
 :root[data-theme="light"] .nav-btn[aria-current="page"]{background:#12324a;color:#fff}
 

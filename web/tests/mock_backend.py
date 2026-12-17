@@ -113,6 +113,14 @@ class H(SimpleHTTPRequestHandler):
         # ledger too, so the warehouse stays IN-BALANCE.
         # A second SKU put on a pick face (what happened to B-02-01 on 5 Dec).
         if p=="/__mix": add("HL-STR-0005","B-01-02",10); mv("HL-STR-0005",None,"B-01-02",10,"ADJUST","seed/legacy"); return s.j({"ok":True})
+        # Real pick faces have layout codes like WH01-B04-R02-B07-L03, not
+        # B-01-01 - the v3 cards overlapped on them (17 Dec). Two of those.
+        if p=="/__realistic":
+            longs=[l["code"] for l in LOCS if l["zone"]=="PICK" and l["code"].startswith("WH01-")][:2]
+            for c,sku,n in zip(longs,["HL-CRT-0002","HL-STR-0005"],[0,60]):
+                if n: add(sku,c,n); mv(sku,None,c,n,"ADJUST","seed/layout")
+                else: add(sku,c,1); mv(sku,None,c,1,"ADJUST","seed/layout"); add(sku,c,-1); mv(sku,c,None,1,"ADJUST","seed/layout")
+            return s.j({"ok":True,"faces":longs})
         if p=="/__overfill": add("HL-PAL-0001","B-01-01",224); mv("HL-PAL-0001",None,"B-01-01",224,"ADJUST","seed/legacy"); return s.j({"ok":True})
         if p=="/api/health": return s.j({"status":"ok","host":"harbourline-api-6b984cd588-m5b6q","env":"kubernetes"})
         if p=="/api/stock": return s.j(stock_lines(q.get("sku"),q.get("location")))

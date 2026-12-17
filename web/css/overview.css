@@ -5,7 +5,7 @@
 
 .art-defs{position:absolute;width:0;height:0;overflow:hidden}
 
-.ov{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:24px;align-items:start}
+.ov{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,24vw,480px);gap:24px;align-items:start}
 .ov-main,.ov-rail{display:grid;gap:24px;min-width:0}
 .ov-rail{position:sticky;top:96px}
 .ov .card{margin:0}
@@ -56,14 +56,14 @@
 .ov .q-tabs{padding:10px 28px 18px}
 
 /* ---------- pick faces: drums ---------- */
-.ov .low.faces{list-style:none;margin:0;padding:0 22px 24px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ov .low.faces{list-style:none;margin:0;padding:0 22px 24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .ov .faces .face{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:20px 18px 18px;border:0;border-radius:24px;min-width:0;
   background:linear-gradient(180deg,transparent 18%,color-mix(in srgb,var(--st-card) 72%,transparent) 100%),var(--card-bg);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);container-type:inline-size}
 .ov .faces .face[hidden]{display:none}
 .ov .faces .face:not(:last-child){border-bottom:0}
-.ov .face .l-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.ov .face .l-top .mono{font:500 26px/1 var(--font);letter-spacing:0;white-space:nowrap;color:var(--ink)}
+.ov .face .l-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.ov .face .l-top .mono{font:500 clamp(17px,11.5cqi,26px)/1.12 var(--font);letter-spacing:0;color:var(--ink);min-width:0;overflow-wrap:anywhere;padding-top:6px}
 .more{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.08);display:inline-flex;align-items:center;justify-content:center;gap:3px;flex:none}
 .more i{flex:none;width:4px;min-width:4px;height:4px;border-radius:50%;background:var(--ink-2)}
 .more:hover{background:rgba(255,255,255,.16)}
@@ -89,7 +89,7 @@
 .st-ok{--st-card:#245c2b} .st-low{--st-card:#9a4a0b} .st-over{--st-card:#8b2512} .st-empty{--st-card:#2a2f33}
 
 /* ---------- zones: containers ---------- */
-.ov .boxes.zones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:6px 22px 24px}
+.ov .boxes.zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;padding:6px 22px 24px}
 .ov .zbox{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:20px 18px 18px;border-radius:24px;border:0;min-width:0;
   background:linear-gradient(180deg,transparent 18%,color-mix(in srgb,var(--st-card) 72%,transparent) 100%),var(--card-bg);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
@@ -145,11 +145,6 @@
 .ov .ov-feed .feed{padding:0 24px 16px}
 
 /* ================= layout per width ================= */
-/* Laptop: rail stays; three faces a row. */
-@media (max-width:1499px){
-  .ov .low.faces,.ov .boxes.zones{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .ov .boxes.zones{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 /* iPad and small laptops: one flow, in the order the work is done. */
 @media (max-width:1239px){
   .ov{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
@@ -161,13 +156,9 @@
   .ov .ov-zones{grid-column:1/-1;order:5}
   .ov .ov-trend{grid-column:1/-1;order:6}
   .ov .ov-feed{grid-column:1/-1;order:7}
-  .ov .low.faces{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .ov .boxes.zones{grid-template-columns:repeat(4,minmax(0,1fr))}
   .ov .tasks .queue{max-height:520px;overflow:auto}
 }
 @media (max-width:1023px){
-  .ov .low.faces{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .ov .boxes.zones{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ov .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* Phone (references: two cards a row, big code, the drum, two lines). */
@@ -188,7 +179,6 @@
   .ov .q-tabs{padding:8px 18px 14px}
   .ov .low.faces,.ov .boxes.zones{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 12px 14px}
   .ov .faces .face,.ov .zbox{padding:14px 12px 14px;border-radius:20px}
-  .ov .face .l-top .mono{font-size:19px}
   .more{width:32px;height:32px}
   .art.drum{width:76%;margin:10px auto 4px}
   .art .pct{min-width:46px;height:25px;font-size:13.5px}
@@ -206,6 +196,9 @@
   .ov .tasks .queue{max-height:none}
   .ov .ov-feed .feed{padding:0 14px 10px}
 }
-@media (max-width:360px){
-  .ov .face .l-top .mono{font-size:17px}
+
+/* Wide monitors (2560 px): the page uses the width - more cards a row, not
+   bigger empty margins. */
+@media (min-width:1900px){
+  .ov .low.faces{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
 }

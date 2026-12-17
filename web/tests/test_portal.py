@@ -589,6 +589,33 @@ async def floor_suite(b, p):
     await snap(page, "floor-labels", full_page=True)
     await ctx.close()
 
+
+# --------------------------------------------- real codes, real screens (17 Dec)
+# v3 shipped tested on B-01-01 at 1440 px. On Ramsin's monitor the page stopped
+# at 1380 px with half the screen empty, and real layout codes
+# (WH01-B04-R02-B07-L03) ran into the next card. Both now checked.
+async def layout_suite(b):
+    CHECK = """() => { const bad = [];
+      document.querySelectorAll('.faces .face').forEach(f => { const r = f.getBoundingClientRect();
+        f.querySelectorAll('.l-top .mono, .l-sub, .l-meta, .l-foot > *').forEach(e => { const x = e.getBoundingClientRect();
+          if (x.right > r.right + 1 || x.left < r.left - 1 || e.scrollWidth > e.clientWidth + 1) bad.push(e.textContent.trim().slice(0, 24)); }); });
+      return bad; }"""
+    for w, h in [(2560, 1300), (1440, 900), (834, 1194), (390, 844)]:
+        ctx = await b.new_context(bypass_csp=True, viewport={"width": w, "height": h})
+        page = await ctx.new_page(); await watch(page, f"layout-{w}")
+        await page.goto(BASE + "__reset"); await page.goto(BASE + "__realistic"); await page.goto(BASE + "#overview")
+        await page.wait_for_selector(".faces .face"); await page.wait_for_timeout(300)
+        codes = await page.locator(".faces .l-top .mono").all_inner_texts()
+        ok(any(c.startswith("WH01-") for c in codes), f"layout {w}px: a real layout code is on a card")
+        bad = await page.evaluate(CHECK)
+        ok(bad == [], f"layout {w}px: nothing on a pick-face card spills out of it {bad}")
+        ok(await overflow(page) <= 0, f"layout {w}px: no horizontal overflow")
+        if w == 2560:
+            vw = await page.evaluate("document.querySelector('#view').getBoundingClientRect().width")
+            ok(vw > 2200, f"layout 2560px: the page uses the window ({vw:.0f}px wide)")
+            await snap(page, "layout-2560")
+        await ctx.close()
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -715,6 +742,7 @@ async def main():
         await mixed_face_suite(b)
         await signin_suite(b)
         await floor_suite(b, p)
+        await layout_suite(b)
         await b.close()
     print("\n".join(log)); print("\n".join(problems) if problems else "\nNO PROBLEMS")
     print(f"\n{len(log)} passed, {len(problems)} failed")
