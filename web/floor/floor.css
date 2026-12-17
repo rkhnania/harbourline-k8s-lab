@@ -380,6 +380,9 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .f-btn{border-radius:999px;font:600 21px var(--font)}
 .f-btn.ghost{border-color:rgba(255,255,255,.22);font:500 18px var(--font)}
 .f-foot{background:linear-gradient(rgba(15,22,27,0),rgba(15,22,27,.94) 26%)}
+/* Home: sign out / change name is the shift's last action, not its next - it
+   sits at the end of the page instead of covering the work cards. */
+.f-foot.end{position:static;background:none;padding-top:4px}
 
 /* messages, refusals, done */
 .f-say{border-radius:18px;border-left:0;background:linear-gradient(180deg,rgba(255,138,76,.10),rgba(255,138,76,.22));border:1px solid rgba(255,138,76,.4)}

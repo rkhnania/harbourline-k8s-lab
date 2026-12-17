@@ -27,9 +27,11 @@ The flow is the RF gun's: **a scan selects, a button acts.**
    the pick face that holds the SKU, then bulk that holds it, then the
    **smallest empty bay it fits** (best fit — big floor bays stay free for big
    loads). Dangerous goods are only ever suggested empty bays.
-4. **The load line.** Before anything moves: what is there, what you add, the
-   room left, against the Plimsoll mark. The button says exactly what will
-   happen ("Move 164 to B-01-01").
+4. **The load line.** Before anything moves, the bay is drawn as a drum (v3,
+   17 Dec 2026): green for what is there, striped teal for what you add, the
+   dashed ring at the top for the load line, and anything past it spilling over
+   the lid in red, with a key in numbers beside it. The button says exactly
+   what will happen ("Move 164 to B-01-01").
 
 **Refusals come back in the warehouse's terms**, checked on the phone first and
 by Core again (Core wins a race):

@@ -2,7 +2,8 @@
 
 How to put the Floor app (the operator app, [`docs/floor-app.md`](floor-app.md))
 on a phone and try every part of it. Written from the first real run on
-12 Dec 2026, mistakes included.
+12 Dec 2026, mistakes included; screens updated 17 Dec 2026 for the new design
+(round controls, state-coloured cards, and the load line drawn as a drum).
 
 It runs as a **public demo on Cloudflare Workers**: the real Floor app, with
 lab data in memory instead of the real database. No sign-in, nothing at home
@@ -68,11 +69,15 @@ cd /mnt/c/Users/Ramsin/Claude/harbourline-k8s-lab && git pull --rebase && make f
 ```
 
 - `make floor-demo` copies the app from `web/` into `cloudflare/floor-demo/dist/`
-  (`dist/ ready: 25 files`). The demo can never drift from what the clusters run.
+  (`dist/ ready: 26 files`). The demo can never drift from what the clusters run.
 - `wrangler deploy` uploads it and ends with the link:
   `https://plimsoll-floor.harbourline-lab.workers.dev`
 
-On the phone, close the app and open it again to pick up the new version.
+On the phone, close the app fully (swipe it away) and open it again to pick
+up the new version.
+
+> **After the 17 Dec redesign, run this once** — until you do, the public demo
+> still shows the old look.
 
 ---
 
@@ -89,7 +94,7 @@ On the phone, close the app and open it again to pick up the new version.
 | | |
 |---|---|
 | <img src="images/floor-guide/1-name.png" width="240"> | <img src="images/floor-guide/2-home.png" width="240"> |
-| Who is scanning? | Home: your work. The orange edge means a pick face is running low. |
+| Who is scanning? | Home: your work. An **orange card** — with the pick face drawn as a drum, filled to its level — means a face is running low. A teal card means stock is waiting in Receiving. |
 
 ---
 
@@ -140,15 +145,21 @@ This morning's delivery is waiting on the dock: strapping and cartons in
 | 1 | Home → **Put away** → tap **HL-STR-0005** (60) | Step 1 of 4: *Go to this bay and scan its label* — **RECV-01** |
 | 2 | Tap the **camera** button, allow the camera, scan **RECV-01** | Step 2: *Scan the HL-STR-0005 label* |
 | 3 | Scan **HL-STR-0005** | Step 3: quantity **60**; suggestions **B-02-01** (pick face, room 152) then an empty bay |
-| 4 | Scan **B-02-01** — or tap its box | Step 4: the **load line** — 48 there, +60 from you, **108 of 200** |
+| 4 | Scan **B-02-01** — or tap its box | Step 4: the **load line** as a drum — green **48** there now, striped teal **+60** from you, **92** room left; **108 of 200** |
 | 5 | Tap **Move 60 to B-02-01** | A green tick, **Moved 60 to B-02-01**, and the ledger line with your name |
 
 | | | |
 |---|---|---|
-| <img src="images/floor-guide/4-scan-bay.png" width="200"> | <img src="images/floor-guide/5-enter-button.png" width="200"> | <img src="images/floor-guide/7-where-to.png" width="200"> |
-| Step 1: the bay to go to | Typing instead: the **Enter** button | Step 3: how many, and where |
-| <img src="images/floor-guide/8-load-line.png" width="200"> | <img src="images/floor-guide/9-done.png" width="200"> | |
-| Step 4: the load line | Done, on the ledger | |
+| <img src="images/floor-guide/3-tasks.png" width="200"> | <img src="images/floor-guide/4-scan-bay.png" width="200"> | <img src="images/floor-guide/5-enter-button.png" width="200"> |
+| Put away: what is waiting | Step 1: the bay to go to | Typing instead: the **Enter** button |
+| <img src="images/floor-guide/6-scan-item.png" width="200"> | <img src="images/floor-guide/7-where-to.png" width="200"> | <img src="images/floor-guide/8-load-line.png" width="200"> |
+| Step 2: scan the item | Step 3: how many, and where | Step 4: the load line drum |
+| <img src="images/floor-guide/9-done.png" width="200"> | | |
+| Done, on the ledger | | |
+
+**Reading the drum:** the dashed ring near the top is the **load line** (the
+bay's capacity). Green is what is already there, striped teal is what you are
+adding, and the white chip is how full the bay will be.
 
 **Why the suggestions are in that order:** the pick face that already holds
 strapping comes first (pickers take it from there); then bulk that holds it;
@@ -172,8 +183,10 @@ leaving the wrong bay.
 2. Change the quantity to **100**.
 3. Scan or tap **B-01-02** (the cartons' pick face, 120 of 200).
 
-You should see **Over the load line by 20 … room for 80, not 100. Nothing has
-moved.** — no Move button, only **Move 80 instead** and **Choose another bay**.
+You should see the drum **overflow**: red spilling over the lid, the chip at
+**110%**, an **OVER** tag and the key *20 past the line* — then **Over the load
+line by 20 … room for 80, not 100. Nothing has moved.** — no Move button, only
+**Move 80 instead** and **Choose another bay**.
 Tap **Move 80 instead**, then **Move 80 to B-01-02**: the face is exactly full.
 
 <img src="images/floor-guide/10-refused.png" width="240" alt="Over the load line by 20">
@@ -186,7 +199,8 @@ Core refuses and the app shows the new numbers.
 
 Home → **Replenish** → the task **B-01-01 at 18%, refill from A-01-01**. Scan
 **A-01-01**, scan **HL-PAL-0001**; the quantity is already what fills the
-face (164); scan **B-01-01**; the load line shows **200 of 200**; move it.
+face (164); scan **B-01-01**; the drum fills exactly to the load line,
+**200 of 200**, 0 room left; move it.
 
 ---
 
@@ -195,6 +209,7 @@ face (164); scan **B-01-01**; the load line shows **200 of 200**; move it.
 | What happens | Why | Fix |
 |---|---|---|
 | The link does not load right after the first deploy | A new workers.dev subdomain takes a few minutes | Wait 2–3 minutes, reload |
+| Still the old look after a redeploy | The installed app kept the old files | Close it fully (swipe it away) and reopen; still old: Safari **Settings → Safari → Clear History and Website Data**, then reinstall |
 | Typed a code and nothing happens | Typed codes need submitting | Tap the green **Enter** button (or the keyboard's blue key) |
 | *Camera not available here* | Opened over plain HTTP, or another browser's restriction | Use the `https://…workers.dev` link in **Safari** |
 | *Camera access was refused* | You tapped *Don't Allow* once | iPhone **Settings → Safari → Camera → Allow**, or long-press the app → reinstall |
@@ -224,6 +239,10 @@ cd /mnt/c/Users/Ramsin/Claude/harbourline-k8s-lab/cloudflare/floor-demo && npx -
   Wi-Fi cannot move the same stock twice.
 - **Security headers kept at the edge:** the demo sends the clusters' exact
   CSP; the camera is allowed for this site only (`camera=(self)`).
+- **Screens that cannot go stale:** every picture in this guide is generated
+  from the app itself (`make docs-images`, headless Chromium against the same
+  stand-in backend the tests use), so a redesign updates the guide by rerunning
+  one command.
 - **Found by testing on a real phone:** there was no visible button to submit
   a typed code — the keyboard key is easy to miss. Fixed the same day (the
   **Enter** button), with a test so it cannot come back.

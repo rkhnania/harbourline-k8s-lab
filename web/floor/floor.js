@@ -212,7 +212,7 @@ const F = {
             <span class="tx"><b>Pick</b><span>${ord.length ? `${plural(ord.length, "order")} waiting. Picking comes to Floor next; use the Portal for now.` : "No open orders"}</span></span><span class="ct">Next</span></div>
         </div>
       </div>
-      <div class="f-foot">${OIDC ? `<button class="f-btn ghost" type="button" data-act="signout">Sign out at end of shift</button>`
+      <div class="f-foot end">${OIDC ? `<button class="f-btn ghost" type="button" data-act="signout">Sign out at end of shift</button>`
         : `<button class="f-btn ghost" type="button" data-act="rename">Not ${esc(w.name)}? Change name</button>`}</div>`;
   },
 

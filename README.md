@@ -128,16 +128,20 @@ third party moves. With no inline code, nginx sends
 a strict **Content-Security-Policy** (`script-src 'self'`), and the UI tests run
 under that same policy.
 
-- **Dark harbour.** A dark-first design (light mode on a toggle, remembered per
-  browser), Barlow for text and Barlow Semi Condensed for figures and codes, and
-  one signature: every **capacity** is drawn as a Plimsoll load line, the bar
-  running into a ring at 100%, the way the mark on a hull shows how deep a ship
-  may be loaded. The four zones are drawn as shipping containers.
-- **Overview** leads with a work queue: discrepancies first, then orders ready
-  to dispatch, picks, receipts due and pick faces running low. Beside it, **stock
-  on hand day by day** (7/14/30 days, hover or arrow keys to read a day, a table
-  view) rebuilt from the movement ledger by Insight's `/reports/daily`, and the
-  **pick faces** lowest first, each with a one-click replenish from bulk.
+- **Design (v3, 17 Dec 2026).** Dark-first (light mode on a toggle), smoked
+  glass on a blue-grey ground, round controls, and **objects whose fill is the
+  data**: every pick face is a drum filled to its level, each card glowing its
+  state — green stocked, orange low, graphite empty, red over capacity or mixed
+  — and the four zones are shipping containers filled by bays in use. The page
+  uses the whole window, from a 2560 px monitor to a phone with a floating
+  bottom bar. Rules and rationale: [design system](docs/design-system.md).
+- **Overview** leads with the **pick faces** (tabs with counts: low, empty,
+  needs a move), each with its one action — replenish from bulk, or move the
+  excess out. Beside them, **Suggestions** (the next thing to do, as a sentence
+  with its button) and **Tasks**: discrepancies first, then orders ready to
+  dispatch, picks, receipts due and faces running low. Below, **stock on hand
+  day by day** (7/14/30 days, hover or arrow keys to read a day, a table view)
+  rebuilt from the movement ledger by Insight's `/reports/daily`.
 - **Search anywhere** (`Ctrl K` or `/`): SKUs, locations, orders and receipts,
   straight to the document.
 - **A panel per SKU**: every location it is in, its own 30-day history and its
@@ -164,15 +168,29 @@ under that same policy.
 |---|---|
 | ![Stock](docs/images/portal-stock.png) | ![Audit out of balance](docs/images/portal-audit-out-of-balance.png) |
 
-![Light mode and tablet](docs/images/portal-dark-and-tablet.png)
-![Phone](docs/images/portal-phone.png)
+![Light mode on a laptop, and an iPad](docs/images/portal-dark-and-tablet.png)
+![Phone: the Overview, the pick faces, and Stock](docs/images/portal-phone.png)
 
-**Tested in a browser on every push**: 151 checks in headless Chromium against a
+### Plimsoll Floor — the operator app for phones
+
+![Plimsoll Floor on an iPhone: home, the load line, over the line](docs/images/floor-strip.png)
+
+Scan-first Replenish, Put away and Move, installable from Safari or Chrome. The
+**load line is a drum**: what is in the bay, what you are adding (striped), and
+anything past the line spilling over the lid in red — "will it fit?" answered
+before anything is lifted, and refused in the warehouse's own words when it
+won't. [How it works](docs/floor-app.md) ·
+**[try it on an iPhone](docs/floor-iphone-guide.md)** ·
+[public demo](https://plimsoll-floor.harbourline-lab.workers.dev)
+
+**Tested in a browser on every push**: 204 checks in headless Chromium against a
 stand-in for Core and Insight that mirrors their refusal bodies and date format
 — navigation, every warehouse verb, validation, the audit turning
 OUT-OF-BALANCE, dark mode, and no horizontal scrolling on any view at tablet or
-phone width, sign-in with PKCE against a stand-in Keycloak. `make test-web`
-runs the same suite locally.
+phone width, sign-in with PKCE against a stand-in Keycloak, the Floor app's
+flows on an iPhone, and real layout codes on screens from 390 to 2560 px wide.
+`make test-web` runs the same suite locally; `make docs-images` regenerates
+every screenshot in this README from the same stand-in.
 
 **Every screen in Figma**, captured from the running Portal as editable layers
 at desktop, tablet and phone width:

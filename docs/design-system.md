@@ -1,5 +1,26 @@
 # Plimsoll design system — v3 (17 Dec 2026)
 
+## v3.1 (17 Dec 2026, later): real screens, real codes, and Floor
+
+- **The page uses the whole window.** v2 capped `.view` at 1380 px, so on a
+  2560 px monitor half the screen was empty and maximising did nothing. Pick
+  faces now fill the row (`auto-fill`, 210 px minimum): 7 a row at 2560, 3 at
+  1440, 2 on a phone.
+- **Real location codes.** Live pick faces are `WH01-B04-R02-B07-L03`, not
+  `B-01-01`; the code sizes to its card (container query) and breaks at hyphens.
+  `layout_suite` in the UI tests loads real codes at 2560, 1440, 834 and 390 px
+  and fails if any text leaves its card.
+- **Floor in the same design** (`web/floor/`): greeting and date pill, work as
+  state-glowing cards, refills shown as drums, and the **load line as a drum** -
+  green what is there, striped teal what you add, red spilling over the lid for
+  anything past the line. The rack-label plates are unchanged: they match the
+  labels on the steel.
+- **One set of drawings**, `web/js/art.js` (drum, load drum, container,
+  `pctText`), used by the Portal and Floor and copied into the Workers demo.
+- **Screenshots are generated**, not taken by hand: `make docs-images`
+  (`web/tests/capture_docs.py`) rebuilds every Portal and Floor picture in
+  `docs/images` from the mock backend, so they can't go stale after a redesign.
+
 ## v3: closer to the references
 
 Ramsin's follow-up to v2: make it look "as close as the pics". v2 borrowed the
@@ -105,4 +126,5 @@ object.
 | Inbound / Outbound | then: documents as cards with progress, thumb-first actions on phones |
 | Ledger, Audit | then: the tabs component; audit verdict as the hero |
 | Map | chrome only (the 3D scene stays) |
-| Landing, Floor app | align to v2 tokens |
+| Floor app | **v3 — 17 Dec** |
+| Landing | align to v3 tokens |
