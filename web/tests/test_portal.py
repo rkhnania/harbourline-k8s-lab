@@ -407,7 +407,7 @@ async def signin_suite(b):
     await snap(page, "signin-gate")
 
     await page.click("#gate .gate-btn")
-    await page.wait_for_function("document.querySelector('#operator').classList.contains('signed')")
+    await page.wait_for_selector("#operator.signed")   # survives the sign-in redirect; an evaluate mid-navigation sees null
     a = seen.get("auth", {})
     ok(a.get("code_challenge_method") == "S256" and len(a.get("code_challenge", "")) == 43,
        "sign-in: authorize request uses PKCE S256")
@@ -441,7 +441,7 @@ async def signin_suite(b):
     ok(not await page.evaluate("sessionStorage.getItem('plimsoll.tokens')"), "gate: a 401 removes the tokens")
     await page.unroute("**/api/stock*", unauthorised)
     await page.click("#gate .gate-btn")
-    await page.wait_for_function("document.querySelector('#operator').classList.contains('signed')")
+    await page.wait_for_selector("#operator.signed")   # survives the sign-in redirect; an evaluate mid-navigation sees null
     ok(await page.wait_for_selector("#stock-q", timeout=5000) is not None, "gate: signing in again returns to the same view")
 
     # A callback whose state does not match this tab is refused unread.

@@ -14,6 +14,7 @@ const landing = {
   async start() {
     if (this.started) return;
     this.started = true;
+    this.drums();
     const host = $("#hero-stage");
     if (!host) return;
     try {
@@ -30,6 +31,20 @@ const landing = {
       host.classList.add("still");          // the picture as an image
       this.started = false;                 // try again next time the page is shown
     }
+  },
+  // The three states a bay can be in, drawn as the Portal and Floor draw them
+  // (js/art.js). An illustration with fixed numbers - no API call signed out.
+  drums() {
+    const el = $("#ld-drums");
+    if (!el || el.childElementCount) return;
+    const card = (st, code, what, svg, chip, tag, line) => `<figure class="ld-drum st-${st}">
+      <div class="art drum">${svg}<span class="pct" style="top:${chip}%">${what}</span>${tag ? `<span class="tag">${tag}</span>` : ""}</div>
+      <figcaption><b>${code}</b><span>${line}</span></figcaption></figure>`;
+    const ok = drumSvg(0.62, "ok"), low = drumSvg(0.12, "low"), over = loadDrumSvg(120, 100, 200);
+    el.innerHTML = ART_DEFS
+      + card("ok", "Stocked", "62%", ok.svg, Math.round(ok.top * 100), "", "Green: nothing to do.")
+      + card("low", "Running low", "12%", low.svg, Math.round(low.top * 100), "", "Orange: refill it from bulk.")
+      + card("over", "Over the line", "110%", over.svg, 14, "Over", "Red: refused before anything is lifted.");
   },
   // shown again after a sign-out or an ended session: restart the drawing
   resume() { if (this.scene) this.scene.attach($("#hero-stage")); else this.start(); },

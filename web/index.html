@@ -88,11 +88,12 @@
 
   <section class="ld-hero" id="top" aria-labelledby="gate-title">
     <div class="ld-copy">
+      <span class="ld-pill"><svg class="ic" aria-hidden="true"><use href="#i-map"></use></svg>Harbourline Sydney DC</span>
       <h1 id="gate-title">Load to the line. Never past it.</h1>
       <p class="ld-lead">Plimsoll runs the Harbourline Sydney warehouse: receiving, putaway, picking and dispatch. Every bay is on a live 3D map, and every movement is on the ledger.</p>
       <div class="ld-cta">
         <button class="btn btn-primary gate-btn" type="button" data-action="signin"><svg class="ic" aria-hidden="true"><use href="#i-user"></use></svg><span>Sign in to the warehouse</span></button>
-        <button type="button" class="ld-more" data-scroll="how">How it works</button>
+        <button type="button" class="ld-more" data-scroll="how"><span class="ring"><svg class="ic" aria-hidden="true"><use href="#i-arrow"></use></svg></span>How it works</button>
       </div>
       <p class="gate-msg" id="gate-msg">Stock, orders and the ledger open once you sign in. Every movement you make is recorded against your account.</p>
       <p class="gate-foot">Single sign-on by Keycloak</p>
@@ -100,6 +101,14 @@
     <figure class="ld-stage" id="hero-stage">
       <figcaption>The Harbourline Sydney DC: pallet racking, pick faces, floor bulk and six docks, drawn from the approved layout.</figcaption>
     </figure>
+  </section>
+
+  <!-- v3 (17 Dec 2026): the signature, before the words. Three bays as the
+       Portal and Floor draw them; filled by js/landing.js from js/art.js. -->
+  <section class="ld-band ld-glance" aria-labelledby="ld-glance-t">
+    <h2 id="ld-glance-t">Every bay, at a glance</h2>
+    <p class="ld-sub">A bay is drawn filled to its level, in the colour of what it needs. The dashed ring is its load line.</p>
+    <div class="ld-drums" id="ld-drums"></div>
   </section>
 
   <section class="ld-band" id="how" aria-labelledby="ld-what">
@@ -112,7 +121,7 @@
       <article><span class="ld-ic"><svg class="ic" aria-hidden="true"><use href="#i-audit"></use></svg></span><h3>A ledger that balances</h3>
         <p>Every receipt, move, pick and dispatch is written with who did it. The audit rebuilds stock from the ledger and flags any difference.</p></article>
       <article><span class="ld-ic"><svg class="ic" aria-hidden="true"><use href="#i-pick"></use></svg></span><h3>Scanners and the Portal, one system</h3>
-        <p>Operators scan on the floor through Deck and supervisors work in the Portal. Both use the same sign-in and the same roles.</p></article>
+        <p>Operators scan on the floor with the Floor app on a phone, and supervisors work in the Portal. Both use the same sign-in and the same roles.</p></article>
     </div>
   </section>
 
