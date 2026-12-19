@@ -68,7 +68,8 @@ async def portal(b):
     await pg.screenshot(path=OUT / "portal-overview.png"); await ctx.close()
 
     ctx, pg = await page_at(1440, 900)
-    await open_(pg, "stock", "__realistic")
+    await ctx.add_init_script("localStorage.setItem('plimsoll.stockView','cards')")
+    await open_(pg, "stock", "__realistic", "__overfill")
     await pg.screenshot(path=OUT / "portal-stock.png")
     await open_(pg, "audit", "__corrupt")
     await pg.set_viewport_size({"width": 1440, "height": 944}); await pg.wait_for_timeout(300)

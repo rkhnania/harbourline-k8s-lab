@@ -122,7 +122,7 @@ object.
 |---|---|
 | Overview | **v3 — 17 Dec** (drums, state cards, Suggestions, Tasks) |
 | Shell | **v3 — 17 Dec** (icon rail, round top-bar controls, floating search on desktop, floating pill nav on phones) |
-| Stock | next: bays as cards with fill and filters with counts; a table view kept for desktop |
+| Stock | **v3 — 19 Dec** (bay cards with drums, or the table; zone tabs with counts; default cards under 1100 px, choice remembered) |
 | Inbound / Outbound | then: documents as cards with progress, thumb-first actions on phones |
 | Ledger, Audit | then: the tabs component; audit verdict as the hero |
 | Map | chrome only (the 3D scene stays) |

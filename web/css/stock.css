@@ -1,0 +1,72 @@
+/* Stock, v3 (19 Dec 2026) - the same design as the Overview: a smoked-glass
+   panel, zone tabs with counts, and two views of the same lines - bay cards
+   (drums filled to the location's level, coloured by state) and the table. */
+
+.stock-v3>.card-head{padding:26px 28px 8px;align-items:flex-start}
+.stock-v3 .card-head h2{font:500 26px/1.15 var(--font);letter-spacing:-.01em;gap:12px}
+.stock-v3 .card-head h2 .ic{width:22px;height:22px;color:var(--muted)}
+.stock-v3 .card-head .sub{margin-top:6px}
+
+/* Cards | Table */
+.view-seg{border-radius:999px;background:var(--pill-bg);border:1px solid var(--glass-line);padding:4px}
+.view-seg button{border-radius:999px;height:36px;padding:0 16px;gap:8px;color:var(--ink-2);font:500 14px var(--font)}
+.view-seg button .ic{width:16px;height:16px}
+.view-seg button[aria-selected="true"]{background:#f4f6f7;color:#0b1013;box-shadow:none}
+
+/* search and the empty switch: a pill row, no rule under it */
+.stock-v3 .toolbar{background:transparent;border:0;padding:10px 28px 4px}
+.stock-v3 .search{max-width:520px}
+.stock-v3 .search .input{height:46px;border-radius:999px;padding-left:42px;background:var(--pill-bg);border-color:var(--glass-line)}
+.stock-v3 .search .ic{left:16px}
+.stock-v3 .search kbd{right:14px}
+
+/* zones as tabs with counts (white pill selected, as on the Overview) */
+.stock-v3 .chips{display:flex;gap:6px;padding:10px 28px 18px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+.stock-v3 .chips::-webkit-scrollbar{display:none}
+.stock-v3 .chip{flex:none;height:38px;padding:0 15px;border-radius:999px;background:transparent;border:1px solid var(--glass-line);color:var(--ink-2);font:600 14px var(--font)}
+.stock-v3 .chip .n{color:var(--muted);opacity:1;font-weight:500}
+.stock-v3 .chip[aria-pressed="true"]{background:#f4f6f7;border-color:#f4f6f7;color:#0b1013}
+.stock-v3 .chip[aria-pressed="true"] .n{color:#4b5a61}
+:root[data-theme="light"] .stock-v3 .chip[aria-pressed="true"],:root[data-theme="light"] .view-seg button[aria-selected="true"]{background:#12324a;border-color:#12324a;color:#fff}
+:root[data-theme="light"] .stock-v3 .chip[aria-pressed="true"] .n{color:#c7d7e3}
+
+/* the table inside the panel */
+.stock-v3 .tbl-wrap{margin:0 18px;border-radius:22px;background:rgba(0,0,0,.16);border:1px solid var(--glass-line)}
+.stock-v3 .tbl th{background:transparent}
+.stock-v3 .tbl tbody tr:hover{background:rgba(255,255,255,.04)}
+.stock-v3 .tbl-foot{border-top:0;background:transparent;padding:14px 28px 22px}
+
+/* bay cards */
+.bay-cards{list-style:none;margin:0;padding:0 22px 6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.bay{position:relative;display:flex;flex-direction:column;min-width:0;padding:20px 18px 18px;border-radius:24px;container-type:inline-size;
+  background:linear-gradient(180deg,transparent 18%,color-mix(in srgb,var(--st-card) 72%,transparent) 100%),var(--card-bg);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);color:#f1f4f5}
+.st-empty{--st-card:#2a2f33}
+.bay .b-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.bay .b-code{font:500 clamp(17px,11.5cqi,26px)/1.12 var(--font);min-width:0;overflow-wrap:anywhere;padding-top:6px}
+.bay .art.drum{width:min(60%,140px);margin:14px auto 8px}
+.bay .b-sku{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px}
+.bay .sku-open{font:600 15px var(--mono);letter-spacing:.03em;color:#f1f4f5;background:none;border:0;padding:2px 0;cursor:pointer;border-bottom:1px dashed rgba(255,255,255,.3)}
+.bay .sku-open:hover{color:var(--primary)}
+.bay .b-desc{text-align:center;font-size:14.5px;line-height:1.35;color:#e3e8ea;margin-top:4px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.bay .b-meta{text-align:center;font-size:13.5px;color:#b3bdc2;margin-top:4px}
+.bay .b-meta b{color:#f1f4f5;font-weight:600}
+.bay .b-foot{display:flex;justify-content:center;margin-top:14px}
+.bay.st-empty .b-foot .btn-chip[disabled]{opacity:.5}
+.bay .more{border:0;padding:0;cursor:pointer}
+.bay .more i{background:#cdd5d9}
+
+@media (max-width:719px){
+  .stock-v3>.card-head{padding:20px 18px 6px;flex-wrap:wrap}
+  .stock-v3 .card-head h2{font-size:22px}
+  .stock-v3 .toolbar{padding:8px 18px 2px}
+  .stock-v3 .chips{padding:8px 18px 14px}
+  .stock-v3 .tbl-wrap{margin:0 10px}
+  .bay-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 12px 6px}
+  .bay{padding:14px 12px;border-radius:20px}
+  .bay .art.drum{width:72%}
+  .bay .b-desc{font-size:13px}
+  .bay .b-meta{font-size:12px}
+  .stock-v3 .tbl-foot{padding:12px 18px 18px}
+}

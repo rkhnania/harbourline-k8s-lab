@@ -610,11 +610,45 @@ async def layout_suite(b):
         bad = await page.evaluate(CHECK)
         ok(bad == [], f"layout {w}px: nothing on a pick-face card spills out of it {bad}")
         ok(await overflow(page) <= 0, f"layout {w}px: no horizontal overflow")
+        # Stock (v3, 19 Dec): cards under 1100 px, the table above; same check.
+        await page.goto(BASE + "#stock"); await page.wait_for_function("document.querySelector('#view').getAttribute('aria-busy')==='false'")
+        want = "cards" if w < 1100 else "table"
+        got = "cards" if await page.locator(".bay-cards .bay").count() else "table" if await page.locator("#rows tbody tr").count() else "none"
+        ok(got == want, f"stock {w}px: {want} by default ({got})")
+        if got == "cards":
+            bad = await page.evaluate(CHECK.replace(".faces .face", ".bay-cards .bay").replace(".l-top .mono, .l-sub, .l-meta, .l-foot > *", ".b-code, .b-desc, .b-meta, .b-foot > *"))
+            ok(bad == [], f"stock {w}px: nothing on a bay card spills out of it {bad}")
+        ok(await overflow(page) <= 0, f"stock {w}px: no horizontal overflow")
         if w == 2560:
+            await page.goto(BASE + "#overview"); await page.wait_for_selector(".faces .face")
             vw = await page.evaluate("document.querySelector('#view').getBoundingClientRect().width")
             ok(vw > 2200, f"layout 2560px: the page uses the window ({vw:.0f}px wide)")
             await snap(page, "layout-2560")
         await ctx.close()
+
+# --------------------------------------------- Stock: cards and table (19 Dec)
+async def stock_views_suite(b):
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900})
+    await ctx.add_init_script("localStorage.setItem('plimsoll.operator', 'Ramsin')")
+    page = await ctx.new_page(); await watch(page, "stock-views")
+    await page.goto(BASE + "__reset"); await page.goto(BASE + "#stock"); await page.wait_for_selector("#rows tbody tr")
+    await page.click('[data-sview="cards"]'); await page.wait_for_selector(".bay-cards .bay")
+    n = len([l for l in (await (await page.request.get(BASE + "api/stock")).json())["lines"] if l["qty"] > 0])
+    ok(await page.locator(".bay").count() == n, f"stock cards: one card per stock line on hand ({n})")
+    await page.click('[data-zone="PICK"]')
+    ok(await page.locator(".bay").count() == 3, "stock cards: the zone tabs filter the cards too")
+    await page.fill("#stock-q", "B-01-01")
+    ok(await page.locator(".bay").count() == 1 and "B-01-01" in await page.inner_text(".bay .b-code"), "stock cards: search filters the cards")
+    ok("18%" in await page.inner_text(".bay .pct"), "stock cards: the drum's chip is the bay's fill (36 of 200)")
+    await page.click('.bay [data-action="move"]'); await page.wait_for_selector("dialog#modal[open]")
+    ok(await page.input_value('dialog#modal input[name="qty"]') != "", "stock cards: Move opens the same move dialog")
+    await page.keyboard.press("Escape")
+    await page.reload(); await page.wait_for_selector(".bay-cards .bay")
+    ok(True, "stock cards: the choice is remembered after a reload")
+    await page.click('[data-sview="table"]'); await page.wait_for_selector("#rows tbody tr")
+    ok(await page.get_attribute('[data-sview="table"]', "aria-selected") == "true", "stock: back to the table")
+    await snap(page, "stock-table")
+    await ctx.close()
 
 async def main():
     async with async_playwright() as p:
@@ -743,6 +777,7 @@ async def main():
         await signin_suite(b)
         await floor_suite(b, p)
         await layout_suite(b)
+        await stock_views_suite(b)
         await b.close()
     print("\n".join(log)); print("\n".join(problems) if problems else "\nNO PROBLEMS")
     print(f"\n{len(log)} passed, {len(problems)} failed")
