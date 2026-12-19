@@ -472,9 +472,11 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 Kept visible on purpose. A lab that claims to be finished is a lab nobody
 operated.
 
-- **Backups are not restore-tested yet.** Plimsoll's and Keycloak's databases
-  back up to S3 every night (first run 14 Dec); a backup only counts once it
-  has been restored from. The restore drill is next ([runbook](docs/longhorn-backups.md)).
+- **Only Plimsoll's database has been restored from backup.** It was restored side by side
+  on 19 Dec (16 s from S3, every row count identical - `make restore-drill`,
+  [results](docs/longhorn-backups.md#restore-drill--19-dec-2026)). Keycloak's database
+  has not, the cutover to a restored volume has not been rehearsed, and nothing
+  alerts yet if the newest backup gets old.
 - **Sign-in runs over plain HTTP on kind** (`*.localtest.me`), so tokens cross
   the lab network in clear there (the VM cluster uses HTTPS), and RF operators are vouched for by the Deck gateway
   rather than signed in individually. Both are listed in

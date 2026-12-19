@@ -147,9 +147,10 @@ EOF
   for _ in $(seq 1 30); do $K -n $NS exec pg-restored -- pg_isready -q && break; sleep 2; done
   echo "Restored database answering $(( $(date +%s) - t0 )) s after its pod was created."
   echo
+  # label|count|max from each side -> one row per label: live count/max, restored count/max
   paste -d'|' \
-    <(echo "LIVE now"; $K -n harbourline exec harbourline-db-0 -- psql -U postgres -At -c "$FP") \
-    <(echo "RESTORED"; $K -n $NS exec pg-restored -- psql -U postgres -At -c "$FP") \
+    <(echo "|LIVE now|"; $K -n harbourline exec harbourline-db-0 -- psql -U postgres -At -c "$FP") \
+    <(echo "|RESTORED|"; $K -n $NS exec pg-restored -- psql -U postgres -At -c "$FP" | cut -d'|' -f2-) \
     | column -t -s'|'
   echo
   read -r created _ < <(newest_backup)

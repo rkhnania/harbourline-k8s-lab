@@ -105,3 +105,45 @@ PC is on now gets backups, and an unchanged volume costs almost nothing.
 the *age of the newest backup*, not on failed backup jobs - a job that never
 starts never fails. (Follow-up: a Prometheus alert when the newest Plimsoll
 backup is older than 8 hours.)
+
+### Finding 2: two backup runs at once delete each other's snapshots
+
+With the schedule fixed, a manual `make longhorn-backup-now` and the CronJob's
+catch-up run started within seconds of each other. Both hung at "Running
+recurring backup". The log showed why: each run's snapshot clean-up (retain
+42 *per job*) deleted the snapshot the other run had just taken - "Cleaned up
+snapshot CR" one second after it was created. Neither ever got a snapshot to
+upload.
+
+**Fix on the day:** delete both stuck Jobs, wait, run one backup alone. Both
+volumes backed up at 03:16 UTC (S3 88 -> 116 objects, +2.5 MB: incremental).
+
+**The lesson:** never start a manual backup while a scheduled one is running.
+(Follow-up: `make longhorn-backup-now` should refuse when a backup Job is active.)
+
+### The restore - side by side, never in place
+
+`make restore-drill` ([script](../scripts/restore-drill.sh)) restores the newest
+backup of Plimsoll's Postgres into a **new** Longhorn volume, bound to a PVC in
+namespace `restore-drill`. `make restore-drill-verify` starts a throwaway
+Postgres on it (non-root, uid 70) and prints the same fingerprint from the live
+and the restored database. `make restore-drill-clean` deletes it all. The live
+database is not touched at any point, so the drill is safe to repeat.
+
+| | 19 Dec 2026 |
+|---|---|
+| Backup restored | 2026-12-19 03:16:44 UTC, 1 GiB volume |
+| Restore from S3 to a new volume | **16 s** |
+| Postgres answering on the copy | **9 s** (includes WAL replay - the backup was taken live) |
+| Fingerprint, live vs restored | **identical** - 21 movements (max id 21), 15 stock lines / 1,366 units, 462 locations, 1 order, 1 receipt |
+| RPO | up to 4 hours (the schedule); the backup was 5 min old |
+| Clean-up | namespace, PV and Longhorn volume deleted; live DB and S3 untouched |
+
+**RTO, honestly:** 25 seconds is machine time. A real recovery also needs
+someone to notice, decide to restore, and cut Plimsoll over to the restored
+volume (scale the StatefulSet to 0, point the claim at the new volume, scale
+up). End-to-end that is minutes plus human reaction time - the cutover is the
+next thing to rehearse.
+
+**Not yet drilled:** Keycloak's database (`data-keycloak-db-0`) backs up on the
+same schedule but has not been restored from.
