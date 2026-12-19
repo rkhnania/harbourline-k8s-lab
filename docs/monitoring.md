@@ -158,3 +158,39 @@ picker at the top.
 no query spans both. That needs Thanos or Grafana Mimir. Two datasources is the
 right answer at two clusters.
 
+## Alerts to the phone (2026-12-19)
+
+Until 19 Dec Alertmanager on the VM cluster sent every alert to the `null`
+receiver: rules fired and nobody heard. Now **warning** and **critical** alerts
+go to a private [ntfy](https://ntfy.sh) topic, read by the ntfy app on Ramsin's
+iPhone, with a second notification when each one resolves.
+
+```
+Prometheus rule fires -> Alertmanager (route: severity warning|critical)
+  -> webhook https://ntfy.sh/<topic>?template=alertmanager -> ntfy app
+```
+
+| Piece | Where |
+|---|---|
+| Route, receiver, `send_resolved` | `k8s/vm-cluster/kps-values.yaml` (`alertmanager.config`), applied with `make kps-upgrade` |
+| The topic URL | Secret `alertmanager-ntfy` (monitoring), sealed in `k8s/vm-cluster/alertmanager-ntfy-sealedsecret.yaml`, read with `url_file` |
+| Making a topic | `make ntfy-setup` (`FORCE=1` for a new one - re-subscribe the phone) |
+
+**The topic name is the password** on the public ntfy.sh server, so it is
+random, sealed, and never in Git in plain text. `Watchdog` (always firing, by
+design) and `InfoInhibitor` stay off the phone.
+
+**Before connecting the phone, the false alarms went first.** The live alert
+list on 19 Dec had a critical `etcdInsufficientMembers` for a healthy etcd,
+`TargetDown` x2 and `KubeProxyInstanceUnreachable` x3: kubeadm binds the
+metrics of etcd, the scheduler and the controller manager to `127.0.0.1`, and
+this cluster runs Cilium instead of kube-proxy. Those four monitors are off
+(`kubeEtcd`, `kubeScheduler`, `kubeControllerManager`, `kubeProxy` in the
+values) - listed in the README Known gaps, because "not monitored" is a gap,
+not a fix. A phone that buzzes for things that are not wrong gets muted, and
+then it misses the thing that is.
+
+**First real catch:** the first notification that was not noise was
+`KubePodCrashLooping` for `argocd-applicationset-controller` - 665 restarts
+over 66 days, nobody told. Fixed the same day (the missing ApplicationSet CRD,
+`k8s/vm-apps/apps/argocd-crds.yaml`); its Resolved notification followed.

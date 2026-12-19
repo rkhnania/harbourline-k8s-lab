@@ -489,6 +489,14 @@ operated.
   — no further security patches. The VM cluster has moved to Traefik; kind has not.
 - **The VM cluster's Keycloak still uses its bootstrap `admin`** (the console's
   "temporary admin" banner). A permanent admin, then delete the bootstrap one.
+- **etcd, kube-scheduler and kube-controller-manager are not monitored** on the
+  VM cluster. kubeadm binds their metrics to `127.0.0.1`, which Prometheus
+  cannot reach, so their monitors were turned off (19 Dec) rather than page
+  the phone with false alarms. The fix is binding them to the node IP in
+  `/etc/kubernetes/manifests`.
+- **Alert links on the phone do not open.** ntfy notifications link to
+  Prometheus by its in-cluster address; setting Prometheus' `externalUrl` (and
+  reaching it from the phone) would fix it.
 - **Prometheus on the VM cluster has no authentication.** Read-only metrics, but
   they leak topology and workload names.
 - **TLS on `*.hl.internal` is a self-signed wildcard**, so the Grafana datasource
