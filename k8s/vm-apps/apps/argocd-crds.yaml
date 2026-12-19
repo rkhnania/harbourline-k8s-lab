@@ -1,0 +1,50 @@
+# The VM cluster's copy of k8s/argocd/apps/argocd-crds.yaml (19 Dec 2026).
+#
+# make prod-audit found argocd-applicationset-controller in CrashLoopBackOff on
+# the VM cluster - 665 restarts over 66 days: "no matches for kind
+# ApplicationSet". The same install bug kind had: the ApplicationSet CRD is
+# ~1.4 MB, client-side apply stores the whole object in a
+# last-applied-configuration annotation, the API server caps annotations at
+# 256 KiB, and the CRD silently never arrived. kind was fixed by this
+# Application; the VM cluster never got it. Same path, server-side apply.
+#
+# Argo CD installs its own missing CRD.
+#
+# Not a bootstrap paradox: the Application controller needs only the
+# `applications` CRD, which is present. It is the applicationset controller
+# that is broken, and it is not involved in applying this.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd-crds
+  namespace: argocd
+  annotations:
+    # Wave -4: controllers and CRDs; harbourline's database password is a SealedSecret.
+    argocd.argoproj.io/sync-wave: "-4"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/rkhnania/harbourline-k8s-lab.git
+    targetRevision: main
+    path: k8s/argocd/install
+  destination:
+    server: https://kubernetes.default.svc
+    # Cluster-scoped object; the namespace is where Argo tracks it, not where
+    # the CRD lives.
+    namespace: argocd
+  syncPolicy:
+    automated:
+      selfHeal: true
+      # PRUNE IS OFF, DELIBERATELY.
+      # Deleting a CRD deletes every custom resource of that kind, cluster
+      # wide, with no confirmation. A renamed file or a mistyped path would be
+      # enough. The same reasoning keeps prune off on the VM cluster's
+      # vm-platform Application, which owns the IPAddressPool serving Argo
+      # CD's own UI: prune is the setting that turns a typo into an outage.
+      prune: false
+    syncOptions:
+      # THE WHOLE POINT. Server-side apply writes no
+      # last-applied-configuration annotation, so the 262144-byte cap that
+      # dropped this CRD in the first place does not apply. Without this line
+      # the sync fails exactly the way the original install did.
+      - ServerSideApply=true
