@@ -363,3 +363,49 @@ say "wrong Application". So the rule is now a check: `scripts/check-waves.py`
 Application in a negative wave and fails if any of them contains an Ingress.
 Run against the old layout it prints `identity (wave -3): Ingress keycloak`
 in under a second.
+
+## 19 Dec, the rerun — the Ingress was hiding a second gap
+
+The rerun with the Ingress fix got further than any rebuild since November -
+`identity` went Healthy - and still timed out, the same quiet way:
+
+```
+-3   identity              Synced   Healthy
+-2   harbourline-api       Synced   Healthy
+-2   harbourline-deck      Synced   Healthy
+-2   harbourline-reports   Synced   Degraded
+     root                  OutOfSync Degraded   Running
+```
+
+with one warning that mattered:
+
+```
+horizontalpodautoscaler/harbourline-reports  failed to get cpu utilization ...
+  the server could not find the requested resource (get pods.metrics.k8s.io)
+```
+
+**Cause:** Insight's HorizontalPodAutoscaler scales on CPU, and CPU comes from
+metrics-server. On the dev cluster metrics-server had been installed by hand
+(`kubectl apply` of the upstream file); nothing in Git installed it. On the
+rebuilt cluster the HPA could not read metrics, Argo CD reports that HPA - and
+so the Application - as Degraded, and wave -1 (`harbourline-web`) was never
+created: 30 minutes of `sync=not yet`.
+
+It was there all along. On 14 Dec and the first run of 19 Dec the rebuild never
+reached wave -2, so the Ingress was the only gap it could see.
+
+**Fix:** metrics-server is an Application, `k8s/argocd/apps/metrics-server.yaml`,
+in wave -4 with the other controllers. `k8s/metrics-server/` holds the upstream
+v0.7.2 release file **unmodified** plus a kustomize patch for
+`--kubelet-insecure-tls`. Unmodified on purpose: its labels match the copy that
+was installed by hand, so Argo CD adopts the dev cluster's metrics-server in
+place - the Deployment selector is immutable, and the Helm chart's labels differ.
+
+**And a check:** `scripts/check-waves.py` now also fails when an HPA sits in a
+wave that is not after metrics-server's. Without the new Application it prints
+`harbourline-reports (wave -2): HPA harbourline-reports - needs metrics-server
+in an EARLIER wave`.
+
+**The general lesson:** a rebuild from nothing finds things in order. Each gap
+hides the next one behind it, so "fixed the cause" is only true once the run
+goes green - not when the first error goes away.

@@ -1,0 +1,29 @@
+# metrics-server - the Metrics API behind `kubectl top` and the HPA.
+#
+# Wave -4, with the other controllers: Insight (harbourline-reports, wave -2)
+# has a CPU HorizontalPodAutoscaler, and Argo CD reports an HPA that cannot
+# read metrics as Degraded. Before 19 Dec it was installed by hand, so a
+# cluster rebuilt from Git never went past wave -2 (docs/rebuild-test.md).
+# scripts/check-waves.py now fails if an HPA lands before this.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: metrics-server
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-4"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/rkhnania/harbourline-k8s-lab.git
+    targetRevision: main
+    path: k8s/metrics-server
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      # Off: prune would delete the APIService behind `kubectl top` on a
+      # mistyped path, and nothing here is ever removed on purpose.
+      prune: false
+      selfHeal: true
