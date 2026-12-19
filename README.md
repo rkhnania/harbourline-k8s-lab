@@ -237,7 +237,7 @@ rack, see its stock and free space, and direct someone to put away or pick.
 | Nodes | 1 control plane + 2 workers | 3 Hyper-V VMs (Ubuntu 24.04) | managed control plane + 2 × t3.medium |
 | CNI | kindnet | **Cilium** | VPC CNI |
 | Storage | local-path | **Longhorn** (iSCSI, 2 replicas) — Plimsoll's and Keycloak's Postgres | EBS CSI (gp3) |
-| Backups | — | **nightly to Amazon S3** (Longhorn, keep 7; bucket by Terraform) | — |
+| Backups | — | **every 4 hours to Amazon S3** (Longhorn, keep a week; bucket by Terraform) | — |
 | Load balancing | Ingress via host ports | **MetalLB L2** → Traefik | Classic LB |
 | Registry | GHCR (pull secret) | GHCR (public packages) | **ECR (no pull secret — node IAM role)** |
 | Plimsoll | dev — `harbourline.localtest.me` | **home — `harbourline.hl.internal`** | per session |

@@ -11,7 +11,7 @@ A backup is a separate, point-in-time copy kept somewhere else.
 | Backup (this) | mistakes, corruption, losing the whole lab | Amazon S3, Sydney |
 
 ```
-Postgres volume ─ nightly 03:00 ─▶ Longhorn backup (only changed blocks) ─▶ s3://harbourline-longhorn-backups-<account>
+Postgres volume ─ every 4 hours ─▶ Longhorn backup (only changed blocks) ─▶ s3://harbourline-longhorn-backups-<account>
                                                                               │
                                                     restore ◀─────────────────┘
 ```
@@ -25,7 +25,7 @@ Postgres volume ─ nightly 03:00 ─▶ Longhorn backup (only changed blocks) �
 | Budget `harbourline-lab-monthly` — email above US$1/month | AWS | `terraform/aws-backups` |
 | Access key → SealedSecret `longhorn-s3-backup` | `k8s/vm-cluster/longhorn-backup-sealedsecret.yaml` | `make longhorn-s3-key` |
 | BackupTarget `default` → the bucket | `k8s/vm-cluster/longhorn-backup.yaml` | Argo CD (vm-platform) |
-| RecurringJob `plimsoll-nightly-backup` — 16:00 UTC, keep 7, group `plimsoll` | same file | Argo CD (vm-platform) |
+| RecurringJob `plimsoll-nightly-backup` — every 4 hours (`0 */4 * * *`), keep 42, group `plimsoll` | same file | Argo CD (vm-platform) |
 | Which volumes: PVC labels | Plimsoll's Postgres, Keycloak's Postgres | `make longhorn-backup-volumes` |
 
 ## Decisions
@@ -84,7 +84,24 @@ this uploads only the blocks that changed.
   the group label. The lesson: check what a backup job *backed up*, not that
   it ran.
 
-## Restore drill
+## Restore drill — 19 Dec 2026
 
-Not done yet — the next session. A backup only counts once it has been
-restored from.
+### Finding 1, before restoring anything: there was nothing new to restore
+
+`make longhorn-backup-status` listed exactly two backups, both from the manual
+run on 14 Dec, and S3 still held the same 88 objects. The CronJob Longhorn
+made from the RecurringJob said `LAST SCHEDULE <none>` after 4 days 17 hours:
+**it had never run.**
+
+The schedule was `0 16 * * *` - 03:00 in Sydney, chosen as "the quietest
+hour". This cluster is three VMs on a PC that is off overnight. At 03:00 there
+was no cluster, so there was no backup, every night, and nothing said so: a
+CronJob that never fires has no failed Job to alert on.
+
+**Fix:** every 4 hours (`0 */4 * * *`), keep 42 (a week). Any time of day the
+PC is on now gets backups, and an unchanged volume costs almost nothing.
+
+**The lesson:** schedule work for when the system actually runs, and alert on
+the *age of the newest backup*, not on failed backup jobs - a job that never
+starts never fails. (Follow-up: a Prometheus alert when the newest Plimsoll
+backup is older than 8 hours.)

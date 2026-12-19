@@ -24,8 +24,18 @@ spec:
 ---
 # When, and how many to keep.
 #
-# 16:00 UTC is 03:00 in Sydney in summer (02:00 in winter): the quietest hour.
-# retain 7 = a week of nightlies. Longhorn, not S3, deletes the eighth: its
+# EVERY 4 HOURS, not nightly (changed 2026-12-19). The first version ran at
+# 16:00 UTC - 03:00 in Sydney, "the quietest hour" - and in five days it never
+# ran once: this cluster is VMs on a PC that is off overnight, so at 03:00
+# there was no cluster. Found by the first restore drill, which found two
+# backups from the day they were set up and nothing since; nothing had warned.
+# The quietest hour of a datacentre is the wrong model for a lab. Every 4 hours
+# means any part of the day the PC is on gets a backup, and an unchanged volume
+# costs almost nothing (backups are incremental).
+# (The name still says "nightly": renaming would orphan the existing backups'
+# labels, and the name is not worth that.)
+#
+# retain 42 = a week at 6 a day. Longhorn, not S3, deletes the oldest: its
 # backups are incremental (each stores only changed blocks and points at older
 # ones), so only Longhorn knows which blocks are still needed. That is why the
 # bucket has no expiry rule.
@@ -41,10 +51,10 @@ metadata:
   namespace: longhorn-system
 spec:
   task: backup
-  cron: "0 16 * * *"
+  cron: "0 */4 * * *"
   groups:
     - plimsoll
-  retain: 7
+  retain: 42
   concurrency: 1
   labels:
     harbourline.io/backup: nightly
