@@ -125,5 +125,11 @@ vectors by the Portal's UI tests.
 - **Keycloak's root filesystem is writable** (it builds its Quarkus
   configuration at start). An optimised image, built once, removes the
   exception.
-- **One Keycloak replica** with a local cache: a restart is a short sign-in
-  outage. Signed-in sessions continue until their token expires (five minutes).
+- **kind runs one Keycloak replica** with a local cache: a restart there is a
+  short sign-in outage. The VM cluster runs **two** since 19 Dec 2026 - one per
+  worker, a distributed cache (ispn, peers found through the database with
+  jdbc-ping), rolling updates, a PDB and a NetworkPolicy door between them
+  (`k8s/vm-apps/identity/keycloak-ha.yaml`, patch 6). The first rollout stuck
+  a pod Pending: the spread rule counted old and new pods together, so the
+  surge pod had no legal node on two workers - fixed with
+  `matchLabelKeys: [pod-template-hash]` and `nodeTaintsPolicy: Honor`.
