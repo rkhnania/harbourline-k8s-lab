@@ -60,10 +60,27 @@ spec:
                   key: DB_PASSWORD
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
+          # Health checks (added 2026-12-19, from make prod-audit). pg_isready is
+          # cheap and answers "accepting connections?" - not a query, so a slow query
+          # never fails it. startupProbe gives crash recovery (WAL replay after an
+          # unclean stop) up to 5 minutes before liveness may restart it; liveness then
+          # restarts a Postgres that has stopped accepting connections for a minute.
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-U", "keycloak", "-d", "keycloak"]
+            periodSeconds: 5
+            failureThreshold: 60
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", "keycloak", "-d", "keycloak"]
             periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "keycloak", "-d", "keycloak"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
           resources:
             requests:
               cpu: 50m
