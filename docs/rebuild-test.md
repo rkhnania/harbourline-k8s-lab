@@ -409,3 +409,9 @@ in an EARLIER wave`.
 **The general lesson:** a rebuild from nothing finds things in order. Each gap
 hides the next one behind it, so "fixed the cause" is only true once the run
 goes green - not when the first error goes away.
+
+**Result:** the next run (19 Dec, run 50439284112) went green - cluster,
+Argo CD, every wave, Plimsoll and its smoke test in **3 min 18 s**, against
+30-minute timeouts on the three runs before it. On the dev cluster Argo CD
+adopted the hand-installed metrics-server in place: same labels, so no
+selector clash; one rolling restart, because the pod template changed.

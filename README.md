@@ -29,7 +29,10 @@ post-deployment smoke test. **Since 29 Nov that is re-proven every week by a
 scheduled workflow** on an empty GitHub runner, not just claimed. Getting there took
 [three rebuilds](docs/rebuild-test.md) and found five gaps — the last of which
 left every health signal green while the application returned 500 to every
-request.
+request. It then went red for three weeks in December, which is the point of
+running it: Keycloak's Ingress in the wrong sync wave, and behind it a
+metrics-server that had only ever been installed by hand. Both fixed, both
+now caught by `make check-waves`; green again on 19 Dec in 3 min 18 s.
 
 ---
 
