@@ -58,3 +58,53 @@ spec:
   concurrency: 1
   labels:
     harbourline.io/backup: nightly
+---
+# Alert on the AGE OF THE NEWEST BACKUP, not on failed backup jobs (added
+# 2026-12-19, the restore drill's first lesson). The 03:00 schedule never ran
+# for five days and nothing said so: a job that never starts never fails.
+#
+# lastSuccessfulTime is when the CronJob's own Job last finished OK, and
+# Longhorn's backup Job only finishes once every volume in the group has
+# uploaded - so a failed upload, a stuck run (two runs deleting each other's
+# snapshots, 19 Dec) or a schedule that never fires all leave it getting older.
+#
+# 8 hours = two missed 4-hourly runs. "for: 30m" is for the PC being off
+# overnight: on the morning start the newest backup is >8h old by design, and
+# the CronJob runs its missed slot within minutes - the alert only fires if
+# that catch-up does not happen.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: plimsoll-backup-alerts
+  namespace: monitoring
+  labels:
+    release: kps   # kube-prometheus-stack loads only rules with this label
+spec:
+  groups:
+    - name: plimsoll.backups
+      rules:
+        - alert: PlimsollBackupTooOld
+          expr: |
+            time() - kube_cronjob_status_last_successful_time{namespace="longhorn-system", cronjob="plimsoll-nightly-backup"}
+              > 8 * 3600
+          for: 30m
+          labels:
+            severity: warning
+            tier: plimsoll
+          annotations:
+            summary: "Plimsoll's newest backup is {{ $value | humanizeDuration }} old"
+            description: >-
+              Backups run every 4 hours; two runs in a row have not completed.
+              Check: make longhorn-backup-status, and the plimsoll-nightly-backup
+              Jobs in longhorn-system. Runbook: docs/longhorn-backups.md
+        - alert: PlimsollBackupNeverSucceeded
+          # The metric is absent until the CronJob's first successful run - the
+          # exact state the 03:00 schedule sat in for five days.
+          expr: absent(kube_cronjob_status_last_successful_time{namespace="longhorn-system", cronjob="plimsoll-nightly-backup"})
+          for: 8h
+          labels:
+            severity: warning
+            tier: plimsoll
+          annotations:
+            summary: "plimsoll-nightly-backup has no successful run on record"
+            description: Runbook docs/longhorn-backups.md

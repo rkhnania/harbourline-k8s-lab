@@ -475,8 +475,7 @@ operated.
 - **Only Plimsoll's database has been restored from backup.** It was restored side by side
   on 19 Dec (16 s from S3, every row count identical - `make restore-drill`,
   [results](docs/longhorn-backups.md#restore-drill--19-dec-2026)). Keycloak's database
-  has not, the cutover to a restored volume has not been rehearsed, and nothing
-  alerts yet if the newest backup gets old.
+  has not, and the cutover to a restored volume has not been rehearsed.
 - **Sign-in runs over plain HTTP on kind** (`*.localtest.me`), so tokens cross
   the lab network in clear there (the VM cluster uses HTTPS), and RF operators are vouched for by the Deck gateway
   rather than signed in individually. Both are listed in

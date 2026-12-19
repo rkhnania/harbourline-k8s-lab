@@ -103,8 +103,9 @@ PC is on now gets backups, and an unchanged volume costs almost nothing.
 
 **The lesson:** schedule work for when the system actually runs, and alert on
 the *age of the newest backup*, not on failed backup jobs - a job that never
-starts never fails. (Follow-up: a Prometheus alert when the newest Plimsoll
-backup is older than 8 hours.)
+starts never fails. (Done the same day: `PlimsollBackupTooOld` in
+`k8s/vm-cluster/longhorn-backup.yaml` fires when the newest backup is over
+8 hours old, and `PlimsollBackupNeverSucceeded` when there has never been one.)
 
 ### Finding 2: two backup runs at once delete each other's snapshots
 
@@ -119,7 +120,9 @@ upload.
 volumes backed up at 03:16 UTC (S3 88 -> 116 objects, +2.5 MB: incremental).
 
 **The lesson:** never start a manual backup while a scheduled one is running.
-(Follow-up: `make longhorn-backup-now` should refuse when a backup Job is active.)
+(Done the same day: `make longhorn-backup-now` now refuses while a backup Job
+is active. It narrows the window, it does not close it - a scheduled run can
+still start a second later.)
 
 ### The restore - side by side, never in place
 

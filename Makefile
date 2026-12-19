@@ -240,9 +240,18 @@ longhorn-backup-volumes: ## VM cluster: put Plimsoll's and Keycloak's Postgres v
 	@kubectl --context harbourline-vm -n longhorn-system get volumes.longhorn.io -l recurring-job-group.longhorn.io/plimsoll=enabled \
 	   -o custom-columns='VOLUME:.metadata.name,PVC:.status.kubernetesStatus.pvcName,ROBUSTNESS:.status.robustness'
 
-longhorn-backup-now: ## VM cluster: run the nightly backup job now
-	@kubectl --context harbourline-vm -n longhorn-system create job --from=cronjob/plimsoll-nightly-backup plimsoll-backup-$$(date +%s)
-	@echo "  started - watch: make longhorn-backup-status"
+longhorn-backup-now: ## VM cluster: run the backup job now - refuses while another backup run is active
+	@running=$$(kubectl --context harbourline-vm -n longhorn-system get jobs \
+	  -o jsonpath='{range .items[?(@.status.active)]}{.metadata.name}{"\n"}{end}' \
+	  | grep -E '^plimsoll-(nightly-)?backup-' || true); \
+	if [ -n "$$running" ]; then \
+	  echo "  NOT started - a backup run is already active: $$running"; \
+	  echo "  Two runs at once delete each other's snapshots (docs/longhorn-backups.md, 19 Dec)."; \
+	  echo "  Wait for it: make longhorn-backup-status"; \
+	  exit 1; \
+	fi; \
+	kubectl --context harbourline-vm -n longhorn-system create job --from=cronjob/plimsoll-nightly-backup plimsoll-backup-$$(date +%s); \
+	echo "  started - watch: make longhorn-backup-status"
 
 longhorn-backup-status: ## VM cluster: backup target, backups Longhorn knows, and what is in S3
 	@kubectl --context harbourline-vm -n longhorn-system get backuptargets.longhorn.io -o custom-columns='TARGET:.metadata.name,URL:.spec.backupTargetURL,AVAILABLE:.status.available'
