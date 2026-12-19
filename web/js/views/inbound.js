@@ -56,7 +56,7 @@ views.inbound = {
   paint(d) {
     const plan = this.putawayPlan(d.stock, d.locs, d.skus);
     const waiting = plan.length ? `<section class="card putaway" id="putaway">
-        <div class="card-head"><div><h2>Waiting to be put away</h2>
+        <div class="card-head"><div><h2>${ic("sparkle")}Waiting to be put away</h2>
           <div class="sub">${plural(plan.reduce((n, x) => n + x.qty, 0), "unit")} in the receiving bays · suggested by room, SKU and dangerous-goods rules</div></div></div>
         <ul class="pa-list">${plan.map(x => { const s = d.skus[x.sku] || {}, first = x.to[0];
           return `<li>
@@ -68,19 +68,19 @@ views.inbound = {
                 data-qty="${x.qty}" data-to="${esc(first.loc)}" data-default="${first.qty}">${ic("move")}Put away</button>` : ""}</div>
           </li>`; }).join("")}</ul>
       </section>` : "";
-    if (!d.details.length) return waiting + `<section class="card">${emptyState("inbound", "info", "No inbound loads",
-      "When a carrier books a delivery it appears here, ready to receive line by line.")}</section>`;
-    return `<div class="stack">${waiting}${d.details.map(r => {
+    if (!d.details.length) return `<div class="stack docs-v3">` + waiting + `<section class="card">${emptyState("inbound", "info", "No inbound loads",
+      "When a carrier books a delivery it appears here, ready to receive line by line.")}</section></div>`;
+    return `<div class="stack docs-v3">${ART_DEFS}${waiting}${d.details.map(r => {
       const exp = r.lines.reduce((n, l) => n + l.qty_expected, 0);
       const got = r.lines.reduce((n, l) => n + l.qty_received, 0);
-      const p = pct(got, exp);
-      return `<article class="card" data-doc="${esc(r.id)}">
+      const p = pct(got, exp), st = got >= exp ? "ok" : got > 0 ? "low" : "empty";
+      return `<article class="card doc-v3 st-${st}" data-doc="${esc(r.id)}">
         <div class="doc-head">
           <div class="doc-id"><div class="doc-ico t-info">${ic("inbound")}</div>
             <div><div class="doc-title"><span class="id">${esc(r.id)}</span>${pill(RECEIPT_STATUS[r.status], r.status)}</div>
             <div class="doc-meta">${esc(r.carrier)} · ${r.arrived_at ? `arrived ${timeTag(r.arrived_at)}` : "not yet arrived"}</div></div></div>
-          <div class="doc-progress"><div class="dp-top"><span>Received</span><b>${fmt(got)} / ${fmt(exp)}</b></div>
-            <div class="progress ${p >= 100 ? "bar-ok" : ""}" role="progressbar" aria-label="${esc(r.id)} received" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div></div>
+          <div class="doc-progress"><div class="dp-art art box" role="progressbar" aria-label="${esc(r.id)} received" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100">${containerSvg(p / 100, st)}<span class="pct">${pctText(p)}</span></div>
+            <div class="dp-top"><span>Received</span><b>${fmt(got)} of ${fmt(exp)}</b></div></div>
         </div>
         <div class="tbl-wrap"><table class="tbl rec">
           <thead><tr><th>Line</th><th>Item</th><th class="num">Expected</th><th class="num">Received</th><th class="act">Receive</th></tr></thead>

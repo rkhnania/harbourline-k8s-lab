@@ -1,0 +1,63 @@
+/* Inbound and Outbound, v3 (19 Dec 2026). Each receipt and order is a
+   smoked-glass card that glows its state from below - graphite not started,
+   orange in progress, green done - with the LOAD drawn as a 20 ft container
+   filling as it is received or picked (js/art.js), the % chip on it. Lines
+   stay a table on a desk and stack on a phone; every action is unchanged. */
+
+.docs-v3{display:grid;gap:16px}
+.docs-v3 .doc-tabs{margin-bottom:2px}
+.docs-v3 .doc-tabs .seg{border-radius:999px;background:var(--pill-bg);border:1px solid var(--glass-line);padding:4px}
+.docs-v3 .doc-tabs .seg button{border-radius:999px;height:38px;padding:0 18px;font:600 14px var(--font);color:var(--ink-2)}
+.docs-v3 .doc-tabs .seg button[aria-selected="true"]{background:#f4f6f7;color:#0b1013;box-shadow:none}
+.docs-v3 .doc-tabs .seg button[aria-selected="true"] .n{background:rgba(11,16,19,.1);color:#4b5a61}
+:root[data-theme="light"] .docs-v3 .doc-tabs .seg button[aria-selected="true"]{background:#12324a;color:#fff}
+
+/* the document card */
+.docs-v3 .doc-v3{border-radius:28px;border:1px solid var(--glass-line);overflow:hidden;
+  background:linear-gradient(180deg,transparent 40%,color-mix(in srgb,var(--st-card,#2a2f33) 45%,transparent) 100%),var(--panel)}
+.docs-v3 .doc-head{border-bottom:0;padding:22px 26px 12px;gap:16px 32px}
+.docs-v3 .doc-ico{width:48px;height:48px;border-radius:50%}
+.docs-v3 .doc-title .id{font:500 26px var(--font);letter-spacing:-.005em}
+.docs-v3 .doc-meta{font-size:15px}
+.docs-v3 .doc-progress{flex:0 1 300px;min-width:220px;display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:14px}
+.docs-v3 .dp-art{width:150px;grid-column:auto;grid-row:auto;margin:0}
+.docs-v3 .dp-art .pct{top:57%;left:41%;min-width:48px;height:26px;font-size:13.5px}
+.docs-v3 .dp-top{display:grid;gap:2px;font-size:14px;color:var(--muted)}
+.docs-v3 .dp-top b{font:500 24px var(--font);color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* lines: a table inside the card */
+.docs-v3 .doc-v3 .tbl-wrap{margin:6px 18px 0;border-radius:22px;background:rgba(0,0,0,.18);border:1px solid var(--glass-line)}
+.docs-v3 .tbl th{background:transparent}
+.docs-v3 .tbl tbody tr:hover{background:rgba(255,255,255,.04)}
+.docs-v3 .qty-ctl .input{height:40px;border-radius:999px;text-align:center;width:96px;background:rgba(0,0,0,.25);border-color:var(--glass-line)}
+.docs-v3 .qty-ctl .btn,.docs-v3 .doc-foot .btn{height:40px;border-radius:999px;padding:0 18px}
+.docs-v3 .doc-foot{border-top:0;background:transparent;padding:16px 26px 20px}
+.docs-v3 .doc-v3:not(:has(.doc-foot)) .tbl-wrap{margin-bottom:18px}
+.docs-v3 .plan .loc,.docs-v3 .pa-chip{border-radius:999px}
+
+/* shipped */
+.docs-v3 .lines-chips{padding:0 26px 22px 90px}
+.docs-v3 .lchip{border-radius:999px;background:rgba(255,255,255,.06);border-color:var(--glass-line)}
+
+/* waiting to be put away: like the Overview's Suggestions */
+.docs-v3 .putaway{border-radius:28px;background:var(--panel);border:1px solid var(--glass-line)}
+.docs-v3 .putaway>.card-head{border-bottom:0;padding:24px 26px 6px}
+.docs-v3 .putaway .card-head h2{display:flex;align-items:center;gap:10px;font:500 24px var(--font)}
+.docs-v3 .putaway .card-head h2 .ic{width:20px;height:20px;color:var(--ink)}
+.docs-v3 .pa-list{padding:6px 18px 18px;display:grid;gap:10px}
+.docs-v3 .pa-list li{border:0!important;padding:16px 18px;border-radius:22px;background:var(--task-bg);border:1px solid rgba(255,255,255,.04)}
+.docs-v3 .pa-chip{padding:5px 12px;background:rgba(255,255,255,.06);border-color:var(--glass-line);font-size:13px}
+.docs-v3 .pa-act .btn{height:40px;border-radius:999px;padding:0 18px}
+
+@media (max-width:719px){
+  .docs-v3 .doc-head{padding:18px 16px 8px}
+  .docs-v3 .doc-title .id{font-size:22px}
+  .docs-v3 .doc-progress{flex:1 1 100%;grid-template-columns:120px minmax(0,1fr)}
+  .docs-v3 .dp-art{width:120px}
+  .docs-v3 .doc-v3 .tbl-wrap{margin:4px 10px 0}
+  .docs-v3 .doc-foot{padding:14px 16px 18px}
+  .docs-v3 .doc-foot .btn{width:100%;justify-content:center}
+  .docs-v3 .lines-chips{padding:0 16px 18px}
+  .docs-v3 .putaway>.card-head{padding:18px 16px 4px}
+  .docs-v3 .pa-list{padding:4px 10px 14px}
+}

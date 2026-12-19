@@ -18,11 +18,11 @@ views.outbound = {
     const tab = (k, label, n) => `<button type="button" role="tab" data-outtab="${k}" aria-selected="${ui.outTab === k}">${label}<span class="n">${fmt(n)}</span></button>`;
     const list = ui.outTab === "open" ? open : shipped;
     const body = list.length
-      ? `<div class="stack">${list.map(o => ui.outTab === "open" ? this.openCard(o, d.skus, plan) : this.shippedCard(o, d.skus)).join("")}</div>`
+      ? `<div class="stack">${ART_DEFS}${list.map(o => ui.outTab === "open" ? this.openCard(o, d.skus, plan) : this.shippedCard(o, d.skus)).join("")}</div>`
       : `<section class="card">${ui.outTab === "open"
           ? emptyState("check", "ok", "No open orders", "Every order has been picked and dispatched.")
           : emptyState("outbound", "slate", "Nothing shipped yet", "Dispatched orders appear here with their shipment reference.")}</section>`;
-    return `<div style="margin-bottom:16px"><div class="seg" role="tablist" aria-label="Order status">${tab("open", "Open", open.length)}${tab("shipped", "Shipped", shipped.length)}</div></div>${body}`;
+    return `<div class="docs-v3"><div class="doc-tabs"><div class="seg" role="tablist" aria-label="Order status">${tab("open", "Open", open.length)}${tab("shipped", "Shipped", shipped.length)}</div></div>${body}</div>`;
   },
   // Where each outstanding line will come from, by Core's own rule (the pick
   // face first, then the smallest bulk holding - fulfilment.py), allocated
@@ -48,14 +48,14 @@ views.outbound = {
   },
   openCard(o, skus, plan = {}) {
     const ord = o.lines.reduce((n, l) => n + l.qty, 0), pk = o.lines.reduce((n, l) => n + l.qty_picked, 0), p = pct(pk, ord);
-    const ready = o.status === "PICKED";
-    return `<article class="card" data-doc="${esc(o.id)}">
+    const ready = o.status === "PICKED", st = ready ? "ok" : pk > 0 ? "low" : "empty";
+    return `<article class="card doc-v3 st-${st}" data-doc="${esc(o.id)}">
       <div class="doc-head">
         <div class="doc-id"><div class="doc-ico t-warn">${ic("outbound")}</div>
           <div><div class="doc-title"><span class="id">${esc(o.id)}</span>${pill(ORDER_STATUS[o.status], o.status)}</div>
           <div class="doc-meta">${esc(o.customer)} · created ${timeTag(o.created_at)}</div></div></div>
-        <div class="doc-progress"><div class="dp-top"><span>Picked</span><b>${fmt(pk)} / ${fmt(ord)}</b></div>
-          <div class="progress ${ready ? "bar-ok" : ""}" role="progressbar" aria-label="${esc(o.id)} picked" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div></div>
+        <div class="doc-progress"><div class="dp-art art box" role="progressbar" aria-label="${esc(o.id)} picked" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100">${containerSvg(p / 100, st)}<span class="pct">${pctText(p)}</span></div>
+          <div class="dp-top"><span>Picked</span><b>${fmt(pk)} of ${fmt(ord)}</b></div></div>
       </div>
       <div class="tbl-wrap"><table class="tbl rec">
         <thead><tr><th>Line</th><th>Item</th><th class="num">Ordered</th><th class="num">Picked</th><th class="act">Pick</th></tr></thead>
@@ -81,7 +81,7 @@ views.outbound = {
   },
   shippedCard(o, skus) {
     const units = o.lines.reduce((n, l) => n + l.qty_picked, 0);
-    return `<article class="card shipped" data-doc="${esc(o.id)}">
+    return `<article class="card shipped doc-v3 st-ok" data-doc="${esc(o.id)}">
       <div class="doc-head">
         <div class="doc-id"><div class="doc-ico t-ok">${ic("send")}</div>
           <div><div class="doc-title"><span class="id">${esc(o.id)}</span>${pill(ORDER_STATUS[o.status], o.status)}</div>
