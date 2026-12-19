@@ -15,6 +15,7 @@ namespace: identity
 resources:
   - ../../identity
   - keycloak-ingress.yaml      # Traefik, keycloak.hl.internal (kind's is in k8s/platform)
+  - keycloak-ha.yaml           # two replicas: their PDB and the door between them
 
 patches:
   # 1-2. Secrets sealed for THIS cluster's controller. Each file is a complete
@@ -70,3 +71,52 @@ patches:
       - op: replace
         path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
         value: traefik
+
+  # 6. Two Keycloaks (19 Dec 2026, from make prod-audit: keycloak was a single
+  # replica - one pod restart and nobody could sign in). A distributed cache
+  # (ispn) instead of local, so a login made on one pod is known to the other;
+  # the jdbc-ping stack finds peers through the shared database. Spread over
+  # two nodes; rolling updates instead of Recreate, so an upgrade never takes
+  # sign-in down. PDB and NetworkPolicy: keycloak-ha.yaml.
+  - target:
+      kind: Deployment
+      name: keycloak
+    patch: |-
+      - op: replace
+        path: /spec/strategy
+        value:
+          type: RollingUpdate
+          rollingUpdate:
+            maxUnavailable: 0
+            maxSurge: 1
+  - target:
+      kind: Deployment
+      name: keycloak
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: keycloak
+      spec:
+        replicas: 2
+        template:
+          spec:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: DoNotSchedule
+                labelSelector:
+                  matchLabels:
+                    app: keycloak
+            containers:
+              - name: keycloak
+                ports:
+                  - name: jgroups
+                    containerPort: 7800
+                  - name: jgroups-fd
+                    containerPort: 57800
+                env:
+                  - name: KC_CACHE
+                    value: ispn
+                  - name: KC_CACHE_STACK
+                    value: jdbc-ping

@@ -1,0 +1,53 @@
+# Keycloak with two replicas on the VM cluster (19 Dec 2026) - sign-in keeps
+# working when a Keycloak pod or a worker node goes away. The patch that makes
+# two replicas is in kustomization.yaml (6); these are the objects it needs.
+#
+# kind keeps one replica (KC_CACHE=local): it is the dev cluster, and the
+# weekly rebuild there starts from an empty database, where two pods would
+# race to import the realm.
+
+# A node drain may take one Keycloak, never both.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: keycloak
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: keycloak
+---
+# The two Keycloaks talk to each other (Infinispan over JGroups) to share
+# login and authentication sessions. The namespace denies all traffic by
+# default, so they need a door to each other: 7800 is JGroups, 57800 its
+# failure detection. They find each other through a table in their own
+# database (the jdbc-ping stack), so no Kubernetes API access is needed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-keycloak-cluster
+spec:
+  podSelector:
+    matchLabels:
+      app: keycloak
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: keycloak
+      ports:
+        - protocol: TCP
+          port: 7800
+        - protocol: TCP
+          port: 57800
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: keycloak
+      ports:
+        - protocol: TCP
+          port: 7800
+        - protocol: TCP
+          port: 57800
