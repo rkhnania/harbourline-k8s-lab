@@ -148,5 +148,12 @@ volume (scale the StatefulSet to 0, point the claim at the new volume, scale
 up). End-to-end that is minutes plus human reaction time - the cutover is the
 next thing to rehearse.
 
-**Not yet drilled:** Keycloak's database (`data-keycloak-db-0`) backs up on the
-same schedule but has not been restored from.
+**Keycloak's database, the same afternoon** (`make restore-drill TARGET=keycloak`):
+backup of 04:00 UTC restored in **22 s** (151 MB of data against Plimsoll's 117 MB -
+restore time follows the data in the backup, not the 1 GiB volume size), Postgres
+up in 9 s, fingerprint identical: 2 realms, 4 users (2 of them service accounts),
+2 credentials, 17 clients, 95 roles. The backup was 212 min old - inside the
+4-hour RPO.
+
+**Not yet rehearsed:** the cutover - swapping a restored volume in under the live
+StatefulSet. Deferred on purpose: the restore itself is proven for both databases.
