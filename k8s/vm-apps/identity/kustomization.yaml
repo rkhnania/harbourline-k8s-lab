@@ -101,10 +101,19 @@ patches:
         replicas: 2
         template:
           spec:
+            # matchLabelKeys + nodeTaintsPolicy added after the first rollout
+            # stuck Pending ("didn't match pod topology spread constraints"):
+            # with two workers each already running a Keycloak, the surge pod
+            # of a rolling update had nowhere legal to go - and the tainted
+            # control plane counted as an empty third node. Now only pods of
+            # the SAME revision are counted (pod-template-hash), and tainted
+            # nodes are not domains.
             topologySpreadConstraints:
               - maxSkew: 1
                 topologyKey: kubernetes.io/hostname
                 whenUnsatisfiable: DoNotSchedule
+                nodeTaintsPolicy: Honor
+                matchLabelKeys: [pod-template-hash]
                 labelSelector:
                   matchLabels:
                     app: keycloak
