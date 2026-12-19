@@ -21,7 +21,8 @@ K = kubectl --context $(CTX)
         pve-restart deck-why render schema smoke test-api test-deck test-reports test-web test-migrations migrations \
         waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password auth-check oidc-clients auth-audit figma-capture \
         vm-seal-secrets vm-render floor-demo docs-images check-waves \
-        longhorn-s3-key longhorn-backup-volumes longhorn-backup-now longhorn-backup-status
+        longhorn-s3-key longhorn-backup-volumes longhorn-backup-now longhorn-backup-status \
+        restore-drill restore-drill-verify restore-drill-clean
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -247,6 +248,15 @@ longhorn-backup-status: ## VM cluster: backup target, backups Longhorn knows, an
 	@kubectl --context harbourline-vm -n longhorn-system get backuptargets.longhorn.io -o custom-columns='TARGET:.metadata.name,URL:.spec.backupTargetURL,AVAILABLE:.status.available'
 	@kubectl --context harbourline-vm -n longhorn-system get backups.longhorn.io -o custom-columns='BACKUP:.metadata.name,VOLUME:.status.volumeName,STATE:.status.state,SIZE:.status.size,AT:.status.backupCreatedAt' 2>/dev/null || true
 	@aws s3 ls s3://harbourline-longhorn-backups-$$(aws sts get-caller-identity --query Account --output text)/ --recursive --summarize | tail -2
+
+restore-drill: ## VM cluster: newest Plimsoll DB backup -> a NEW volume + PVC in ns restore-drill (live DB untouched)
+	@bash scripts/restore-drill.sh restore
+
+restore-drill-verify: ## VM cluster: start Postgres on the restored copy; live vs restored fingerprint; backup age
+	@bash scripts/restore-drill.sh verify
+
+restore-drill-clean: ## VM cluster: remove everything the restore drill created
+	@bash scripts/restore-drill.sh clean
 
 auth-audit: ## Core's callers by token verdict - all must be verified before enforce. SINCE=2h to widen
 	@bash scripts/auth-audit.sh
