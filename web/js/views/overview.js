@@ -100,7 +100,7 @@ views.overview = {
       const art = drumSvg(Math.min(f.raw, 100) / 100, state.st);
       const chipAt = Math.max(16, Math.min(80, art.top * 100));
       return `<li class="face st-${state.st}" data-st="${state.st}">
-          <div class="l-top"><span class="mono">${esc(f.code).replace(/-/g, "-<wbr>")}</span><a class="more" href="#stock" data-find="${esc(f.code)}" aria-label="Show ${esc(f.code)} in Stock" title="Show in Stock"><i></i><i></i><i></i></a></div>
+          <div class="l-top"><span class="mono">${esc(f.code).replace(/-/g, "-<wbr>")}</span><a class="dots" href="#stock" data-find="${esc(f.code)}" aria-label="Show ${esc(f.code)} in Stock" title="Show in Stock"><i></i><i></i><i></i></a></div>
           <div class="art drum">${art.svg}${f.qty ? `<span class="pct" style="top:${chipAt.toFixed(0)}%">${pctText(f.raw)}</span>` : ""}${state.tag ? `<span class="tag">${state.tag}</span>` : ""}</div>
           <div class="l-sub">${esc(s.description || f.sku || "Empty location")}</div>
           <div class="l-meta"><span class="mono">${esc(f.sku || "")}</span> · <span class="l-cap">${fmt(f.qty)} of ${fmt(f.cap)}</span>${state.st !== "ok" ? ` · <span class="l-state">${esc(state.label)}</span>` : ""}</div>

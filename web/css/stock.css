@@ -54,8 +54,8 @@
 .bay .b-meta b{color:#f1f4f5;font-weight:600}
 .bay .b-foot{display:flex;justify-content:center;margin-top:14px}
 .bay.st-empty .b-foot .btn-chip[disabled]{opacity:.5}
-.bay .more{border:0;padding:0;cursor:pointer}
-.bay .more i{background:#cdd5d9}
+.bay .dots{border:0;padding:0;cursor:pointer}
+.bay .dots i{background:#cdd5d9}
 
 @media (max-width:719px){
   .stock-v3>.card-head{padding:20px 18px 6px;flex-wrap:wrap}

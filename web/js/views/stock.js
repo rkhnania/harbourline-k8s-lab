@@ -81,7 +81,7 @@ views.stock = {
       const art = drumSvg(Math.min(raw, 100) / 100, st), chipAt = Math.max(16, Math.min(80, art.top * 100));
       return `<li class="bay st-${st}">
         <div class="b-top"><span class="b-code">${esc(l.location).replace(/-/g, "-<wbr>")}</span>
-          <button type="button" class="more" data-skupanel="${esc(l.sku)}" aria-label="History and locations for ${esc(l.sku)}" title="History and locations"><i></i><i></i><i></i></button></div>
+          <button type="button" class="dots" data-skupanel="${esc(l.sku)}" aria-label="History and locations for ${esc(l.sku)}" title="History and locations"><i></i><i></i><i></i></button></div>
         <div class="art drum">${art.svg}${l.qty && c ? `<span class="pct" style="top:${chipAt.toFixed(0)}%">${pctText(raw)}</span>` : ""}${!l.qty ? `<span class="tag">Empty</span>` : raw > 100 ? `<span class="tag">Over</span>` : ""}</div>
         <div class="b-sku"><button type="button" class="sku-open" data-skupanel="${esc(l.sku)}">${esc(l.sku)}</button>${haz(s.hazard_class)}</div>
         <div class="b-desc">${esc(s.description || "")}</div>

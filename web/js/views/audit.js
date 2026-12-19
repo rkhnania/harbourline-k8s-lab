@@ -16,7 +16,7 @@ views.audit = {
     const maxR = Math.max(1, ...reasons.map(([, v]) => v.units));
     const actors = Object.entries(d.thr.by_actor || {});
     const maxA = Math.max(1, ...actors.map(([, v]) => v.units));
-    return `
+    return `<div class="audit-v3">
       <section class="verdict ${ok ? "ok" : "bad"}">
         <div class="v-badge ${ok ? "t-ok" : "t-bad"}">${ic(ok ? "audit" : "audit-bad")}</div>
         <div class="v-body">
@@ -30,7 +30,7 @@ views.audit = {
         <button type="button" class="btn btn-secondary" data-action="refresh">${ic("refresh")}Re-run check</button>
       </section>
 
-      ${ok ? "" : `<section class="card" style="margin-bottom:16px">
+      ${ok ? "" : `<section class="card panel a-count">
         <div class="card-head"><div><h2>Locations to count</h2><div class="sub">Where the balance and the ledger disagree</div></div></div>
         <div class="tbl-wrap"><table class="tbl rec">
           <thead><tr><th>Item</th><th>Location</th><th class="num">Balance</th><th class="num">Ledger</th><th class="num">Difference</th></tr></thead>
@@ -44,22 +44,22 @@ views.audit = {
       </section>`}
 
       <div class="two-col">
-        <section class="card">
-          <div class="card-head"><div><h2>Throughput by movement</h2><div class="sub">Units moved, all time</div></div></div>
+        <section class="card panel">
+          <div class="card-head"><div><h2>${ic("layers")}Throughput by movement</h2><div class="sub">Units moved, all time</div></div></div>
           ${reasons.length ? `<div class="bars">${reasons.map(([k, v]) => { const R = REASONS[k] || { label: k, tone: "slate" };
             return `<div class="bar-row"><div class="lab">${pill(R, k)}</div>
               <div class="progress bar-${R.tone === "teal" ? "teal" : R.tone === "slate" ? "info" : R.tone}"><span style="width:${pct(v.units, maxR)}%"></span></div>
               <div class="val">${fmt(v.units)}<small>${plural(v.movements, "move")}</small></div></div>`; }).join("")}</div>`
             : emptyState("layers", "slate", "No movements yet", "Throughput appears once stock starts moving.")}
         </section>
-        <section class="card">
-          <div class="card-head"><div><h2>Throughput by operator</h2><div class="sub">Attribution survives the session that did the work</div></div></div>
+        <section class="card panel">
+          <div class="card-head"><div><h2>${ic("user")}Throughput by operator</h2><div class="sub">Attribution survives the session that did the work</div></div></div>
           ${actors.length ? `<div class="bars">${actors.map(([k, v]) => { const a = parseActor(k);
             return `<div class="bar-row"><div class="lab">${whoCell(k)}</div>
               <div class="progress ${a.sys ? "bar-info" : ""}"><span style="width:${pct(v.units, maxA)}%"></span></div>
               <div class="val">${fmt(v.units)}<small>units</small></div></div>`; }).join("")}</div>`
             : emptyState("user", "slate", "No operators yet", "Every movement records who made it.")}
         </section>
-      </div>`;
+      </div></div>`;
   },
 };

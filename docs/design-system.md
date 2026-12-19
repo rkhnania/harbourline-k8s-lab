@@ -124,7 +124,7 @@ object.
 | Shell | **v3 — 17 Dec** (icon rail, round top-bar controls, floating search on desktop, floating pill nav on phones) |
 | Stock | **v3 — 19 Dec** (bay cards with drums, or the table; zone tabs with counts; default cards under 1100 px, choice remembered) |
 | Inbound / Outbound | **v3 — 19 Dec** (each receipt and order a glowing card with its load drawn as a container filling as it is received or picked; pill tabs, inputs and buttons) |
-| Ledger, Audit | then: the tabs component; audit verdict as the hero |
+| Ledger, Audit | **v3 — 19 Dec** (Ledger: period totals before the rows, pill tabs, four-line movements on a phone; Audit: the verdict as a glowing hero, pill bars) |
 | Map | chrome only (the 3D scene stays) |
 | Floor app | **v3 — 17 Dec** |
 | Landing | align to v3 tokens |
