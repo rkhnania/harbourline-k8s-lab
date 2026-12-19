@@ -22,7 +22,9 @@ if [ -f "$OUT" ] && [ "${FORCE:-0}" != "1" ]; then
 fi
 kubeseal --context "$CTX" --fetch-cert >/dev/null || { echo "ERROR: no sealed-secrets controller on $CTX."; exit 1; }
 
-topic="hl$(tr -dc 'a-z0-9' </dev/urandom | head -c 16)"
+# python's secrets module, not `tr </dev/urandom | head`: under pipefail that
+# pipeline dies of SIGPIPE (exit 141) the moment head has its 16 characters.
+topic="hl$(python3 -c "import secrets,string; print(''.join(secrets.choice(string.ascii_lowercase+string.digits) for _ in range(16)))")"
 printf 'url=https://ntfy.sh/%s?template=alertmanager\n' "$topic" \
   | kubectl create secret generic alertmanager-ntfy -n monitoring --from-env-file=/dev/stdin \
       --dry-run=client -o yaml \
