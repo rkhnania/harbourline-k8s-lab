@@ -14,7 +14,7 @@ resources:
   - keycloak-client-secrets-sealedsecret.yaml
   - keycloak-db.yaml
   - keycloak.yaml
-  - ingress.yaml
+  # The Ingress lives in k8s/platform (keycloak-ingress.yaml): see why there.
   - networkpolicies.yaml
 
 # The realm (roles, clients) as code. Keycloak imports it on start with

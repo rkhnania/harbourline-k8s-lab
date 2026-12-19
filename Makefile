@@ -20,7 +20,7 @@ K = kubectl --context $(CTX)
 .PHONY: help status apps sync pve-seal pve-verify pve-logs pve-targets \
         pve-restart deck-why render schema smoke test-api test-deck test-reports test-web test-migrations migrations \
         waves argocd-health keycloak-seal keycloak-status keycloak-user keycloak-admin-password auth-check oidc-clients auth-audit figma-capture \
-        vm-seal-secrets vm-render floor-demo docs-images \
+        vm-seal-secrets vm-render floor-demo docs-images check-waves \
         longhorn-s3-key longhorn-backup-volumes longhorn-backup-now longhorn-backup-status
 
 help:
@@ -148,6 +148,9 @@ schema: ## Objects and row counts the init Job will produce
 test-deck: ## Run the deck suite on CI's Python (no database needed)
 	@docker run --rm -v "$$PWD":/w -w /w/deck python:3.12-slim sh -c \
 	   "pip install -q --root-user-action=ignore --disable-pip-version-check -r requirements-dev.txt && python -m pytest -q"
+
+check-waves: ## Fail if an Application in a negative sync wave renders an Ingress (it would block the weekly rebuild)
+	@python3 scripts/check-waves.py
 
 docs-images: ## Regenerate the Portal and Floor screenshots in docs/images from web/ (headless Chromium, mock backend)
 	@python3 web/tests/capture_docs.py

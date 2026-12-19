@@ -1,0 +1,24 @@
+# Keycloak's front door on the VM cluster: Traefik, on the *.hl.internal
+# wildcard. Its own file since 2026-12-19, when kind's Ingress moved out of
+# k8s/identity into k8s/platform (see k8s/platform/keycloak-ingress.yaml).
+# Before that it was kind's Ingress with two fields patched; the rendered
+# object is identical.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: keycloak
+  labels:
+    app.kubernetes.io/part-of: plimsoll-identity
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: keycloak.hl.internal
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: keycloak
+                port:
+                  number: 8080

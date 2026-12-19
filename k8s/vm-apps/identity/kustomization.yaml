@@ -1,5 +1,5 @@
-# Keycloak on the VM cluster = kind's k8s/identity with five differences, each a
-# patch below. Nothing is copied: a change to the base reaches both clusters.
+# Keycloak on the VM cluster = kind's k8s/identity with five differences: four
+# patches below and its own Ingress (keycloak-ingress.yaml). Nothing is copied: a change to the base reaches both clusters.
 #
 # The realm is the same file (k8s/identity/realm/plimsoll-realm.json), which
 # lists both Portal addresses as redirect URIs. Keycloak imports it only when
@@ -14,6 +14,7 @@ namespace: identity
 
 resources:
   - ../../identity
+  - keycloak-ingress.yaml      # Traefik, keycloak.hl.internal (kind's is in k8s/platform)
 
 patches:
   # 1-2. Secrets sealed for THIS cluster's controller. Each file is a complete
@@ -42,17 +43,8 @@ patches:
                   - name: KC_HOSTNAME
                     value: https://keycloak.hl.internal
 
-  # 4. Traefik instead of ingress-nginx, on the VM cluster's domain.
-  - target:
-      kind: Ingress
-      name: keycloak
-    patch: |-
-      - op: replace
-        path: /spec/ingressClassName
-        value: traefik
-      - op: replace
-        path: /spec/rules/0/host
-        value: keycloak.hl.internal
+  # 4. (Traefik and keycloak.hl.internal: now keycloak-ingress.yaml, a resource
+  # of its own, since kind's Ingress left k8s/identity on 2026-12-19.)
 
   # 5. The realm database on Longhorn, 2 replicas: a worker can die and the
   # data survives on the other.

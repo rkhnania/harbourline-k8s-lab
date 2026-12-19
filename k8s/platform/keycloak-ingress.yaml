@@ -1,0 +1,40 @@
+# Keycloak's front door on kind (keycloak.localtest.me).
+#
+# MOVED HERE FROM k8s/identity ON 2026-12-19 - the fifth gap of the rebuild
+# test (2026-11-08, see harbourline-ingress.yaml beside this file), made again.
+#
+# R0.4a (2026-11-30) put this Ingress inside the identity Application. On the
+# weekly rebuild there is no ingress controller, so an Ingress never becomes
+# Healthy; identity sat in Progressing, and identity is wave -3 - a wave does
+# not start until every Application before it is Healthy. So api, reports,
+# deck and web (waves -2 and -1) were never created, the smoke test never ran,
+# and the rebuild timed out on 6, 14 and 19 Dec with nothing marked as failed:
+#   identity   Synced   Progressing      root   OutOfSync   Progressing
+#
+# Same fix as last time, for the same reason: an Ingress depends on a platform
+# component, Keycloak does not. Here, an unhealthy Ingress means exactly what
+# it should: this cluster has no ingress controller.
+#
+# The VM cluster keeps its own Keycloak Ingress (Traefik, keycloak.hl.internal)
+# in k8s/vm-apps/identity, where Traefik is always there to give it a status.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: keycloak
+  labels:
+    app.kubernetes.io/part-of: plimsoll-identity
+  # Explicit: this Application's destination namespace is argocd.
+  namespace: identity
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: keycloak.localtest.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: keycloak
+                port:
+                  number: 8080

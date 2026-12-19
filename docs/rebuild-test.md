@@ -322,3 +322,44 @@ password, a Grafana admin password and a read-only Proxmox token. In exchange,
 the restore is tested every week instead of once, and "the backup works" stops
 being an assumption.
 
+
+---
+
+# 6, 14 and 19 Dec — three rebuilds that never finished: the fifth gap, again
+
+The weekly rebuild passed on 29 Nov, was cancelled on 6 Dec, and on 14 and
+19 Dec timed out after 30 minutes with no smoke-test result. Nothing was
+marked as failed; the diagnostics said:
+
+```
+-4   argocd-crds      Synced      Healthy
+-4   sealed-secrets   Synced      Healthy
+-3   harbourline      Synced      Healthy
+-3   identity         Synced      Progressing
+     root             OutOfSync   Progressing   Running
+```
+
+and no pod was failing. `api`, `reports`, `deck` and `web` (waves -2 and -1)
+did not exist at all.
+
+**Cause:** R0.4a (30 Nov) added Keycloak as the `identity` Application in wave
+-3 - with its Ingress inside it. There is no ingress controller on the rebuilt
+cluster, so that Ingress can never be Healthy, so `identity` stays
+Progressing, and a wave does not start until every Application before it is
+Healthy. The same mechanism as the fifth gap on 8 Nov, one Application over.
+
+**Fix:** the same as then - the resource was in the wrong Application. The
+Keycloak Ingress moved to `k8s/platform/keycloak-ingress.yaml`, beside the
+other three Ingresses, in the default wave 0 after Plimsoll. The VM cluster
+keeps its own (Traefik, `k8s/vm-apps/identity/keycloak-ingress.yaml`); its
+rendered manifests are byte-for-byte what they were.
+
+**The lesson worth more than the fix:** a rule learned once ("an Ingress
+belongs with the platform, not the app") was written in a document, not in a
+check, so the next new component broke it. The rebuild test caught it - three
+times - which is its job, but a 30-minute timeout is a slow and quiet way to
+say "wrong Application". So the rule is now a check: `scripts/check-waves.py`
+(`make check-waves`, and the first step of the weekly rebuild) renders every
+Application in a negative wave and fails if any of them contains an Ingress.
+Run against the old layout it prints `identity (wave -3): Ingress keycloak`
+in under a second.
