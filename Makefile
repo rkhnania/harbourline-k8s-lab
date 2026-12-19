@@ -258,13 +258,13 @@ longhorn-backup-status: ## VM cluster: backup target, backups Longhorn knows, an
 	@kubectl --context harbourline-vm -n longhorn-system get backups.longhorn.io -o custom-columns='BACKUP:.metadata.name,VOLUME:.status.volumeName,STATE:.status.state,SIZE:.status.size,AT:.status.backupCreatedAt' 2>/dev/null || true
 	@aws s3 ls s3://harbourline-longhorn-backups-$$(aws sts get-caller-identity --query Account --output text)/ --recursive --summarize | tail -2
 
-restore-drill: ## VM cluster: newest Plimsoll DB backup -> a NEW volume + PVC in ns restore-drill (live DB untouched)
+restore-drill: ## VM cluster: newest DB backup -> a NEW volume + PVC in ns restore-drill (live DB untouched). TARGET=plimsoll|keycloak
 	@bash scripts/restore-drill.sh restore
 
-restore-drill-verify: ## VM cluster: start Postgres on the restored copy; live vs restored fingerprint; backup age
+restore-drill-verify: ## VM cluster: start Postgres on the restored copy; live vs restored fingerprint; backup age. TARGET=...
 	@bash scripts/restore-drill.sh verify
 
-restore-drill-clean: ## VM cluster: remove everything the restore drill created
+restore-drill-clean: ## VM cluster: remove what the restore drill created for TARGET (default plimsoll)
 	@bash scripts/restore-drill.sh clean
 
 auth-audit: ## Core's callers by token verdict - all must be verified before enforce. SINCE=2h to widen

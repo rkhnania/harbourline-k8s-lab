@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# Restore drill for Plimsoll's database, on the VM cluster - SIDE BY SIDE, never
-# in place. The live database is not touched at any point.
+# Restore drill for a database on the VM cluster - SIDE BY SIDE, never in place.
+# The live database is not touched at any point.
 #
-#   make restore-drill          1. newest backup of Plimsoll's Postgres -> a NEW Longhorn
-#                                  volume (restore-drill-pgdata), bound to a PVC in the
+#   TARGET=plimsoll (default)   Plimsoll's Postgres   (harbourline/harbourline-db-0)
+#   TARGET=keycloak             Keycloak's Postgres   (identity/keycloak-db-0)
+#   e.g. make restore-drill TARGET=keycloak
+#
+#   make restore-drill          1. newest backup of that Postgres -> a NEW Longhorn
+#                                  volume (restore-drill-<target>), bound to a PVC in the
 #                                  namespace restore-drill. Prints how long the restore took.
 #   make restore-drill-verify   2. a throwaway Postgres on that copy; the same fingerprint
 #                                  from the live and the restored database, side by side,
 #                                  plus how old the backup was (the most data you would lose).
-#   make restore-drill-clean    3. delete the pod, the PVC, the PV, the volume, the namespace.
+#   make restore-drill-clean    3. delete the pod, the PVC, the PV and the volume (and the
+#                                  namespace once nothing else is in it).
 #
 # Written for the first drill, 19 Dec 2026 (docs/longhorn-backups.md). A backup
 # only counts once it has been restored from.
@@ -17,14 +22,31 @@ set -euo pipefail
 CTX="${CTX:-harbourline-vm}"
 K="kubectl --context $CTX"
 NS=restore-drill
-VOL=restore-drill-pgdata
-FP="select 'movements', count(*), coalesce(max(id),0) from movements
-    union all select 'stock lines / units', count(*), coalesce(sum(qty),0) from stock
-    union all select 'locations', count(*), 0 from locations
-    union all select 'orders', count(*), 0 from orders
-    union all select 'receipts', count(*), 0 from receipts"
+TARGET="${TARGET:-plimsoll}"
+case "$TARGET" in
+  plimsoll)
+    LIVE_NS=harbourline; LIVE_PVC=pgdata-harbourline-db-0; LIVE_POD=harbourline-db-0
+    DBUSER=postgres; DBNAME=postgres
+    FP="select 'movements', count(*), coalesce(max(id),0) from movements
+        union all select 'stock lines / units', count(*), coalesce(sum(qty),0) from stock
+        union all select 'locations', count(*), 0 from locations
+        union all select 'orders', count(*), 0 from orders
+        union all select 'receipts', count(*), 0 from receipts" ;;
+  keycloak)
+    LIVE_NS=identity; LIVE_PVC=data-keycloak-db-0; LIVE_POD=keycloak-db-0
+    DBUSER=keycloak; DBNAME=keycloak
+    FP="select 'realms', count(*), 0 from realm
+        union all select 'users', count(*), 0 from user_entity
+        union all select 'credentials', count(*), 0 from credential
+        union all select 'clients', count(*), 0 from client
+        union all select 'roles', count(*), 0 from keycloak_role" ;;
+  *) echo "TARGET must be plimsoll or keycloak"; exit 2 ;;
+esac
+VOL=restore-drill-$TARGET
+POD=pg-$TARGET
+MK="TARGET=$TARGET"
 
-live_volume() { $K -n harbourline get pvc pgdata-harbourline-db-0 -o jsonpath='{.spec.volumeName}'; }
+live_volume() { $K -n $LIVE_NS get pvc $LIVE_PVC -o jsonpath='{.spec.volumeName}'; }
 
 newest_backup() {   # prints "<createdAt> <url>" of the newest Completed backup of the live volume
   $K -n longhorn-system get backups.longhorn.io \
@@ -82,7 +104,7 @@ spec:
   storageClassName: ""
   claimRef:
     namespace: $NS
-    name: pgdata
+    name: $VOL
   csi:
     driver: driver.longhorn.io
     fsType: ext4
@@ -91,7 +113,7 @@ spec:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: pgdata
+  name: $VOL
   namespace: $NS
 spec:
   accessModes: [ReadWriteOnce]
@@ -101,7 +123,7 @@ spec:
     requests:
       storage: "$size"
 EOF
-  echo "Restored in $(( $(date +%s) - t0 )) s. Next: make restore-drill-verify"
+  echo "Restored in $(( $(date +%s) - t0 )) s. Next: make restore-drill-verify $MK"
 }
 
 verify() {
@@ -111,7 +133,7 @@ verify() {
 apiVersion: v1
 kind: Pod
 metadata:
-  name: pg-restored
+  name: $POD
   namespace: $NS
 spec:
   securityContext:
@@ -141,29 +163,31 @@ spec:
   volumes:
     - name: data
       persistentVolumeClaim:
-        claimName: pgdata
+        claimName: $VOL
 EOF
-  $K -n $NS wait pod/pg-restored --for=condition=Ready --timeout=300s >/dev/null
-  for _ in $(seq 1 30); do $K -n $NS exec pg-restored -- pg_isready -q && break; sleep 2; done
+  $K -n $NS wait pod/$POD --for=condition=Ready --timeout=300s >/dev/null
+  for _ in $(seq 1 30); do $K -n $NS exec $POD -- pg_isready -q && break; sleep 2; done
   echo "Restored database answering $(( $(date +%s) - t0 )) s after its pod was created."
   echo
   # label|count|max from each side -> one row per label: live count/max, restored count/max
   paste -d'|' \
-    <(echo "|LIVE now|"; $K -n harbourline exec harbourline-db-0 -- psql -U postgres -At -c "$FP") \
-    <(echo "|RESTORED|"; $K -n $NS exec pg-restored -- psql -U postgres -At -c "$FP" | cut -d'|' -f2-) \
+    <(echo "|LIVE now|"; $K -n $LIVE_NS exec $LIVE_POD -- psql -U $DBUSER -d $DBNAME -At -c "$FP") \
+    <(echo "|RESTORED|"; $K -n $NS exec $POD -- psql -U $DBUSER -d $DBNAME -At -c "$FP" | cut -d'|' -f2-) \
     | column -t -s'|'
   echo
   read -r created _ < <(newest_backup)
   age=$(( $(date +%s) - $(date -d "$created" +%s) ))
   echo "Backup taken $created - $((age / 60)) min ago. Anything written since then is what a restore would lose."
-  echo "Done looking? make restore-drill-clean"
+  echo "Done looking? make restore-drill-clean $MK"
 }
 
 clean() {
-  $K delete namespace $NS --ignore-not-found --wait=true
+  $K -n $NS delete pod $POD --ignore-not-found --wait=true
+  $K -n $NS delete pvc $VOL --ignore-not-found --wait=true
   $K delete pv $VOL --ignore-not-found
   $K -n longhorn-system delete volumes.longhorn.io $VOL --ignore-not-found
-  echo "Drill resources removed. The live database and its backups are untouched."
+  if [ -z "$($K -n $NS get pvc -o name 2>/dev/null)" ]; then $K delete namespace $NS --ignore-not-found; fi
+  echo "Drill resources for $TARGET removed. The live database and its backups are untouched."
 }
 
 case "${1:-}" in
