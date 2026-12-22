@@ -317,7 +317,21 @@ jobs:
         # PRs build and scan the image but never publish it. An image from an
         # unmerged branch in the registry is a tag nobody can account for.
         if: github.event_name == 'push'
-        run: docker push "${IMAGE}:${TAG}"
+        #
+        # RETRIED since 2026-12-22: GHCR answered "unknown blob" to three of
+        # four pushes, twice in a row, with nothing wrong on this side (login
+        # fine, some layers accepted, no incident posted). A retry only sends
+        # the layers still missing. After five tries it fails, as it should.
+        run: |
+          for try in 1 2 3 4 5; do
+            if docker push "${IMAGE}:${TAG}"; then exit 0; fi
+            if [ "$try" -lt 5 ]; then
+              echo "::warning::push attempt $try failed - retrying in $((try * 10)) s"
+              sleep $((try * 10))
+            fi
+          done
+          echo "::error::docker push failed 5 times"
+          exit 1
 
   scan:
     runs-on: ubuntu-24.04
