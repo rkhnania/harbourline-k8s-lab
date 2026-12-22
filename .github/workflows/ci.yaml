@@ -355,6 +355,12 @@ jobs:
           # output, which would cover these templates properly instead of
           # excluding them.
           skip-dirs: helm
+          # ONE vendored file, skipped 2026-12-22 (review 2027-06-22): the
+          # upstream metrics-server release, kept unmodified. Its findings are
+          # KSV-0037 (it lives in kube-system - it belongs there) and KSV-0118
+          # (no POD-level securityContext; the container's own is non-root,
+          # read-only, no capabilities). See docs/security-decisions.md.
+          skip-files: k8s/metrics-server/components.yaml
           exit-code: '1'
 
   deploy:

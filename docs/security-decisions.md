@@ -61,6 +61,23 @@ key and would pass the check without providing what it asks for.
 Production: SSE-KMS with a CMK and an S3 bucket key.
 Review date: 2027-06-17.
 
+### KSV-0037, KSV-0118 — the vendored metrics-server file (2026-12-22)
+
+`k8s/metrics-server/components.yaml` is the upstream v0.7.2 release, kept
+unmodified so an upgrade is a file swap. Trivy reports that it lives in
+`kube-system` (it belongs there) and that the pod has no pod-level
+`securityContext` (the container's own runs non-root, read-only, with no
+capabilities and the default seccomp profile). The config scan skips this one
+file (`skip-files` in `ci.yaml`) instead of ignoring the two rules everywhere.
+
+**Known cost:** a real problem in a future version of that file would not be
+reported. Read the diff when upgrading it. **Review date:** 2027-06-22.
+
+**How it was found:** added 19 Dec, noticed 22 Dec, when two Dependabot pull
+requests failed on it. CI does not run for a push that only changes `k8s/`, so
+`main` was undeployable for three days and nothing said so. That trigger gap is
+still open.
+
 ### AWS-0090 — bucket versioning (2026-12-17): fixed, not accepted
 
 Versioning is on, with old versions expired after 14 days. Longhorn's key can
