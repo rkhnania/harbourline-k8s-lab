@@ -1,0 +1,88 @@
+name: Scan manifests
+
+# Kubernetes manifests, Dockerfiles and Terraform, checked on their own
+# (23 Dec 2026).
+#
+# WHY IT IS SEPARATE. CI runs when application code changes. A push that only
+# touches k8s/ started nothing, yet Argo CD applies it within minutes - so on
+# 19 Dec a manifest that fails the config scan reached main, and nobody knew
+# until two Dependabot pull requests failed on it three days later. By then no
+# deploy could have passed either, because `deploy` needs this same scan.
+#
+# ONE DEFINITION, TWO CALLERS. ci.yaml calls this workflow before a deploy, and
+# pushes to the paths below start it directly. The exceptions live here once,
+# so the two can never disagree about what is allowed.
+#
+# It reports, it does not block: Argo CD pulls from main and does not wait for
+# GitHub. The gate for that is a pull request, where this runs too.
+on:
+  workflow_call:
+  push:
+    branches: [main]
+    paths:
+      - 'k8s/**'
+      - 'helm/**'
+      - 'scripts/check-waves.py'
+      - '.github/workflows/scan-manifests.yaml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'k8s/**'
+      - 'helm/**'
+      - 'scripts/check-waves.py'
+      - '.github/workflows/scan-manifests.yaml'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  manifests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # A broken patch or a missing file stops Argo CD from syncing that
+      # Application at all. Cheaper to find here than in its error message.
+      - name: Every kustomization builds
+        run: |
+          failed=0
+          while read -r f; do
+            d=$(dirname "$f")
+            if kustomize build "$d" > /dev/null; then echo "ok    $d"
+            else echo "::error file=$f::kustomize build failed"; failed=1; fi
+          done < <(git ls-files 'k8s/*kustomization.yaml')
+          exit "$failed"
+
+      - name: Sync waves
+        run: |
+          python3 -c "import yaml" 2>/dev/null || pip install --quiet pyyaml
+          python3 scripts/check-waves.py
+
+      - name: Trivy config scan (Dockerfiles and Kubernetes manifests)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          format: table
+          severity: CRITICAL,HIGH,MEDIUM
+          # SCAN RENDERED OUTPUT, NOT TEMPLATES. Trivy renders a chart with its
+          # DEFAULT values - harbourline/app:latest from an unspecified
+          # registry - which no deployment ever uses, and then reports KSV-0013
+          # (":latest" tag) and KSV-0125 (untrusted registry) against values
+          # that exist nowhere. The real images come from values-{api,web,
+          # reports}.yaml, which CI rewrites on every deploy.
+          #
+          # FOLLOW-UP: render the chart with its real values files and scan the
+          # output, which would cover these templates properly instead of
+          # excluding them.
+          skip-dirs: helm
+          # ONE vendored file, skipped 2026-12-22 (review 2027-06-22): the
+          # upstream metrics-server release, kept unmodified. Its findings are
+          # KSV-0037 (it lives in kube-system - it belongs there) and KSV-0118
+          # (no POD-level securityContext; the container's own is non-root,
+          # read-only, no capabilities). See docs/security-decisions.md.
+          skip-files: k8s/metrics-server/components.yaml
+          exit-code: '1'

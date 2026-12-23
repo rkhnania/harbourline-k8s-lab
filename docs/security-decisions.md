@@ -68,15 +68,18 @@ unmodified so an upgrade is a file swap. Trivy reports that it lives in
 `kube-system` (it belongs there) and that the pod has no pod-level
 `securityContext` (the container's own runs non-root, read-only, with no
 capabilities and the default seccomp profile). The config scan skips this one
-file (`skip-files` in `ci.yaml`) instead of ignoring the two rules everywhere.
+file (`skip-files` in `scan-manifests.yaml`) instead of ignoring the two rules everywhere.
 
 **Known cost:** a real problem in a future version of that file would not be
 reported. Read the diff when upgrading it. **Review date:** 2027-06-22.
 
 **How it was found:** added 19 Dec, noticed 22 Dec, when two Dependabot pull
 requests failed on it. CI does not run for a push that only changes `k8s/`, so
-`main` was undeployable for three days and nothing said so. That trigger gap is
-still open.
+`main` was undeployable for three days and nothing said so. **Closed 23 Dec:**
+the config scan is its own workflow (`scan-manifests.yaml`), started by any
+push or pull request that touches `k8s/` or `helm/`, and called by CI before a
+deploy - one definition, so the exceptions cannot drift apart. It also builds
+every kustomization and checks the sync waves.
 
 ### AWS-0090 — bucket versioning (2026-12-17): fixed, not accepted
 

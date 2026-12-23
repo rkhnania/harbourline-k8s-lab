@@ -259,7 +259,7 @@ jobs:
 
       - name: SonarQube Cloud scan (advisory)
         if: steps.token.outputs.present == 'true'
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           # The only secret this job sees. Never echoed, never written to a
           # file - the action reads it from the environment.
@@ -351,34 +351,15 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
 
-      - name: Trivy config scan (Dockerfiles and Kubernetes manifests)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: config
-          scan-ref: .
-          format: table
-          severity: CRITICAL,HIGH,MEDIUM
-          # SCAN RENDERED OUTPUT, NOT TEMPLATES. Trivy renders a chart with its
-          # DEFAULT values - harbourline/app:latest from an unspecified
-          # registry - which no deployment ever uses, and then reports KSV-0013
-          # (":latest" tag) and KSV-0125 (untrusted registry) against values
-          # that exist nowhere. The real images come from values-{api,web,
-          # reports}.yaml, which CI rewrites on every deploy.
-          #
-          # FOLLOW-UP: render the chart with its real values files and scan the
-          # output, which would cover these templates properly instead of
-          # excluding them.
-          skip-dirs: helm
-          # ONE vendored file, skipped 2026-12-22 (review 2027-06-22): the
-          # upstream metrics-server release, kept unmodified. Its findings are
-          # KSV-0037 (it lives in kube-system - it belongs there) and KSV-0118
-          # (no POD-level securityContext; the container's own is non-root,
-          # read-only, no capabilities). See docs/security-decisions.md.
-          skip-files: k8s/metrics-server/components.yaml
-          exit-code: '1'
+  # The config scan (Dockerfiles, Kubernetes, Terraform) has its own workflow,
+  # because it must also run for a push that changes only k8s/. Same rules here.
+  scan-manifests:
+    uses: ./.github/workflows/scan-manifests.yaml
+    permissions:
+      contents: read
 
   deploy:
-    needs: [build, scan]
+    needs: [build, scan, scan-manifests]
     # A pull request must never bump an image tag or push to main. Build and
     # scan still run on PRs; only this job is push-only.
     if: github.event_name == 'push'
