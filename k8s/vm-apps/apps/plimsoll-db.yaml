@@ -1,0 +1,33 @@
+# Plimsoll's two-copy database (docs/database-ha.md).
+#
+# ITS OWN APPLICATION, not part of `harbourline`: that one ends with the
+# migrations job, which waits for everything before it to be Healthy. A new
+# database stuck starting would block migrations on the live one.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: plimsoll-db
+  namespace: argocd
+  annotations:
+    # After the operator and its CRDs (-4), with the rest of the data tier.
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/rkhnania/harbourline-k8s-lab.git
+    targetRevision: main
+    path: k8s/vm-apps/plimsoll-db
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: harbourline
+  syncPolicy:
+    automated:
+      selfHeal: true
+      # PRUNE OFF: deleting the Cluster object deletes the data with it.
+      prune: false
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

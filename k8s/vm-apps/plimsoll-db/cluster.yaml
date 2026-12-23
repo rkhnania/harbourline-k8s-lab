@@ -1,0 +1,70 @@
+# Two copies of Plimsoll's database: a primary and a standby, one per worker.
+#
+# NOT IN USE YET (stage 2 of docs/database-ha.md). Core and Insight still use
+# harbourline-db. This one starts by importing a copy of it, once.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: plimsoll-db
+spec:
+  instances: 2
+  # 16.16, the major version Plimsoll runs today. Pinned by digest.
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.16-202612210809-minimal-trixie@sha256:f3a635de522d50756e4bf45e8c6d253f1d4595972c059e9881dbd80088ccc6d9
+
+  bootstrap:
+    initdb:
+      # A database and a login of its own. The login owns the tables and is not
+      # a superuser; the operator generates its password into the Secret
+      # plimsoll-db-app, so nobody types or sees one.
+      database: plimsoll
+      owner: plimsoll
+      # Runs once, when this Cluster is first created: pg_dump over the network
+      # from the live database (a read), then a restore here.
+      import:
+        type: microservice
+        databases:
+          - postgres
+        source:
+          externalCluster: harbourline-db
+
+  externalClusters:
+    - name: harbourline-db
+      connectionParameters:
+        host: harbourline-db
+        user: postgres
+        dbname: postgres
+      password:
+        name: harbourline-db-secret
+        key: DB_PASSWORD
+
+  enableSuperuserAccess: false
+
+  affinity:
+    # required, not preferred: two copies on one node is one copy.
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+
+  postgresql:
+    synchronous:
+      # A confirmed stock movement is on both workers. preferred: if the
+      # standby is down, the warehouse keeps working on the primary alone.
+      method: any
+      number: 1
+      dataDurability: preferred
+    parameters:
+      # The defaults (1 GB + 512 MB of WAL) are sized for bigger disks.
+      max_wal_size: 512MB
+      wal_keep_size: 256MB
+      # A standby that stays away must not fill the primary's disk.
+      max_slot_wal_keep_size: 1GB
+
+  storage:
+    storageClass: longhorn-db
+    size: 4Gi
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi

@@ -23,7 +23,7 @@ K = kubectl --context $(CTX)
         vm-seal-secrets vm-render floor-demo docs-images check-waves \
         longhorn-s3-key longhorn-backup-volumes longhorn-backup-now longhorn-backup-status \
         restore-drill restore-drill-verify restore-drill-clean prod-audit \
-        ntfy-setup kps-upgrade
+        ntfy-setup kps-upgrade db-compare
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -258,6 +258,9 @@ longhorn-backup-status: ## VM cluster: backup target, backups Longhorn knows, an
 	@kubectl --context harbourline-vm -n longhorn-system get backuptargets.longhorn.io -o custom-columns='TARGET:.metadata.name,URL:.spec.backupTargetURL,AVAILABLE:.status.available'
 	@kubectl --context harbourline-vm -n longhorn-system get backups.longhorn.io -o custom-columns='BACKUP:.metadata.name,VOLUME:.status.volumeName,STATE:.status.state,SIZE:.status.size,AT:.status.backupCreatedAt' 2>/dev/null || true
 	@aws s3 ls s3://harbourline-longhorn-backups-$$(aws sts get-caller-identity --query Account --output text)/ --recursive --summarize | tail -2
+
+db-compare: ## VM cluster: is the new two-copy database the same as the live one? Read-only
+	@bash scripts/db-compare.sh
 
 ntfy-setup: ## VM cluster: private ntfy topic for alerts, sealed into k8s/vm-cluster (once; FORCE=1 = new topic)
 	@bash scripts/ntfy-setup.sh

@@ -1,0 +1,96 @@
+# `harbourline` denies all traffic by default, both ways. What the two database
+# pods need, and nothing else. DNS is already allowed for every pod.
+#
+# The label is on the import and join jobs as well as the database pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: plimsoll-db-ingress
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: plimsoll-db
+  policyTypes: [Ingress]
+  ingress:
+    # The operator asks each pod for its status (8000).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudnative-pg
+      ports:
+        - port: 8000
+        - port: 5432
+    # Each other: the standby streams changes from the primary.
+    - from:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: plimsoll-db
+      ports:
+        - port: 8000
+        - port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: plimsoll-db-egress
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: plimsoll-db
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: plimsoll-db
+      ports:
+        - port: 8000
+        - port: 5432
+    # The import reads the live database. Goes away after the switchover.
+    - to:
+        - podSelector:
+            matchLabels:
+              app: harbourline-db
+      ports:
+        - port: 5432
+---
+# The other half of the import: let it into the live database.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-plimsoll-db-import
+spec:
+  podSelector:
+    matchLabels:
+      app: harbourline-db
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: plimsoll-db
+      ports:
+        - port: 5432
+---
+# Each database pod reads its Cluster object and holds the "I am the primary"
+# lease through the Kubernetes API. Cilium does not match the API server by IP
+# (it is a node, not a pod), so an ordinary NetworkPolicy ipBlock would be
+# accepted and do nothing. This is Cilium's own name for it.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: plimsoll-db-kube-api
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/cluster: plimsoll-db
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

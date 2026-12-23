@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: harbourline
+
+resources:
+  - cluster.yaml
+  - networkpolicies.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: harbourline

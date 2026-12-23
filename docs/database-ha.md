@@ -1,7 +1,8 @@
 # Database high availability (VM cluster)
 
-Status, 23 Dec 2026: stage 1, the operator. Plimsoll still runs on its single
-Postgres (`harbourline-db`), and nothing here has changed that yet.
+Status, 23 Dec 2026: stage 1 done (operator running on both workers). Stage 2,
+the new database beside the old one, is in `k8s/vm-apps/plimsoll-db/`. Plimsoll
+still runs on its single Postgres (`harbourline-db`).
 
 ## Why
 
@@ -39,11 +40,24 @@ Core and Insight test suites pass under it.
    the last four-hourly backup. Needs cert-manager. Costs cents a month.
 6. **Keycloak's database**, the same way.
 
-## To get right in stage 2
+## Checking the copy
 
-- `harbourline` denies all traffic by default. The operator needs ports 8000
-  and 5432 on the database pods, the two database pods need each other, and
-  both need the Kubernetes API. On Cilium that last one is a
-  CiliumNetworkPolicy (`kube-apiserver` entity), not an ipBlock.
-- Alerts, `make restore-drill` and `make longhorn-backup-volumes` name the old
-  StatefulSet and its volume. They change at the switchover.
+    make db-compare
+
+Row counts and a checksum of every row in every table, on the live database,
+the new primary and the new standby. Also the next ids, constraints and
+triggers. A table that changed on the live side after the import shows as
+DIFFERENT. That is expected until the switchover imports again.
+
+## Network
+
+`harbourline` denies all traffic by default. `plimsoll-db/networkpolicies.yaml`
+opens the operator to the database pods, the two pods to each other, the
+one-time read from the live database, and the Kubernetes API. That last one is
+a CiliumNetworkPolicy, because Cilium does not match the API server by IP.
+
+## To change at the switchover
+
+Alerts, `make restore-drill` and `make longhorn-backup-volumes` still name the
+old StatefulSet and its volume. The new database has **no S3 backup yet**, so
+nothing may depend on it before that is in place.

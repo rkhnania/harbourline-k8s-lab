@@ -14,3 +14,26 @@ parameters:
   numberOfReplicas: "2"
   staleReplicaTimeout: "30"
   fsType: ext4
+---
+# For databases that keep their own second copy (CloudNativePG, 23 Dec 2026).
+# ONE Longhorn replica on purpose: Postgres replicates every change to a standby
+# on the other worker, so two replicas under each would store the data four
+# times and write it four times. Never use this class for anything that runs as
+# a single pod: its data would exist once.
+#
+# strict-local: the volume always lives on the node its pod runs on, so losing
+# one node can only ever take one copy. WaitForFirstConsumer lets the scheduler
+# place the pod before the volume is made.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-db
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: WaitForFirstConsumer
+parameters:
+  numberOfReplicas: "1"
+  dataLocality: strict-local
+  staleReplicaTimeout: "30"
+  fsType: ext4
