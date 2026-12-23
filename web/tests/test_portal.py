@@ -369,6 +369,12 @@ async def dangerous_goods_suite(b, p):
     opt = 'dialog#modal option[value="WH01-DG-02"]'
     ok(await page.get_attribute(opt, "disabled") is not None and "class 3 dangerous goods only" in await page.inner_text(opt), "dg move: cartons cannot choose the class 3 bay, and it says why")
     await page.keyboard.press("Escape")
+    # A new Portal beside an old Core (23 Dec, mid-rollout): no class in the
+    # answer. The dialog said "no room"; the truth is that the class is unknown.
+    await page.evaluate("skuMap().then(m => { m['HL-BAT-0003'].dg_class = null; })")
+    await page.locator('[data-action="move"][data-loc="WH01-DG-01"]').click(); await page.wait_for_selector("dialog#modal[open]")
+    ok("class is not on file" in await page.inner_text("dialog#modal .callout"), "dg move: an unknown class is said as that, not as a full bay")
+    await page.keyboard.press("Escape")
     r = await page.request.post(BASE + "api/putaway", data={"sku": "HL-BAT-0003", "from": "WH01-DG-01", "to": "WH01-DG-02", "qty": 1, "actor": "t"})
     ok(r.status == 409 and (await r.json())["accepts"] == ["WH01-DG-01"], "dg: Core's refusal names the bay that would take them")
     await ctx.close()

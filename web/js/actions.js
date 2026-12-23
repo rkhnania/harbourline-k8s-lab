@@ -79,7 +79,7 @@ async function doMove(btn) {
         <div class="fact"><div class="l">Item</div><div class="v mono">${esc(sku)}</div><div class="s">${esc(s.description || "")}</div></div>
         <div class="fact"><div class="l">From ${esc(loc)}</div><div class="v">${fmt(avail)} <span class="uom">${esc(s.uom || "")}</span></div><div class="s">available to move</div></div>
       </div>
-      ${s.hazard_class ? `<div class="callout bad">${ic("hazard")}<span><b>Dangerous goods ${esc(s.hazard_class)}${s.dg_class ? `, class ${esc(s.dg_class)}` : ""}.</b> ${dgBay ? "Only bays for this class and the lanes are listed." : "No bay for this class has room. Only the lanes are listed."}</span></div>` : ""}
+      ${s.hazard_class ? `<div class="callout bad">${ic("hazard")}<span><b>Dangerous goods ${esc(s.hazard_class)}${s.dg_class ? `, class ${esc(s.dg_class)}` : ""}.</b> ${dgBay ? "Only bays for this class and the lanes are listed." : s.dg_class ? "No bay for this class has room. Only the lanes are listed." : "Its class is not on file, so only the lanes are listed."}</span></div>` : ""}
       <label class="field"><span>Destination</span>
         <select class="input" name="to" required><option value="" disabled${to ? "" : " selected"}>Choose a location…</option>${groups}</select></label>
       <label class="field"><span>Quantity</span>
