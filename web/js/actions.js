@@ -56,19 +56,22 @@ async function doMove(btn) {
   const faceFor = code => { const L = locs.find(x => x.code === code);
     return L && L.zone === "PICK" ? [...(skusAt[code] || [])].find(x => x !== sku) || null : null; };
   const free = code => { const L = locs.find(x => x.code === code); return L ? Math.max(0, L.capacity - (total[code] || 0)) : avail; };
+  // Dangerous goods: only bays for their class are offered, and the roomiest is
+  // chosen already. For ordinary stock those bays are shown, but not choosable.
+  const s = skus[sku] || {}, isDg = !!s.hazard_class;
+  const dgBay = isDg ? locs.filter(l => l.dg_class && l.code !== loc && !dgProblem(s, l) && free(l.code) > 0).sort((a, b) => free(b.code) - free(a.code))[0] : null;
   // Replenish (Overview) names the pick face; fill it, without overfilling.
-  const to = btn.dataset.to || "";
+  const to = btn.dataset.to || (dgBay ? dgBay.code : "");
   // Move out (an overfilled face) proposes the excess; Replenish fills the face.
   const want = btn.dataset.default ? Number(btn.dataset.default) : avail;
   const qty0 = Math.max(1, Math.min(want, avail, to ? free(to) || avail : avail));
   const groups = Object.keys(ZONES).map(z => {
     // Since the layout import there are hundreds per zone: where this SKU
     // already is comes first, then the rest in code order.
-    const opts = locs.filter(l => l.zone === z && l.code !== loc).sort((a, b) => (held[b.code] ? 1 : 0) - (held[a.code] ? 1 : 0) || a.code.localeCompare(b.code)).map(l => { const f = free(l.code), other = faceFor(l.code);
-      return `<option value="${esc(l.code)}" data-free="${f}"${l.code === to ? " selected" : ""}${f && !other ? "" : " disabled"}>${esc(l.code)} — ${other ? `pick face for ${esc(other)}` : f ? `room for ${fmt(f)}` : "full"}${held[l.code] ? ` · holds ${fmt(held[l.code])} of this` : ""}</option>`; }).join("");
+    const opts = locs.filter(l => l.zone === z && l.code !== loc && !(isDg && dgProblem(s, l))).sort((a, b) => (held[b.code] ? 1 : 0) - (held[a.code] ? 1 : 0) || a.code.localeCompare(b.code)).map(l => { const f = free(l.code), other = faceFor(l.code), dg = dgProblem(s, l);
+      return `<option value="${esc(l.code)}" data-free="${f}"${l.code === to ? " selected" : ""}${f && !other && !dg ? "" : " disabled"}>${esc(l.code)} — ${dg ? esc(dg) : other ? `pick face for ${esc(other)}` : f ? `room for ${fmt(f)}` : "full"}${held[l.code] ? ` · holds ${fmt(held[l.code])} of this` : ""}</option>`; }).join("");
     return opts ? `<optgroup label="${esc(ZONES[z].name)}">${opts}</optgroup>` : "";
   }).join("");
-  const s = skus[sku] || {};
   const r = await modal({
     title: "Move stock", icon: "move", tone: "violet",
     sub: "A putaway changes where stock is. The total on hand does not change.",
@@ -76,7 +79,7 @@ async function doMove(btn) {
         <div class="fact"><div class="l">Item</div><div class="v mono">${esc(sku)}</div><div class="s">${esc(s.description || "")}</div></div>
         <div class="fact"><div class="l">From ${esc(loc)}</div><div class="v">${fmt(avail)} <span class="uom">${esc(s.uom || "")}</span></div><div class="s">available to move</div></div>
       </div>
-      ${s.hazard_class ? `<div class="callout bad">${ic("hazard")}<span><b>Dangerous goods ${esc(s.hazard_class)}.</b> Check segregation rules before choosing a destination.</span></div>` : ""}
+      ${s.hazard_class ? `<div class="callout bad">${ic("hazard")}<span><b>Dangerous goods ${esc(s.hazard_class)}${s.dg_class ? `, class ${esc(s.dg_class)}` : ""}.</b> ${dgBay ? "Only bays for this class and the lanes are listed." : "No bay for this class has room. Only the lanes are listed."}</span></div>` : ""}
       <label class="field"><span>Destination</span>
         <select class="input" name="to" required><option value="" disabled${to ? "" : " selected"}>Choose a location…</option>${groups}</select></label>
       <label class="field"><span>Quantity</span>

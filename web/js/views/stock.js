@@ -58,13 +58,14 @@ views.stock = {
     const move = (l, cls) => `<button type="button" class="${cls}" data-action="move"
               data-sku="${esc(l.sku)}" data-loc="${esc(l.location)}" data-qty="${l.qty}" ${l.qty ? "" : "disabled"}>${ic("move")}Move</button>`;
     if (this.view() === "cards") return this.cards(d, rows, move) + foot;
+    const dgOf = Object.fromEntries((d.locs || []).map(l => [l.code, l.dg_class]));
     return `<div class="tbl-wrap"><table class="tbl rec">
       <thead><tr><th>Item</th><th>Location</th><th>Zone</th><th class="num">On hand</th><th class="act"><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${rows.map(l => { const s = d.skus[l.sku] || {};
         return `<tr class="${l.qty ? "" : "is-empty"}">
-          <td class="full" data-label="Item"><div class="sku"><button type="button" class="sku-open" data-skupanel="${esc(l.sku)}" title="History and locations for ${esc(l.sku)}">${esc(l.sku)}</button>${haz(s.hazard_class)}</div><div class="desc">${esc(s.description || "")}</div></td>
+          <td class="full" data-label="Item"><div class="sku"><button type="button" class="sku-open" data-skupanel="${esc(l.sku)}" title="History and locations for ${esc(l.sku)}">${esc(l.sku)}</button>${haz(s.hazard_class, s.dg_class)}</div><div class="desc">${esc(s.description || "")}</div></td>
           <td data-label="Location"><span class="loc">${esc(l.location)}</span></td>
-          <td data-label="Zone">${zoneTag(l.zone)}</td>
+          <td data-label="Zone">${zoneTag(l.zone)}${dgOf[l.location] ? ` <span class="uom">class ${esc(dgOf[l.location])} only</span>` : ""}</td>
           <td class="num" data-label="On hand"><span class="qty">${fmt(l.qty)}</span><span class="uom">${esc(s.uom || "")}</span></td>
           <td class="act">${move(l, "btn btn-secondary btn-sm")}</td>
         </tr>`; }).join("")}</tbody></table></div>${foot}`;
@@ -74,6 +75,7 @@ views.stock = {
   // line, orange a pick face at 10% or less, graphite empty, green otherwise.
   cards(d, rows, move) {
     const cap = Object.fromEntries((d.locs || []).map(l => [l.code, l.capacity]));
+    const dgOf = Object.fromEntries((d.locs || []).map(l => [l.code, l.dg_class]));
     const held = {}; d.stock.lines.forEach(l => { held[l.location] = (held[l.location] || 0) + l.qty; });
     return `${ART_DEFS}<ul class="bay-cards">${rows.map(l => {
       const s = d.skus[l.sku] || {}, c = cap[l.location] || 0, h = held[l.location] || 0, raw = c ? h / c * 100 : 0;
@@ -83,9 +85,9 @@ views.stock = {
         <div class="b-top"><span class="b-code">${esc(l.location).replace(/-/g, "-<wbr>")}</span>
           <button type="button" class="dots" data-skupanel="${esc(l.sku)}" aria-label="History and locations for ${esc(l.sku)}" title="History and locations"><i></i><i></i><i></i></button></div>
         <div class="art drum">${art.svg}${l.qty && c ? `<span class="pct" style="top:${chipAt.toFixed(0)}%">${pctText(raw)}</span>` : ""}${!l.qty ? `<span class="tag">Empty</span>` : raw > 100 ? `<span class="tag">Over</span>` : ""}</div>
-        <div class="b-sku"><button type="button" class="sku-open" data-skupanel="${esc(l.sku)}">${esc(l.sku)}</button>${haz(s.hazard_class)}</div>
+        <div class="b-sku"><button type="button" class="sku-open" data-skupanel="${esc(l.sku)}">${esc(l.sku)}</button>${haz(s.hazard_class, s.dg_class)}</div>
         <div class="b-desc">${esc(s.description || "")}</div>
-        <div class="b-meta"><b>${fmt(l.qty)}</b> ${esc(s.uom || "")}${c ? ` · bay ${fmt(h)} of ${fmt(c)}` : ""}</div>
+        <div class="b-meta"><b>${fmt(l.qty)}</b> ${esc(s.uom || "")}${c ? ` · bay ${fmt(h)} of ${fmt(c)}` : ""}${dgOf[l.location] ? ` · class ${esc(dgOf[l.location])} only` : ""}</div>
         <div class="b-foot">${move(l, "btn btn-chip")}</div>
       </li>`; }).join("")}</ul>`;
   },

@@ -42,6 +42,17 @@ views.overview = {
     d.locs.forEach(l => { const q = d.stock.lines.filter(x => x.location === l.code).reduce((n, x) => n + x.qty, 0);
       if (q > l.capacity) queue.push({ href: "#stock", find: l.code, icon: "alert", tone: "bad",
         title: `Over capacity: ${l.code}`, meta: `${fmt(q)} held of ${fmt(l.capacity)} · move ${fmt(q - l.capacity)} out` }); });
+    // Dangerous goods stored before migration 006 can still sit in the wrong bay.
+    // The database lets them out and nothing in; a person has to move them.
+    const locOf = Object.fromEntries(d.locs.map(l => [l.code, l]));
+    const misplaced = lines.filter(l => dgProblem(d.skus[l.sku], locOf[l.location])).map(l => {
+      const s = d.skus[l.sku] || {};
+      const to = d.locs.filter(x => x.dg_class && x.dg_class === s.dg_class).sort((a, b) => b.capacity - a.capacity)[0];
+      return { ...l, s, to: to ? to.code : null };
+    });
+    misplaced.forEach(m => queue.push({ href: "#stock", find: m.location, icon: "hazard", tone: "bad",
+      title: `Wrong bay: ${m.location}`,
+      meta: `Dangerous goods${m.s.dg_class ? `, class ${m.s.dg_class}` : ""} · ${fmt(m.qty)} × ${m.sku} · ${m.to ? `move to ${m.to}` : "no bay for this class"}` }));
     d.locs.filter(l => l.zone === "PICK").forEach(l => {
       const skusHere = d.stock.lines.filter(x => x.location === l.code && x.qty > 0).sort((a, b) => b.qty - a.qty);
       if (skusHere.length > 1) queue.push({ href: "#stock", find: l.code, icon: "alert", tone: "bad", title: `Mixed SKUs: ${l.code}`,
@@ -68,7 +79,7 @@ views.overview = {
       const qty = held.reduce((n, x) => n + x.qty, 0);
       const sku = held.length ? held[0].sku : here.length ? here[0].sku : null;
       const strays = held.slice(1);
-      return { code: l.code, cap: l.capacity, qty, sku, strays, mixed: strays.length > 0, src: sku ? bulkFor(sku) : null,
+      return { code: l.code, cap: l.capacity, qty, sku, strays, mixed: strays.length > 0, src: sku && !dgProblem(d.skus[sku], l) ? bulkFor(sku) : null,
                p: pct(qty, l.capacity), raw: l.capacity ? (qty / l.capacity) * 100 : 0 };
     // A face is a pick location that holds (or held) a SKU. Since the layout
     // import (migration 005) most pick bays are empty and unassigned: free
@@ -143,6 +154,9 @@ views.overview = {
     // What to do next, one at a time - the queue's actionable items as
     // sentences with the button that does them.
     const sugg = [];
+    misplaced.filter(m => m.to).forEach(m => sugg.push({
+      text: `<b>Dangerous goods in the wrong bay.</b> Move ${fmt(m.qty)} × <span class="mono">${esc(m.sku)}</span> from <b class="mono">${esc(m.location)}</b> to <b class="mono">${esc(m.to)}</b>.`,
+      btn: `<button type="button" class="sg-go" data-action="move" data-sku="${esc(m.sku)}" data-loc="${esc(m.location)}" data-qty="${m.qty}" data-to="${esc(m.to)}"><span class="ring">${ic("arrow")}</span>Move to ${esc(m.to)}</button>` }));
     faces.filter(f => f.src && !f.mixed && f.raw <= 100 && f.p <= 25).forEach(f => {
       const room = f.cap - f.qty, n = Math.min(room, f.src.qty);
       sugg.push({ text: `<b class="mono">${esc(f.code)}</b> is ${f.qty ? `at ${pctText(f.raw)}` : "empty"}. Refill ${fmt(n)} × <span class="mono">${esc(f.sku)}</span> from <b class="mono">${esc(f.src.location)}</b>.`,

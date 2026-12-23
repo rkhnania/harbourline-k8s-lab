@@ -72,8 +72,8 @@ SPEC = {
         "/stock": _get("Stock on hand with a total", "inventory", [
             {"name": "sku", "in": "query", "schema": _STR},
             {"name": "location", "in": "query", "schema": _STR}]),
-        "/skus": _get("SKU master data", "inventory", _PAGE),
-        "/locations": _get("Locations with zone and capacity", "inventory", _PAGE),
+        "/skus": _get("SKU master data, with UN number and dangerous goods class", "inventory", _PAGE),
+        "/locations": _get("Locations with zone, capacity and the dangerous goods class accepted", "inventory", _PAGE),
         "/movements": _get("The ledger, newest first (default 50). since/until: ISO date "
                            "(a warehouse day, Australia/Sydney) or date-time", "inventory", _PAGE + [
             {"name": n, "in": "query", "schema": sch, "description": d} for n, sch, d in (

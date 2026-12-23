@@ -62,7 +62,7 @@ views.outbound = {
         <tbody>${o.lines.map(l => { const s = skus[l.sku] || {}; const left = l.qty - l.qty_picked;
           return `<tr>
             <td data-label="Line"><span class="loc">#${l.line_no}</span></td>
-            <td class="full" data-label="Item"><div class="sku">${esc(l.sku)}${haz(s.hazard_class)}</div><div class="desc">${esc(s.description || "")}</div>
+            <td class="full" data-label="Item"><div class="sku">${esc(l.sku)}${haz(s.hazard_class, s.dg_class)}</div><div class="desc">${esc(s.description || "")}</div>
               ${left > 0 ? (pl => pl ? `${pl.from.length ? `<div class="plan">Pick from ${pl.from.map(f => `<span><span class="loc">${esc(f.loc)}</span> ×${fmt(f.qty)}</span>`).join("")}</div>` : ""}${pl.short
                 ? `<div class="plan short">${ic("alert")}Short by ${fmt(pl.short)} — not enough on the pick face or in bulk</div>` : ""}` : "")(plan[`${o.id}#${l.line_no}`]) : ""}</td>
             <td class="num" data-label="Ordered">${fmt(l.qty)}</td>

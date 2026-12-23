@@ -54,5 +54,5 @@ Their capacities stay as they are today (800, 200, 2000 and 5000 units).
 - [ ] Building size, and docks on one wall (U-flow) rather than opposite walls (I-flow).
 - [ ] Rack counts: 4 pallet aisles × 8 bays × 4 levels; 4 pick aisles × 8 bays × 3 levels.
 - [ ] Capacities per location type (`location_types.csv`).
-- [ ] A dangerous-goods store exists. HL-BAT-0003 (UN3480 lithium cells) is in bulk `A-02-01` today; under this layout it belongs in the DG store. Moving it would be the first directed putaway.
+- [x] A dangerous-goods store exists, one class per bay (23 Dec 2026): `WH01-DG-01` takes class 9 (HL-BAT-0003, UN3480), `WH01-DG-02` class 3 (HL-FLU-0004, UN1268). The class is the `dg_class` column of `floor_locations.csv`; Core enforces it (migration 006).
 - [ ] The rear forklift aisle is one-way westbound; the walkway is pedestrian-only.

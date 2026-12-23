@@ -11,7 +11,9 @@ kubeadm**, and **Amazon EKS**, stood up and torn down per session.
 
 Plimsoll is a working WMS, not a placeholder: nine tables, invariants enforced
 by the database, an append-only ledger and a report that audits the stock
-against it. Just as much of the work is everything around it — delivery,
+against it. It refuses to overfill a bay, to mix products on a pick face, and to
+store [dangerous goods](docs/dangerous-goods.md) anywhere but a bay for their
+class. Just as much of the work is everything around it — delivery,
 storage, networking, policy, observability, and what happens when each of those
 breaks.
 
@@ -186,7 +188,7 @@ won't. [How it works](docs/floor-app.md) ·
 **[try it on an iPhone](docs/floor-iphone-guide.md)** ·
 [public demo](https://plimsoll-floor.harbourline-lab.workers.dev)
 
-**Tested in a browser on every push**: 221 checks in headless Chromium against a
+**Tested in a browser on every push**: 240 checks in headless Chromium against a
 stand-in for Core and Insight that mirrors their refusal bodies and date format
 — navigation, every warehouse verb, validation, the audit turning
 OUT-OF-BALANCE, dark mode, and no horizontal scrolling on any view at tablet or
@@ -447,6 +449,7 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 
 | Document | What it covers |
 |---|---|
+| [`dangerous-goods.md`](docs/dangerous-goods.md) | which bay takes which class, refused by the database, and what the rule does not cover |
 | [`identity.md`](docs/identity.md) | Keycloak sign-in for people and machines, observe vs enforce, the way back |
 | [`database-migrations.md`](docs/database-migrations.md) | numbered schema migrations: how they apply, how to add one |
 | [`wms-architecture.md`](docs/wms-architecture.md) | the tier-3 WMS, and what translates to Kubernetes and what does not |

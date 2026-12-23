@@ -26,7 +26,7 @@ The flow is the RF gun's: **a scan selects, a button acts.**
 3. **How many, and where to.** Scan the destination, or tap a suggestion:
    the pick face that holds the SKU, then bulk that holds it, then the
    **smallest empty bay it fits** (best fit — big floor bays stay free for big
-   loads). Dangerous goods are only ever suggested empty bays.
+   loads). Dangerous goods are only ever suggested a bay for their class.
 4. **The load line.** Before anything moves, the bay is drawn as a drum (v3,
    17 Dec 2026): green for what is there, striped teal for what you add, the
    dashed ring at the top for the load line, and anything past it spilling over
@@ -40,6 +40,7 @@ by Core again (Core wins a race):
 |---|---|
 | `location_capacity` (migration 003) | "Over the load line by 20 … room for **80**, not 100. Nothing has moved." + **Move 80 instead** |
 | `pick_face_one_sku` (migration 004) | "B-02-01 is another SKU's pick face … for **HL-STR-0005**" |
+| `dangerous_goods` (migration 006) | "Wrong bay for dangerous goods. HL-BAT-0003 is UN3480, class 9. A-01-01 is an ordinary bay. Take it to **WH01-DG-01**." |
 | insufficient stock | "Only 40 here … Someone may have taken some." |
 
 Every move carries an **Idempotency-Key**, so a retry after a dropped reply on
@@ -90,8 +91,8 @@ the host (the demo, tests), Floor asks for a name and records moves as
 ## Demo on Cloudflare Workers
 
 `cloudflare/floor-demo/` — the real Floor files plus a Worker standing in for
-Core: the same 462 locations (built from the same `layout.json` as migration
-005), Core's refusal bodies, Idempotency-Key replay, this morning's delivery
+Core: the same 464 locations (built from the same `layout.json` as migrations
+005 and 006), Core's refusal bodies, Idempotency-Key replay, this morning's delivery
 waiting in Receiving. In-memory, resets every six hours or at `/demo/reset`.
 Same security headers as the cluster's nginx. Free tier.
 

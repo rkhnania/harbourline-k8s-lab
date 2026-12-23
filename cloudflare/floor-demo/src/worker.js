@@ -5,8 +5,9 @@
      GET  /api/health /api/skus /api/locations /api/stock /api/orders /api/movements
      POST /api/putaway   with Core's rules and Core's refusal bodies:
           insufficient stock (409), location_capacity (409, migration 003),
-          pick_face_one_sku (409, migration 004), Idempotency-Key replay.
-   Same locations as Core after migration 005: the nine kept codes plus every
+          pick_face_one_sku (409, migration 004), dangerous_goods (409,
+          migration 006), Idempotency-Key replay.
+   Same locations as Core after migration 006: the nine kept codes plus every
    bay in web/data/layout.json, except the hold areas that wait for stock status.
 
    State lives in this isolate's memory. It is a demo: it resets when Cloudflare
@@ -14,30 +15,30 @@
 import layout from "../../../web/data/layout.json";
 
 const SKUS = [
-  { sku: "HL-PAL-0001", description: "Pallet wrap, 500mm clear", uom: "ROLL", hazard_class: null },
-  { sku: "HL-CRT-0002", description: "Carton, double wall 600x400x400", uom: "EA", hazard_class: null },
-  { sku: "HL-BAT-0003", description: "Lithium-ion cell pack 18650", uom: "EA", hazard_class: "UN3480" },
-  { sku: "HL-FLU-0004", description: "Hydraulic fluid ISO 46, 20L", uom: "DRUM", hazard_class: "UN1268" },
-  { sku: "HL-STR-0005", description: "Strapping, polyester 16mm", uom: "ROLL", hazard_class: null },
+  { sku: "HL-PAL-0001", description: "Pallet wrap, 500mm clear", uom: "ROLL", hazard_class: null, dg_class: null },
+  { sku: "HL-CRT-0002", description: "Carton, double wall 600x400x400", uom: "EA", hazard_class: null, dg_class: null },
+  { sku: "HL-BAT-0003", description: "Lithium-ion cell pack 18650", uom: "EA", hazard_class: "UN3480", dg_class: "9" },
+  { sku: "HL-FLU-0004", description: "Hydraulic fluid ISO 46, 20L", uom: "DRUM", hazard_class: "UN1268", dg_class: "3" },
+  { sku: "HL-STR-0005", description: "Strapping, polyester 16mm", uom: "ROLL", hazard_class: null, dg_class: null },
 ];
 const KEPT = [["RECV-01", "RECV", 2000], ["RECV-02", "RECV", 2000], ["A-01-01", "BULK", 800], ["A-01-02", "BULK", 800],
   ["A-02-01", "BULK", 800], ["B-01-01", "PICK", 200], ["B-01-02", "PICK", 200], ["B-02-01", "PICK", 200], ["DISP-01", "DISP", 5000]];
 
-// Migration 005's rules, from the same layout file.
+// Migrations 005 and 006, from the same layout file.
 function locations() {
   const cap = Object.fromEntries(layout.types.map(t => [t.code, +t.capacity_units]));
-  const zone = { PALLET_RACK: "BULK", FLOOR_BULK: "BULK", PICK_SHELF: "PICK", DOCK_LANE: "RECV", DESPATCH_LANE: "DISP" };
+  const zone = { PALLET_RACK: "BULK", FLOOR_BULK: "BULK", PICK_SHELF: "PICK", DOCK_LANE: "RECV", DESPATCH_LANE: "DISP", DG_BAY: "BULK" };
   const kept = new Set(layout.existing.map(e => e.slot_it_occupies));
-  const out = KEPT.map(([code, z, c]) => ({ code, zone: z, capacity: c }));
+  const out = KEPT.map(([code, z, c]) => ({ code, zone: z, capacity: c, dg_class: null }));
   const pad = n => String(n).padStart(2, "0");
   for (const r of layout.racks)
     for (let b = 1; b <= +r.bays; b++)
       for (let l = 1; l <= +r.levels; l++) {
         const code = `WH01-${r.aisle}-${r.rack}-B${pad(b)}-L${pad(l)}`;
-        if (!kept.has(code)) out.push({ code, zone: zone[r.location_type], capacity: cap[r.location_type] });
+        if (!kept.has(code)) out.push({ code, zone: zone[r.location_type], capacity: cap[r.location_type], dg_class: null });
       }
   for (const f of layout.floor)
-    if (!kept.has(f.code) && zone[f.location_type]) out.push({ code: f.code, zone: zone[f.location_type], capacity: cap[f.location_type] });
+    if (!kept.has(f.code) && zone[f.location_type]) out.push({ code: f.code, zone: zone[f.location_type], capacity: cap[f.location_type], dg_class: f.dg_class || null });
   return out.sort((a, b) => a.code.localeCompare(b.code));
 }
 const LOCS = locations();
@@ -48,7 +49,7 @@ function reset() {
   const t = mins => new Date(Date.now() - mins * 60000).toUTCString();
   S = { stock: new Map(), moves: [], idem: new Map(), at: Date.now() };
   const opening = [["HL-PAL-0001", "A-01-01", 240], ["HL-PAL-0001", "B-01-01", 36], ["HL-CRT-0002", "A-01-02", 600],
-    ["HL-CRT-0002", "B-01-02", 120], ["HL-BAT-0003", "A-02-01", 90], ["HL-STR-0005", "B-02-01", 48]];
+    ["HL-CRT-0002", "B-01-02", 120], ["HL-BAT-0003", "WH01-DG-01", 90], ["HL-STR-0005", "B-02-01", 48]];
   for (const [sku, loc, q] of opening) { add(sku, loc, q); mv(sku, null, loc, q, "ADJUST", "seed/opening-balance", t(20 * 1440)); }
   // This morning's delivery, received and waiting in the dock lane: work for Put away.
   for (const [sku, q] of [["HL-CRT-0002", 120], ["HL-STR-0005", 60]]) { add(sku, "RECV-01", q); mv(sku, null, "RECV-01", q, "RECEIPT", "user/receiving", t(35)); }
@@ -75,6 +76,11 @@ function putaway(b) {
   if (from === to) return json({ error: "from and to are the same location" }, 400);
   if (!LOC[from] || !LOC[to] || !SKUS.some(s => s.sku === sku)) return json({ error: "unknown sku or location", constraint: "stock_location_fkey" }, 400);
   if ((S.stock.get(key(sku, from)) || 0) < qty) return json({ error: "insufficient stock at source", sku, location: from, requested: qty }, 409);
+  const S1 = SKUS.find(s => s.sku === sku), T = LOC[to];
+  if (T.zone !== "RECV" && T.zone !== "DISP" && (S1.hazard_class ? S1.dg_class !== T.dg_class : T.dg_class))
+    return json({ error: S1.hazard_class ? `${sku} is class ${S1.dg_class} dangerous goods; ${to} ${T.dg_class ? `takes class ${T.dg_class} only` : "is an ordinary bay"}`
+        : `${to} takes class ${T.dg_class} dangerous goods only`, constraint: "dangerous_goods", location: to, sku, un: S1.hazard_class,
+      sku_class: S1.dg_class, bay_class: T.dg_class, accepts: LOCS.filter(l => S1.dg_class && l.dg_class === S1.dg_class).map(l => l.code) }, 409);
   if (LOC[to].zone === "PICK") {
     const other = lines().find(l => l.location === to && l.sku !== sku);
     if (other) return json({ error: "a pick face holds one SKU", constraint: "pick_face_one_sku", location: to, holds: other.sku, requested: sku }, 409);

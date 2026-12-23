@@ -53,3 +53,15 @@ const cache = {};
 const cached = (k, p) => (cache[k] ||= get(p).catch(e => { delete cache[k]; throw e; }));
 const skuMap = async () => Object.fromEntries((await cached("skus", "/api/skus")).map(s => [s.sku, s]));
 const locList = () => cached("locations", "/api/locations");
+
+// Dangerous goods, the rule Core's database enforces (migration 006): goods go
+// only in a bay for their class, and that bay takes nothing else. Receiving and
+// despatch lanes are exempt. Returns why a bay is wrong for a SKU, or null.
+// s = the SKU (hazard_class is its UN number, dg_class its class), L = the bay.
+const dgProblem = (s, L) => {
+  const un = s && s.hazard_class, cls = s && s.dg_class, bay = L && L.dg_class;
+  if (!L || L.zone === "RECV" || L.zone === "DISP") return null;
+  if (!un) return bay ? `class ${bay} dangerous goods only` : null;
+  if (!cls) return "no dangerous goods class on file";
+  return cls === bay ? null : bay ? `class ${bay} only` : "ordinary bay";
+};

@@ -6,9 +6,9 @@
    (scripts/layout-json.py). Stock and capacity: Core's /api/stock and
    /api/locations, the same calls every other view makes.
 
-   Only today's nine locations exist in Core so far; the other 460 are drawn as
-   PLANNED until the layout is imported (migration 005, next step). The map says
-   so rather than showing them as empty stock that could be put away into.
+   Most of the layout is live in Core (migrations 005 and 006). What is not -
+   QC, returns and quarantine, which wait for stock status - is drawn as PLANNED,
+   and the map says so rather than showing empty bays that could be used.
 
    three.js r128 is self-hosted in vendor/three (MIT) and loaded only when this
    view opens, so the other views stay as light as they were. It uses no eval,
@@ -67,7 +67,7 @@ views.map = {
         <li><i class="k-plan"></i>Planned, not yet in Plimsoll</li>
       </ul>
       <p class="map-note">${fmt(live)} live locations, ${fmt(held)} holding stock, coloured from Core on every refresh.${planned ? `
-        ${fmt(planned)} more are planned in the layout and not yet in Plimsoll: QC, returns, quarantine and the dangerous-goods store wait for stock status, so nothing can be picked from them by mistake.` : ""} Click any bay.</p>
+        ${fmt(planned)} more are planned in the layout and not yet in Plimsoll: QC, returns and quarantine wait for stock status, so nothing can be picked from them by mistake.` : ""} Click any bay.</p>
     </section>`;
   },
   after(d) {
@@ -95,7 +95,7 @@ views.map = {
 // Live state per location code: capacity from /api/locations, lines from /api/stock.
 function liveByCode(d) {
   const by = {};
-  for (const l of d.locs) by[l.code] = { code: l.code, zone: l.zone, capacity: l.capacity, lines: [], held: 0 };
+  for (const l of d.locs) by[l.code] = { code: l.code, zone: l.zone, capacity: l.capacity, dg: l.dg_class, lines: [], held: 0 };
   for (const s of d.stock.lines) { const b = by[s.location]; if (b && s.qty > 0) { b.lines.push(s); b.held += s.qty; } }
   return by;
 }
@@ -236,12 +236,12 @@ function buildMap(L, opts = {}) {
     const where = s.aisle ? `<dt>Aisle, rack</dt><dd>${esc(s.aisle)}, ${esc(s.rack)}</dd><dt>Bay, level</dt><dd>${s.bay}, ${s.level}</dd>` : "";
     const body = v ? (() => {
       const p = v.capacity ? Math.min(100, v.held / v.capacity * 100) : 0;
-      return `<dl>${where}<dt>Capacity</dt><dd>${fmt(v.capacity)} units</dd><dt>Holds</dt><dd>${fmt(v.held)}, ${fmt(Math.max(0, v.capacity - v.held))} free</dd></dl>
+      return `<dl>${where}${v.dg ? `<dt>Accepts</dt><dd>Class ${esc(v.dg)} dangerous goods only</dd>` : ""}<dt>Capacity</dt><dd>${fmt(v.capacity)} units</dd><dt>Holds</dt><dd>${fmt(v.held)}, ${fmt(Math.max(0, v.capacity - v.held))} free</dd></dl>
         <div class="progress load bar-${p >= 100 ? "bad" : p >= 80 ? "warn" : "teal"}" role="progressbar" aria-label="${esc(v.code)} fill" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${p}%"></span></div>
-        ${v.lines.length ? `<ul>${v.lines.map(l => `<li><span class="sku">${esc(l.sku)}</span><b>${fmt(l.qty)}</b></li>`).join("")}</ul>` : `<p class="hint">Empty. Free for putaway.</p>`}
+        ${v.lines.length ? `<ul>${v.lines.map(l => `<li><span class="sku">${esc(l.sku)}</span><b>${fmt(l.qty)}</b></li>`).join("")}</ul>` : `<p class="hint">Empty. Free for ${v.dg ? `class ${esc(v.dg)} goods` : "putaway"}.</p>`}
         <button type="button" class="btn btn-secondary btn-sm" data-mapstock="${esc(v.code)}">${ic("stock")}Show in Stock</button>`;
     })() : `<dl>${where}<dt>Type</dt><dd>${esc(t.name || s.type)}</dd><dt>Planned capacity</dt><dd>${fmt(+t.capacity_units)} units</dd></dl>
-        <p class="hint">Planned in the approved layout, not yet a location in Plimsoll. Hold areas (QC, returns, quarantine, dangerous goods) go live with stock status, so nothing is picked from them by mistake.</p>`;
+        <p class="hint">Planned in the approved layout, not yet a location in Plimsoll. Hold areas (QC, returns, quarantine) go live with stock status, so nothing is picked from them by mistake.</p>`;
     el.innerHTML = `<button type="button" class="icon-btn map-x" aria-label="Close">${ic("x")}</button>
       <h2>${esc(v ? v.code : s.short)}</h2><p class="sub">${esc(s.full)}${v && v.code !== s.full ? " · today's code kept" : ""}</p>${body}`;
     el.hidden = false;

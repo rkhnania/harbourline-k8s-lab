@@ -21,6 +21,9 @@ def check_violation(exc):
     error's DETAIL: which location, its capacity, what it holds, the free
     space and what was asked for. They go into the body, so the operator is
     told "room for 12" rather than just "no".
+
+    dangerous_goods (migration 006) carries the reason in words and the bays
+    that would accept the goods, so a scanner can say where to go.
     """
     name = _constraint(exc)
     if name == "location_capacity":
@@ -37,6 +40,13 @@ def check_violation(exc):
             facts = {}
         return jsonify(error="pick face holds another SKU", constraint=name, **{
             k: facts[k] for k in ("location", "holds", "sku") if k in facts}), 409
+    if name == "dangerous_goods":
+        try:
+            facts = json.loads(getattr(exc.diag, "message_detail", None) or "{}")
+        except ValueError:
+            facts = {}
+        return jsonify(error=facts.get("message") or "dangerous goods rule", constraint=name, **{
+            k: facts[k] for k in ("location", "sku", "un", "sku_class", "bay_class", "accepts") if k in facts}), 409
     return jsonify(error="rejected by database constraint", constraint=name), 409
 
 

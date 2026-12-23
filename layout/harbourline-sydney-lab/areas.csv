@@ -16,6 +16,6 @@ RP,Replenishment drop zone,REPLENISHMENT,45,14,2,24,bulk to pick-face hand-off
 PF,Pick faces,PICK,48,14,22,18,pedestrian picking
 RT,Returns,RETURNS,48,33,8,13,
 QU,Quarantine,QUARANTINE,57,33,6,13,blocked stock only
-DG,DG store,HAZARDOUS,64,33,6,13,segregated; class 9 only
+DG,DG store,HAZARDOUS,64,33,6,13,segregated; one class per bay
 RR,Rear forklift aisle,FORKLIFT_ROUTE,2,39,45,3,"one-way, westbound"
 WW,Pedestrian walkway,WALKWAY,2,43,45,2.5,no forklifts

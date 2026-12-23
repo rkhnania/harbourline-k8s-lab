@@ -7,4 +7,4 @@ DESPATCH_LANE,Despatch lane,5000,8000,13.4,1,0,marshalled orders
 QC_BAY,Inspection bay,400,1000,1.7,1,0,held for checks
 RETURNS_BAY,Returns bay,400,1000,1.7,1,0,awaiting disposition
 QUARANTINE_BAY,Quarantine bay,400,1000,1.7,1,0,blocked stock only
-DG_BAY,Dangerous goods bay,400,1000,1.7,1,0,segregated; class 9 (e.g. UN3480) allowed
+DG_BAY,Dangerous goods bay,400,1000,1.7,1,0,segregated; one dangerous goods class per bay

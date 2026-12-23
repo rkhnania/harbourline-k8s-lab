@@ -10,39 +10,39 @@ NOW = datetime.now(timezone.utc)
 ts = lambda mins: format_datetime(NOW - timedelta(minutes=mins), usegmt=True)
 
 SKUS = [
- {"sku":"HL-PAL-0001","description":"Pallet wrap, 500mm clear","uom":"ROLL","hazard_class":None},
- {"sku":"HL-CRT-0002","description":"Carton, double wall 600x400x400","uom":"EA","hazard_class":None},
- {"sku":"HL-BAT-0003","description":"Lithium-ion cell pack 18650","uom":"EA","hazard_class":"UN3480"},
- {"sku":"HL-FLU-0004","description":"Hydraulic fluid ISO 46, 20L","uom":"DRUM","hazard_class":"UN1268"},
- {"sku":"HL-STR-0005","description":"Strapping, polyester 16mm","uom":"ROLL","hazard_class":None}]
-LOCS = [{"code":c,"zone":z,"capacity":cap} for c,z,cap in [
+ {"sku":"HL-PAL-0001","description":"Pallet wrap, 500mm clear","uom":"ROLL","hazard_class":None,"dg_class":None},
+ {"sku":"HL-CRT-0002","description":"Carton, double wall 600x400x400","uom":"EA","hazard_class":None,"dg_class":None},
+ {"sku":"HL-BAT-0003","description":"Lithium-ion cell pack 18650","uom":"EA","hazard_class":"UN3480","dg_class":"9"},
+ {"sku":"HL-FLU-0004","description":"Hydraulic fluid ISO 46, 20L","uom":"DRUM","hazard_class":"UN1268","dg_class":"3"},
+ {"sku":"HL-STR-0005","description":"Strapping, polyester 16mm","uom":"ROLL","hazard_class":None,"dg_class":None}]
+LOCS = [{"code":c,"zone":z,"capacity":cap,"dg_class":None} for c,z,cap in [
  ("RECV-01","RECV",2000),("RECV-02","RECV",2000),("A-01-01","BULK",800),("A-01-02","BULK",800),
  ("A-02-01","BULK",800),("B-01-01","PICK",200),("B-01-02","PICK",200),("B-02-01","PICK",200),("DISP-01","DISP",5000)]]
 # The layout import (migration 005, 11 Dec 2026): every rack bay and floor lane
 # in the approved layout is a location, as in Core - except slots today's codes
-# already hold, and the hold areas (QC, returns, quarantine, DG) that wait for
-# stock status. Same rules as the migration, read from the same layout file.
+# already hold, and the hold areas (QC, returns, quarantine) that wait for stock
+# status. Migration 006 added the two dangerous goods bays. Same rules as the migrations, read from the same layout file.
 def _layout_locs():
     import json, os
     L = json.load(open(os.path.join(sys.argv[1] if len(sys.argv) > 1 else ".", "data", "layout.json")))
     cap = {t["code"]: int(t["capacity_units"]) for t in L["types"]}
-    zone = {"PALLET_RACK": "BULK", "FLOOR_BULK": "BULK", "PICK_SHELF": "PICK", "DOCK_LANE": "RECV", "DESPATCH_LANE": "DISP"}
+    zone = {"PALLET_RACK": "BULK", "FLOOR_BULK": "BULK", "PICK_SHELF": "PICK", "DOCK_LANE": "RECV", "DESPATCH_LANE": "DISP", "DG_BAY": "BULK"}
     kept = {e["slot_it_occupies"] for e in L["existing"]}
     out = []
     for r in L["racks"]:
         for b in range(1, int(r["bays"]) + 1):
             for l in range(1, int(r["levels"]) + 1):
                 c = f"WH01-{r['aisle']}-{r['rack']}-B{b:02d}-L{l:02d}"
-                if c not in kept: out.append({"code": c, "zone": zone[r["location_type"]], "capacity": cap[r["location_type"]]})
+                if c not in kept: out.append({"code": c, "zone": zone[r["location_type"]], "capacity": cap[r["location_type"]], "dg_class": None})
     for f in L["floor"]:
-        if f["code"] not in kept and f["location_type"] in zone: out.append({"code": f["code"], "zone": zone[f["location_type"]], "capacity": cap[f["location_type"]]})
+        if f["code"] not in kept and f["location_type"] in zone: out.append({"code": f["code"], "zone": zone[f["location_type"]], "capacity": cap[f["location_type"]], "dg_class": f["dg_class"] or None})
     return out
 LOCS += _layout_locs()
 ZONE = {l["code"]:l["zone"] for l in LOCS}
 S = {}
 def reset():
     S["stock"] = {("HL-PAL-0001","A-01-01"):240,("HL-PAL-0001","B-01-01"):36,("HL-CRT-0002","A-01-02"):600,
-                  ("HL-CRT-0002","B-01-02"):120,("HL-BAT-0003","A-02-01"):90,("HL-STR-0005","B-02-01"):48}
+                  ("HL-CRT-0002","B-01-02"):120,("HL-BAT-0003","WH01-DG-01"):90,("HL-STR-0005","B-02-01"):48}
     S["moves"] = []
     for i,((sku,loc),q) in enumerate(S["stock"].items()):
         S["moves"].append(dict(id=i+1,occurred_at=ts(20*1440),sku=sku,from_location=None,to_location=loc,qty=q,reason="ADJUST",actor="seed/opening-balance"))
@@ -51,7 +51,7 @@ def reset():
     # receipt -> putaway on the in-day, pick -> dispatch on the out-day.
     for sku,bulk,q,din,dout,who in [("HL-CRT-0002","A-01-02",200,12,5,"deck/gun-3/mlee"),
                                     ("HL-PAL-0001","A-01-01",150,9,2,"user/ramsin"),
-                                    ("HL-BAT-0003","A-02-01",60,7,3,"deck/gun-7/jmartin")]:
+                                    ("HL-BAT-0003","WH01-DG-01",60,7,3,"deck/gun-7/jmartin")]:
         for mins,frm,to,why in [(din*1440+120,None,"RECV-01","RECEIPT"),(din*1440+60,"RECV-01",bulk,"PUTAWAY"),
                                 (dout*1440+90,bulk,"DISP-01","PICK"),(dout*1440+30,"DISP-01",None,"DISPATCH")]:
             S["moves"].append(dict(id=0,occurred_at=ts(mins),sku=sku,from_location=frm,to_location=to,qty=q,reason=why,actor=who))
@@ -77,6 +77,13 @@ def full(loc,q):
     if held+q<=CAP[loc]: return None
     return {"error":"location full","constraint":"location_capacity","location":loc,"capacity":CAP[loc],
             "held":held,"free":max(CAP[loc]-held,0),"requested":q}
+def dangerous(sku,loc):
+    """Core's dangerous_goods refusal (migration 006), body and all - or None."""
+    k=next(x for x in SKUS if x["sku"]==sku); L=next(x for x in LOCS if x["code"]==loc); un,cls,bay=k["hazard_class"],k["dg_class"],L["dg_class"]
+    if L["zone"] in ("RECV","DISP") or (not un and not bay) or (un and cls and cls==bay): return None
+    why=f"{loc} takes class {bay} dangerous goods only" if not un else f"{sku} is class {cls} dangerous goods; {loc} is an ordinary bay" if not bay else f"{sku} is class {cls}; {loc} takes class {bay} only"
+    return {"error":why,"constraint":"dangerous_goods","location":loc,"sku":sku,"un":un,"sku_class":cls,"bay_class":bay,
+            "accepts":[x["code"] for x in LOCS if cls and x["dg_class"]==cls]}
 def stock_lines(sku=None,loc=None):
     out=[{"sku":k[0],"location":k[1],"zone":ZONE[k[1]],"qty":v} for k,v in sorted(S["stock"].items()) if (not sku or k[0]==sku) and (not loc or k[1]==loc)]
     return {"lines":out,"on_hand":sum(x["qty"] for x in out)}
@@ -108,7 +115,7 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(s):
         u=urlparse(s.path); p=u.path; q={k:v[0] for k,v in parse_qs(u.query).items()}
         if p=="/__reset": reset(); return s.j({"ok":True})
-        if p=="/__corrupt": add("HL-BAT-0003","A-02-01",7); return s.j({"ok":True})
+        if p=="/__corrupt": add("HL-BAT-0003","WH01-DG-01",7); return s.j({"ok":True})
         # Stock that overfilled a face before the rule existed - booked in the
         # ledger too, so the warehouse stays IN-BALANCE.
         # A second SKU put on a pick face (what happened to B-02-01 on 5 Dec).
@@ -121,6 +128,8 @@ class H(SimpleHTTPRequestHandler):
                 if n: add(sku,c,n); mv(sku,None,c,n,"ADJUST","seed/layout")
                 else: add(sku,c,1); mv(sku,None,c,1,"ADJUST","seed/layout"); add(sku,c,-1); mv(sku,c,None,1,"ADJUST","seed/layout")
             return s.j({"ok":True,"faces":longs})
+        # Cells put in ordinary bulk before migration 006 (the live lab, 23 Dec).
+        if p=="/__misplace": add("HL-BAT-0003","WH01-DG-01",-90); add("HL-BAT-0003","A-02-01",90); mv("HL-BAT-0003","WH01-DG-01","A-02-01",90,"PUTAWAY","seed/legacy"); return s.j({"ok":True})
         if p=="/__overfill": add("HL-PAL-0001","B-01-01",224); mv("HL-PAL-0001",None,"B-01-01",224,"ADJUST","seed/legacy"); return s.j({"ok":True})
         if p=="/api/health": return s.j({"status":"ok","host":"harbourline-api-6b984cd588-m5b6q","env":"kubernetes"})
         if p=="/api/stock": return s.j(stock_lines(q.get("sku"),q.get("location")))
@@ -187,6 +196,7 @@ class H(SimpleHTTPRequestHandler):
             k=(b["sku"],b["from"])
             if b["to"] not in ZONE: return s.j({"error":"unknown sku or location","constraint":"stock_location_fkey"},400)
             if S["stock"].get(k,0)<b["qty"]: return s.j({"error":"insufficient stock at source","sku":b["sku"],"location":b["from"],"requested":b["qty"]},409)
+            if dangerous(b["sku"],b["to"]): return s.j(dangerous(b["sku"],b["to"]),409)
             if full(b["to"],b["qty"]): return s.j(full(b["to"],b["qty"]),409)
             S["stock"][k]-=b["qty"]; add(b["sku"],b["to"],b["qty"]); mv(b["sku"],b["from"],b["to"],b["qty"],"PUTAWAY",actor)
             return s.j({"moved":b["qty"],"sku":b["sku"],"from":b["from"],"to":b["to"],"actor":actor},201)

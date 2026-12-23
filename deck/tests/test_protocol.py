@@ -247,6 +247,21 @@ def test_a_face_for_another_sku_says_which(session, core, monkeypatch):
     assert reply == "ERR  B-01-01 is the face for HL-PAL-0001"
 
 
+@pytest.mark.parametrize("bay_class, accepts, line", [
+    (None, ["WH01-DG-01"], "ERR  A-02-01 no dangerous goods - go to WH01-DG-01"),
+    ("3", ["WH01-DG-01"], "ERR  A-02-01 class 3 only - go to WH01-DG-01"),
+    ("9", [], "ERR  A-02-01 class 9 only"),
+])
+def test_dangerous_goods_in_the_wrong_bay_say_where_to_go(session, core, monkeypatch, bay_class, accepts, line):
+    """Migration 006: a bay takes one class or none. The gun names the right bay."""
+    monkeypatch.setattr(app, "post", lambda p, b: {
+        "error": "...", "constraint": "dangerous_goods", "location": "A-02-01",
+        "sku": "HL-BAT-0003", "bay_class": bay_class, "accepts": accepts})
+    app.dispatch(session, "SCAN HL-BAT-0003")
+    reply, _ = app.dispatch(session, "MOVE A-01-01 A-02-01 5")
+    assert reply == line
+
+
 # --------------------------------------------------------------- resilience
 
 

@@ -114,12 +114,52 @@ echo "$err" | grep -q "pick_face_one_sku\|cannot go there" && ok "a second SKU o
 # this operated warehouse 005 ran BEFORE the seed; the cluster runs it after a
 # seed has already created today's nine. Both orders must give one row per
 # slot: a kept code is never duplicated under its full code.
-[ "$(q -c "SELECT count(*) FROM locations WHERE full_code IS NOT NULL;")" = "462" ] && ok "layout created 462 locations" || bad "layout locations: $(q -c "SELECT count(*) FROM locations WHERE full_code IS NOT NULL;")"
+[ "$(q -c "SELECT count(*) FROM locations WHERE full_code IS NOT NULL;")" = "464" ] && ok "layout created 464 locations (462, and the 2 dangerous goods bays of 006)" || bad "layout locations: $(q -c "SELECT count(*) FROM locations WHERE full_code IS NOT NULL;")"
 [ "$(q -c "SELECT full_code FROM locations WHERE code = 'A-01-02';")" = "WH01-A01-R01-B01-L02" ] && ok "today's A-01-02 kept, mapped to WH01-A01-R01-B01-L02" || bad "A-01-02 not mapped"
 [ "$(q -c "SELECT count(*) FROM locations WHERE code = 'WH01-A01-R01-B01-L02';")" = "0" ] && ok "a kept slot is not created twice" || bad "kept slot duplicated under its full code"
-[ "$(q -c "SELECT count(*) FROM locations WHERE area IN ('QC','RT','QU','DG');")" = "0" ] && ok "QC, returns, quarantine and DG not yet pickable locations" || bad "a hold area became a location"
+[ "$(q -c "SELECT count(*) FROM locations WHERE area IN ('QC','RT','QU');")" = "0" ] && ok "QC, returns and quarantine not yet pickable locations" || bad "a hold area became a location"
 err=$(q -c "INSERT INTO stock VALUES ('HL-CRT-0002', 'WH01-A02-R01-B06-L04', 801);" 2>&1) || true
 echo "$err" | grep -q "location_capacity\|is full" && ok "a new rack position has its type's capacity (800)" || bad "new location capacity not enforced: $err"
+
+# 6e. Migration 006: dangerous goods only in a bay for their class, and only
+# that class in it. HL-BAT-0003 is class 9, HL-FLU-0004 class 3.
+dg() { q -c "BEGIN; INSERT INTO stock VALUES ('$1', '$2', 1) ON CONFLICT (sku, location) DO UPDATE SET qty = stock.qty + 1; ROLLBACK;" 2>&1 || true; }
+refused() { case "$(dg "$1" "$2")" in *"$3"*) ok "refused: $4";; *) bad "$4 was not refused: $(dg "$1" "$2")";; esac; }
+allowed() { r=$(dg "$1" "$2"); [ -z "$r" ] && ok "allowed: $3" || bad "$3 was refused: $r"; }
+allowed HL-BAT-0003 WH01-DG-01 "class 9 in the class 9 bay"
+allowed HL-FLU-0004 WH01-DG-02 "class 3 in the class 3 bay"
+allowed HL-FLU-0004 RECV-01    "dangerous goods in a receiving lane"
+allowed HL-BAT-0003 DISP-01    "dangerous goods in the despatch lane"
+refused HL-BAT-0003 A-02-01    "is an ordinary bay"      "class 9 in ordinary bulk"
+refused HL-BAT-0003 WH01-DG-02 "takes class 3 only"      "class 9 in the class 3 bay"
+refused HL-CRT-0002 WH01-DG-01 "dangerous goods only"    "cartons in a dangerous goods bay"
+q -c "INSERT INTO skus VALUES ('HL-UNK-0009', 'Unlisted UN number', 'EA', 'UN9999');"
+refused HL-UNK-0009 WH01-DG-01 "no class on file"        "a UN number with no class on file"
+
+# 6f. The live clusters on 23 Dec: seeded long ago with the cells in A-02-01,
+#     before 006. Applying it must keep that stock, book nothing new for it in
+#     the DG bay on the next sync, and let it be moved out.
+fresh
+old=$(mktemp -d); cp "$mig"/00[1-5]_*.sql "$old"/
+sh "$here/migrate.sh" "$old" >/dev/null
+q -c "INSERT INTO skus VALUES ('HL-BAT-0003', 'Cells', 'EA', 'UN3480');
+      INSERT INTO stock VALUES ('HL-BAT-0003', 'A-02-01', 90);
+      INSERT INTO movements (sku, to_location, qty, reason, actor) VALUES ('HL-BAT-0003', 'A-02-01', 90, 'ADJUST', 'seed/opening-balance');"
+rm -rf "$old"
+sh "$here/migrate.sh" "$mig" >/dev/null && ok "006 applies to a warehouse holding cells in bulk" || bad "006 failed on an operated warehouse"
+q -f "$here/seed.sql" >/dev/null
+[ "$(q -c "SELECT string_agg(location || '=' || qty, ',') FROM stock WHERE sku = 'HL-BAT-0003';")" = "A-02-01=90" ] \
+  && ok "the next seed books no phantom cells in the DG bay" || bad "cells after seed: $(q -c "SELECT location, qty FROM stock WHERE sku = 'HL-BAT-0003';")"
+q -c "UPDATE stock SET qty = 0 WHERE sku = 'HL-BAT-0003' AND location = 'A-02-01';
+      INSERT INTO stock VALUES ('HL-BAT-0003', 'WH01-DG-01', 90);" >/dev/null 2>&1 \
+  && ok "misplaced cells can be moved to their bay" || bad "misplaced cells are stuck"
+
+# 6g. The layout file draws the Map and feeds the demo; the database decides.
+#     They must agree on which class each bay accepts.
+csv="$here/../../../layout/harbourline-sydney-lab/floor_locations.csv"
+want=$(awk -F, 'NR > 1 { sub(/\r$/, "", $8); if ($8 != "") print $1 "=" $8 }' "$csv" | sort | tr '\n' ' ')
+have=$(q -c "SELECT code || '=' || dg_class FROM locations WHERE dg_class IS NOT NULL ORDER BY code;" | tr '\n' ' ')
+[ -n "$want" ] && [ "$want" = "$have" ] && ok "layout file and database agree on dangerous goods bays ($have)" || bad "layout file says '$want', database '$have'"
 
 # 7. Every migration is shipped to the cluster.
 for f in "$mig"/*.sql; do

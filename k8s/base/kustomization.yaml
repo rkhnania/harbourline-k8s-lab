@@ -24,6 +24,7 @@ configMapGenerator:
       - sql/migrations/003_location_capacity.sql
       - sql/migrations/004_pick_face_one_sku.sql
       - sql/migrations/005_warehouse_layout.sql
+      - sql/migrations/006_dangerous_goods.sql
 
 generatorOptions:
   # A stable name, because db-init-job.yaml references it directly. The usual

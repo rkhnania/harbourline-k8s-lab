@@ -19,8 +19,8 @@ views.inbound = {
   //   1. the pick face already holding this SKU - saves a replenishment trip
   //   2. bulk already holding this SKU - keeps it together, most room first
   //   3. any other bulk location, most room first
-  // Dangerous goods are kept apart: a hazardous SKU only goes where nothing
-  // else is stored, and ordinary goods never go in with hazardous ones.
+  // Dangerous goods go only to a bay for their class, and nothing else goes
+  // there (dgProblem in api.js; the database refuses it since migration 006).
   // One shared view of free space across all lines, so two lots are never
   // planned into the same space. A plan, not a reservation: Core decides.
   putawayPlan(stock, locs, skus) {
@@ -28,10 +28,8 @@ views.inbound = {
     stock.lines.filter(l => l.qty > 0).forEach(l => {
       total[l.location] = (total[l.location] || 0) + l.qty; (holds[l.location] ||= new Set()).add(l.sku); });
     const free = {}; locs.forEach(l => { free[l.code] = Math.max(0, l.capacity - (total[l.code] || 0)); });
-    const isHaz = sku => !!(skus[sku] || {}).hazard_class;
-    const hazAt = code => [...(holds[code] || [])].some(isHaz);
-    const okFor = (sku, code) => { const others = [...(holds[code] || [])].filter(x => x !== sku);
-      return isHaz(sku) ? others.length === 0 : !hazAt(code); };
+    const locOf = Object.fromEntries(locs.map(l => [l.code, l]));
+    const okFor = (sku, code) => !dgProblem(skus[sku], locOf[code]);
     const zoneOf = Object.fromEntries(locs.map(l => [l.code, l.zone]));
     return stock.lines.filter(l => l.zone === "RECV" && l.qty > 0).map(l => {
       const has = code => (holds[code] || new Set()).has(l.sku);
@@ -47,7 +45,7 @@ views.inbound = {
         if (need <= 0) break;
         if (!free[code] || !okFor(l.sku, code)) continue;
         const take = Math.min(need, free[code]);
-        to.push({ loc: code, qty: take, why }); free[code] -= take; need -= take;
+        to.push({ loc: code, qty: take, why: locOf[code].dg_class ? `class ${locOf[code].dg_class} bay` : why }); free[code] -= take; need -= take;
         (holds[code] ||= new Set()).add(l.sku);
       }
       return { sku: l.sku, from: l.location, qty: l.qty, to, short: need, zone: zoneOf[l.location] };
@@ -60,7 +58,7 @@ views.inbound = {
           <div class="sub">${plural(plan.reduce((n, x) => n + x.qty, 0), "unit")} in the receiving bays · suggested by room, SKU and dangerous-goods rules</div></div></div>
         <ul class="pa-list">${plan.map(x => { const s = d.skus[x.sku] || {}, first = x.to[0];
           return `<li>
-            <div class="pa-item"><div class="sku">${esc(x.sku)}${haz(s.hazard_class)}</div><div class="desc">${esc(s.description || "")}</div></div>
+            <div class="pa-item"><div class="sku">${esc(x.sku)}${haz(s.hazard_class, s.dg_class)}</div><div class="desc">${esc(s.description || "")}</div></div>
             <div class="pa-from"><span class="loc">${esc(x.from)}</span><b>${fmt(x.qty)}</b></div>
             <div class="pa-to">${x.to.map(t => `<span class="pa-chip"><span class="loc">${esc(t.loc)}</span> ×${fmt(t.qty)} <small>${esc(t.why)}</small></span>`).join("")}
               ${x.short ? `<span class="pa-short">${ic("alert")}No room for ${fmt(x.short)}</span>` : ""}</div>
@@ -87,7 +85,7 @@ views.inbound = {
           <tbody>${r.lines.map(l => { const s = d.skus[l.sku] || {}; const left = l.qty_expected - l.qty_received;
             return `<tr>
               <td data-label="Line"><span class="loc">#${l.line_no}</span></td>
-              <td class="full" data-label="Item"><div class="sku">${esc(l.sku)}${haz(s.hazard_class)}</div><div class="desc">${esc(s.description || "")}</div></td>
+              <td class="full" data-label="Item"><div class="sku">${esc(l.sku)}${haz(s.hazard_class, s.dg_class)}</div><div class="desc">${esc(s.description || "")}</div></td>
               <td class="num" data-label="Expected">${fmt(l.qty_expected)}</td>
               <td class="num" data-label="Received"><span class="qty">${fmt(l.qty_received)}</span></td>
               <td class="act">${left > 0

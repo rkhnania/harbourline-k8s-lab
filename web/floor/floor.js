@@ -38,7 +38,6 @@ const F = {
   at(code) { return this.data.lines.filter(l => l.location === code && l.qty > 0); },
   qtyAt(sku, code) { const l = this.data.lines.find(x => x.sku === sku && x.location === code); return l ? l.qty : 0; },
   room(code) { const L = this.data.loc[code]; return L ? Math.max(0, L.capacity - this.held(code)) : 0; },
-  hazard(sku) { const s = this.data.skus[sku]; return s && s.hazard_class; },
   fullCode(code) { return code.startsWith("WH01-") ? code : (this.data.full[code] || code); },
 
   // What a scan names: a location, an item, or neither.
@@ -80,18 +79,24 @@ const F = {
   //   1 the pick face that already holds this SKU, if it has room
   //   2 a bulk bay that already holds it
   //   3 the SMALLEST empty bulk bay it fits in (best fit: the big floor bays
-  //     stay free for big loads). Dangerous goods only ever go in empty bays.
+  //     stay free for big loads)
+  // Dangerous goods skip all that: only a bay for their class, roomiest first.
   suggest(sku, qty, from, mode) {
     const out = [], seen = new Set([from]);
     const add = (code, why) => { if (!seen.has(code) && this.room(code) > 0) { seen.add(code); out.push({ code, why, room: this.room(code) }); } };
-    const holding = this.data.lines.filter(l => l.sku === sku && l.qty > 0).map(l => this.data.loc[l.location]).filter(Boolean);
+    const s = this.data.skus[sku], all = Object.values(this.data.loc);
+    if (s && s.hazard_class) {
+      all.filter(L => L.dg_class && !dgProblem(s, L)).sort((a, b) => this.room(b.code) - this.room(a.code)).forEach(L => add(L.code, `class ${L.dg_class} bay`));
+      return out.slice(0, 3);
+    }
+    const holding = this.data.lines.filter(l => l.sku === sku && l.qty > 0).map(l => this.data.loc[l.location]).filter(L => L && !L.dg_class);
     holding.filter(L => L.zone === "PICK" && this.at(L.code).every(x => x.sku === sku)).forEach(L => add(L.code, "pick face"));
     if (mode === "replenish") {
       Object.values(this.data.loc).filter(L => L.zone === "PICK" && this.held(L.code) === 0).slice(0, 1).forEach(L => add(L.code, "empty pick face"));
       return out.slice(0, 3);
     }
     holding.filter(L => L.zone === "BULK").sort((a, b) => this.room(b.code) - this.room(a.code)).forEach(L => add(L.code, "with this SKU"));
-    const empty = Object.values(this.data.loc).filter(L => L.zone === "BULK" && this.held(L.code) === 0 && L.capacity >= qty)
+    const empty = all.filter(L => L.zone === "BULK" && !L.dg_class && this.held(L.code) === 0 && L.capacity >= qty)
       .sort((a, b) => a.capacity - b.capacity || a.code.localeCompare(b.code));
     if (empty[0]) add(empty[0].code, "empty bay");
     return out.slice(0, 3);
@@ -103,6 +108,8 @@ const F = {
     if (!L) return { kind: "unknown" };
     if (to === from) return { kind: "same" };
     if (this.qtyAt(sku, from) < qty) return { kind: "short", have: this.qtyAt(sku, from) };
+    const s = this.data.skus[sku];
+    if (dgProblem(s, L)) return { kind: "dg", accepts: s.dg_class ? Object.values(this.data.loc).filter(x => x.dg_class === s.dg_class).map(x => x.code) : [] };
     if (L.zone === "PICK") {
       const other = this.at(to).find(x => x.sku !== sku);
       if (other) return { kind: "face", holds: other.sku };
@@ -122,13 +129,13 @@ const F = {
     const full = this.fullCode(code);
     return `<div class="f-plate z-${esc(L.zone)}${small ? " small" : ""}${short.length > 8 ? " long" : ""}" data-plate="${esc(code)}">
       <div class="z"></div><div class="in"><div class="code">${esc(short)}</div>
-      <div class="full"><span>${esc(full)}</span><span>${esc((ZONES[L.zone] || {}).name || L.zone)}</span></div>
+      <div class="full"><span>${esc(full)}</span><span>${L.dg_class ? `DG class ${esc(L.dg_class)}` : esc((ZONES[L.zone] || {}).name || L.zone)}</span></div>
       ${small ? "" : `<div class="bc">${CODE128.svg(full)}</div>`}</div></div>`;
   },
   item(sku, qty, sub) {
     const s = this.data.skus[sku] || {}, h = s.hazard_class;
     return `<div class="f-item"><div><div class="sku">${esc(sku)}</div><div class="d">${esc(s.description || "")}</div>
-      ${h ? `<span class="f-haz"><svg><use href="#f-hazard"/></svg>Dangerous goods ${esc(h)}</span>` : ""}</div>
+      ${h ? `<span class="f-haz"><svg><use href="#f-hazard"/></svg>Dangerous goods ${esc(h)}${s.dg_class ? `, class ${esc(s.dg_class)}` : ""}</span>` : ""}</div>
       ${qty != null ? `<div class="q">${fmt(qty)}${sub ? `<small>${esc(sub)}</small>` : ""}</div>` : ""}</div>`;
   },
   scanBox(label, hint) {
@@ -262,7 +269,7 @@ const F = {
           <button type="button" data-act="plus" aria-label="One more">+</button></div>
         ${this.scanBox("Scan the destination")}
         ${sug.length ? `<p class="f-hint">Suggested, best first. Tap one if you cannot scan its label:</p><div class="f-sugg">${sug.map((x, i) => `<button class="f-chip${i ? "" : " best"}" type="button" data-act="to" data-code="${esc(x.code)}">${esc(x.code.replace(/^WH01-/, ""))}<small>${esc(x.why)} · room ${fmt(x.room)}</small></button>`).join("")}</div>`
-          : `<p class="f-hint">No bay with room was found for ${esc(s.sku)}. Scan one you can see.</p>`}`;
+          : `<p class="f-hint">No ${(this.data.skus[s.sku] || {}).hazard_class ? "dangerous goods bay for this class" : "bay"} with room was found for ${esc(s.sku)}. Scan one you can see.</p>`}`;
     } else if (s.step === 4) {
       const why = s.refused || this.check(s.sku, s.from, s.to, s.qty);
       body = `<div><p class="f-lbl">Putting into</p>${this.plate(s.to, !!why)}</div>${this.gauge(s.to, s.qty)}`;
@@ -288,6 +295,10 @@ const F = {
         `${esc(t)} holds ${fmt(w.cap)}. It has ${fmt(w.held)}, so there is room for <b>${fmt(w.free)}</b>, not ${fmt(s.qty)}. Nothing has moved.`],
       face: () => [`${esc(t)} is another SKU's pick face`,
         `It is the pick face for <b>${esc(w.holds)}</b>. One SKU per face, so pickers never take the wrong item. Nothing has moved.`],
+      dg: () => { const k = this.data.skus[s.sku] || {}, bay = (this.data.loc[t] || {}).dg_class, go = (w.accepts || []).map(esc).join(" or ");
+        return k.hazard_class ? ["Wrong bay for dangerous goods",
+          `${esc(s.sku)} is ${esc(k.hazard_class)}${k.dg_class ? `, class ${esc(k.dg_class)}` : " with no class on file"}. ${bay ? `${esc(t)} takes class ${esc(bay)} only.` : `${esc(t)} is an ordinary bay.`} ${go ? `Take it to <b>${go}</b>.` : "Ask a supervisor where it goes."} Nothing has moved.`]
+          : [`${esc(t)} is for dangerous goods`, `It takes class ${esc(bay || "")} dangerous goods only, and ${esc(s.sku)} is ordinary stock. Nothing has moved.`]; },
       short: () => [`Only ${fmt(w.have)} here`,
         `${esc(s.from)} has ${fmt(w.have)} of ${esc(s.sku)}, not ${fmt(s.qty)}. Someone may have taken some. Nothing has moved.`],
       same: () => ["That is the bay you are taking from", "Scan a different bay to put it in."],
@@ -387,6 +398,7 @@ const F = {
         const b = e.body || {};
         s.refused = b.constraint === "location_capacity" ? { kind: "full", held: b.held ?? this.held(s.to), cap: b.capacity, free: b.free }
           : b.constraint === "pick_face_one_sku" ? { kind: "face", holds: b.holds }
+          : b.constraint === "dangerous_goods" ? { kind: "dg", accepts: b.accepts }
           : /insufficient stock/.test(b.error || "") ? { kind: "short", have: this.qtyAt(s.sku, s.from) }
           : { kind: "core", message: e.message };
         this.render();

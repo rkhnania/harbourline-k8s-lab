@@ -58,7 +58,7 @@ views.ledger = {
         return `<tr>
           <td data-label="When">${timeTag(m.occurred_at)}<div class="desc">#${m.id}</div></td>
           <td data-label="Movement">${pill(R, m.reason)}</td>
-          <td class="full" data-label="Item"><div class="sku">${esc(m.sku)}${haz(s.hazard_class)}</div><div class="desc">${esc(s.description || "")}</div></td>
+          <td class="full" data-label="Item"><div class="sku">${esc(m.sku)}${haz(s.hazard_class, s.dg_class)}</div><div class="desc">${esc(s.description || "")}</div></td>
           <td data-label="Route"><span class="route">${end(m.from_location, m.reason === "RECEIPT" ? "Supplier" : "Count")}${ic("arrow")}${end(m.to_location, "Customer")}</span></td>
           <td class="num" data-label="Qty"><span class="qty ${sign}">${sign === "plus" ? "+" : sign === "minus" ? "−" : ""}${fmt(m.qty)}</span></td>
           <td data-label="By">${whoCell(m.actor)}</td>

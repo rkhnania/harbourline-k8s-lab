@@ -54,7 +54,7 @@ const RECEIPT_STATUS = {
 };
 const pill = (def, fallback) => `<span class="pill t-${def ? def.tone : "slate"}">${esc(def ? def.label : fallback)}</span>`;
 const zoneTag = z => `<span class="zone t-${(ZONES[z] || {}).tone || "slate"}">${esc((ZONES[z] || {}).name || z)}</span>`;
-const haz = h => h ? `<span class="haz" title="Dangerous goods ${esc(h)}">${ic("hazard")}${esc(h)}</span>` : "";
+const haz = (h, cls) => h ? `<span class="haz" title="Dangerous goods ${esc(h)}${cls ? `, class ${esc(cls)}` : ""}">${ic("hazard")}${esc(h)}</span>` : "";
 
 // Flask serialises datetimes as RFC 1123 ("Fri, 28 Nov 2026 04:22:03 GMT"),
 // not ISO 8601. The previous portal sliced that string as if it were ISO and

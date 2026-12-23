@@ -291,8 +291,8 @@ async def putaway_suite(b):
     chips = [" ".join(c.split()) for c in await page.locator("#putaway li:first-child .pa-chip").all_inner_texts()]
     # 300 cartons: pick face B-01-02 has room for 80, bulk A-01-02 (holds this SKU) 200,
     # then the roomiest bulk WITHOUT dangerous goods. Since the layout import
-    # (migration 005) that is a floor bulk bay (3,200 units), never A-02-01
-    # with its lithium cells.
+    # (migration 005) that is a floor bulk bay (3,200 units), never a dangerous
+    # goods bay.
     ok(chips == ["B-01-02 ×80 pick face", "A-01-02 ×200 with this SKU", "WH01-BLK-01 ×20 bulk"], f"putaway: face, then bulk with the SKU, then roomiest safe bulk ({chips})")
     await page.click('#putaway [data-action="move"]'); await page.wait_for_selector("dialog#modal[open]")
     ok(await page.input_value('dialog#modal select[name="to"]') == "B-01-02" and await page.input_value('dialog#modal input[name="qty"]') == "80",
@@ -303,10 +303,11 @@ async def putaway_suite(b):
     await snap(page, "putaway-inbound", full_page=True)
     plan = await page.evaluate("""() => views.inbound.putawayPlan(
         {lines: [{sku: 'DG', location: 'R', zone: 'RECV', qty: 50}, {sku: 'X', location: 'B1', zone: 'BULK', qty: 10}]},
-        [{code: 'R', zone: 'RECV', capacity: 100}, {code: 'B1', zone: 'BULK', capacity: 500}, {code: 'B2', zone: 'BULK', capacity: 30}],
-        {DG: {hazard_class: 'UN3480'}, X: {}})""")
-    ok(plan[0]["to"] == [{"loc": "B2", "qty": 30, "why": "bulk"}] and plan[0]["short"] == 20,
-       "putaway: dangerous goods never go in with other stock; a shortfall is said, not hidden")
+        [{code: 'R', zone: 'RECV', capacity: 100}, {code: 'B1', zone: 'BULK', capacity: 500}, {code: 'D3', zone: 'BULK', capacity: 400, dg_class: '3'},
+         {code: 'D9', zone: 'BULK', capacity: 30, dg_class: '9'}],
+        {DG: {hazard_class: 'UN3480', dg_class: '9'}, X: {}})""")
+    ok(plan[0]["to"] == [{"loc": "D9", "qty": 30, "why": "class 9 bay"}] and plan[0]["short"] == 20,
+       "putaway: dangerous goods go only to a bay for their class; a shortfall is said, not hidden")
     await ctx.close()
 
 
@@ -326,7 +327,7 @@ async def mixed_face_suite(b):
     await page.keyboard.press("Escape")
     # Moving a different SKU: faces holding other products are not destinations.
     await page.goto(BASE + "#stock"); await page.wait_for_selector("#stock-q"); await page.fill("#stock-q", "")
-    await page.locator('[data-action="move"][data-loc="A-02-01"]').click(); await page.wait_for_selector("dialog#modal[open]")
+    await page.locator('[data-action="move"][data-loc="A-01-02"]').click(); await page.wait_for_selector("dialog#modal[open]")
     opt = await page.inner_text('dialog#modal option[value="B-01-01"]')
     ok(await page.get_attribute('dialog#modal option[value="B-01-01"]', "disabled") is not None and "pick face for HL-PAL-0001" in opt,
        f"move: a pick face holding another SKU cannot be chosen ({opt.strip()})")
@@ -336,6 +337,68 @@ async def mixed_face_suite(b):
         [{code: 'R', zone: 'RECV', capacity: 100}, {code: 'P', zone: 'PICK', capacity: 100}, {code: 'K', zone: 'BULK', capacity: 100}], {A: {}, B: {}})""")
     ok(plan[0]["to"] == [{"loc": "K", "qty": 5, "why": "bulk"}], "putaway: never suggests a mixed pick face")
     await ctx.close()
+
+# --------------------------------------- dangerous goods bays (migration 006, 23 Dec)
+async def dangerous_goods_suite(b, p):
+    ctx = await b.new_context(bypass_csp=True, viewport={"width": 2560, "height": 1300})
+    await ctx.add_init_script("localStorage.setItem('plimsoll.operator', 'Ramsin')")
+    page = await ctx.new_page(); await watch(page, "dg", allow=("409",))
+    await page.goto(BASE + "__reset"); await page.goto(BASE + "#overview"); await page.wait_for_selector(".queue li")
+    ok("dangerous goods" not in (await page.inner_text(".queue")).lower(), "dg: nothing to say while the cells are in their bay")
+
+    # The live lab on 23 Dec: cells in ordinary bulk from before the rule.
+    await page.goto(BASE + "__misplace"); await page.goto(BASE + "#overview"); await page.wait_for_selector(".queue li")
+    q = " ".join((await page.locator(".queue li").first.inner_text()).split())
+    ok("Wrong bay: A-02-01" in q and "Dangerous goods" in q and "class 9" in q and "move to WH01-DG-01" in q and "Critical" in q, f"dg: the wrong bay is the first task, and says where to go ({q[:110]})")
+    sg = " ".join((await page.locator(".suggest .sg").first.inner_text()).split())
+    ok("from A-02-01 to WH01-DG-01" in sg, f"dg: and the first suggestion ({sg[:90]})")
+    await page.wait_for_timeout(900); await snap(page, "dg-overview")
+    await page.locator(".suggest .sg button[data-action=move]").first.click(); await page.wait_for_selector("dialog#modal[open]")
+    vals = await page.eval_on_selector_all('dialog#modal select[name=to] option', "o => o.map(x => x.value).filter(Boolean)")
+    ok("WH01-DG-01" in vals and not any(v.startswith(("A-", "B-", "WH01-A", "WH01-B")) or v == "WH01-DG-02" for v in vals), f"dg move: only the class 9 bay and the lanes are offered ({len(vals)})")
+    ok(await page.input_value('dialog#modal select[name=to]') == "WH01-DG-01" and await page.input_value('dialog#modal input[name=qty]') == "90", "dg move: the bay and all 90 are already chosen")
+    ok("UN3480, class 9" in await page.inner_text("dialog#modal .callout"), "dg move: the dialog names the class")
+    await page.wait_for_timeout(500); await snap(page, "dg-move")
+    await page.click("#modal-ok"); await page.wait_for_selector(".toast.success"); await page.wait_for_timeout(500)
+    ok("dangerous goods" not in (await page.inner_text(".queue")).lower(), "dg: the task goes once the cells are home")
+
+    # The other way round: ordinary stock cannot choose a dangerous goods bay.
+    await page.goto(BASE + "#stock"); await page.wait_for_selector("#stock-q")
+    ok("class 9 only" in await page.inner_text("#rows"), "dg stock: the bay says what it takes")
+    await page.locator('[data-action="move"][data-loc="A-01-02"]').click(); await page.wait_for_selector("dialog#modal[open]")
+    opt = 'dialog#modal option[value="WH01-DG-02"]'
+    ok(await page.get_attribute(opt, "disabled") is not None and "class 3 dangerous goods only" in await page.inner_text(opt), "dg move: cartons cannot choose the class 3 bay, and it says why")
+    await page.keyboard.press("Escape")
+    r = await page.request.post(BASE + "api/putaway", data={"sku": "HL-BAT-0003", "from": "WH01-DG-01", "to": "WH01-DG-02", "qty": 1, "actor": "t"})
+    ok(r.status == 409 and (await r.json())["accepts"] == ["WH01-DG-01"], "dg: Core's refusal names the bay that would take them")
+    await ctx.close()
+
+    # Floor, on the phone: suggested, refused in words, then moved.
+    ctx = await b.new_context(**p.devices["iPhone 13"]); await ctx.add_init_script("localStorage.setItem('plimsoll.operator', 'Ramsin')")
+    page = await ctx.new_page(); await watch(page, "dg floor", allow=("409",))
+    await page.goto(BASE + "__reset"); await page.goto(BASE + "__misplace"); await page.goto(BASE + "floor/"); await page.wait_for_selector("#scan-in")
+    async def scan(code): await page.fill("#scan-in", code); await page.press("#scan-in", "Enter"); await page.wait_for_timeout(150)
+    await scan("A-02-01")
+    chips = [" ".join(c.split()) for c in await page.locator(".f-chip").all_inner_texts()]
+    ok(chips == ["DG-01 class 9 bay · room 400"], f"dg floor: one suggestion, the bay for the class ({chips})")
+    ok("UN3480, class 9" in await page.inner_text(".f-haz"), "dg floor: the item shows its class")
+    for code, want in [("A-01-01", "A-01-01 is an ordinary bay"), ("WH01-DG-02", "WH01-DG-02 takes class 3 only")]:
+        await scan(code); ref = " ".join((await page.locator(".f-refuse").inner_text()).split())
+        ok(want in ref and "Take it to WH01-DG-01" in ref and "Nothing has moved" in ref and await page.locator('[data-act="commit"]').count() == 0, f"dg floor: refused, and told where to go ({ref[:100]})")
+        if code == "A-01-01": await snap(page, "dg-floor-refused")
+        await page.click('[data-act="rebay"]')
+    await scan("WH01-DG-01")
+    ok("DG class 9" in await page.inner_text(".f-plate"), "dg floor: the bay's plate says class 9")
+    ok(await overflow(page) <= 0, "dg floor: no horizontal overflow"); await snap(page, "dg-floor-confirm")
+    await page.click('[data-act="commit"]'); await page.wait_for_selector(".f-done")
+    ok("WH01-DG-01 now holds 90 of 400" in await page.locator(".f-done p").inner_text(), "dg floor: moved")
+    # Ordinary goods: the bay is neither suggested nor accepted.
+    await page.click('[data-act="home"]'); await scan("A-01-02")
+    ok("DG-0" not in " ".join(await page.locator(".f-chip").all_inner_texts()), "dg floor: never suggested for ordinary stock")
+    await scan("WH01-DG-02"); ref = " ".join((await page.locator(".f-refuse").inner_text()).split())
+    ok("is for dangerous goods" in ref and "ordinary stock" in ref, f"dg floor: cartons are refused at a dangerous goods bay ({ref[:80]})")
+    await page.request.get(BASE + "__reset"); await ctx.close()
+
 
 # ---------------------------------------------------------------- sign-in (R0.4c)
 def _b64url(b):
@@ -552,7 +615,7 @@ async def floor_suite(b, p):
     ok("200 of 200" in await page.locator(".f-done p").inner_text(), "floor race: moving what fits fills the face exactly")
 
     # Pick faces hold one SKU; Floor says so before Core has to.
-    await page.click('[data-act="home"]'); await scan(page, "A-02-01")
+    await page.click('[data-act="home"]'); await scan(page, "A-01-02")
     await page.evaluate("F.chooseTo('B-02-01')")
     ref = " ".join((await page.locator(".f-refuse").inner_text()).split())
     ok("pick face for HL-STR-0005" in ref, f"floor: another SKU's pick face is refused with its name ({ref})")
@@ -774,6 +837,7 @@ async def main():
         await capacity_suite(b)
         await putaway_suite(b)
         await mixed_face_suite(b)
+        await dangerous_goods_suite(b, p)
         await signin_suite(b)
         await floor_suite(b, p)
         await layout_suite(b)

@@ -37,8 +37,10 @@ def stock():
 
 @bp.route("/skus")
 def skus():
+    """hazard_class is the UN number; dg_class the dangerous goods class it belongs to."""
     with db.connect() as conn, conn.cursor() as cur:
-        sql, params = paginate("SELECT sku, description, uom, hazard_class FROM skus ORDER BY sku",
+        sql, params = paginate("SELECT s.sku, s.description, s.uom, s.hazard_class, u.dg_class "
+                               "FROM skus s LEFT JOIN un_numbers u ON u.un = s.hazard_class ORDER BY s.sku",
                                [], *page())
         cur.execute(sql, params)
         return jsonify(cur.fetchall())
@@ -46,8 +48,9 @@ def skus():
 
 @bp.route("/locations")
 def locations():
+    """dg_class is the one dangerous goods class a bay accepts; null = ordinary stock."""
     with db.connect() as conn, conn.cursor() as cur:
-        sql, params = paginate("SELECT code, zone, capacity FROM locations ORDER BY code",
+        sql, params = paginate("SELECT code, zone, capacity, dg_class FROM locations ORDER BY code",
                                [], *page())
         cur.execute(sql, params)
         return jsonify(cur.fetchall())

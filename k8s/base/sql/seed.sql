@@ -54,14 +54,24 @@ ON CONFLICT (code) DO NOTHING;
 -- RETURNING ties each ledger entry to a stock row inserted in this very
 -- statement: on every later sync ON CONFLICT inserts nothing, so nothing is
 -- booked.
+--
+-- AND ONLY INTO A WAREHOUSE THAT HAS NEVER MOVED ANYTHING (23 Dec 2026). The
+-- lithium cells now open in the class 9 bay: migration 006 refuses them in
+-- A-02-01, where they used to be. On a warehouse seeded before that, no row
+-- (HL-BAT-0003, WH01-DG-01) exists, so ON CONFLICT alone would have booked 90
+-- cells that are not there. One movement of any kind means the opening count
+-- is history, and history is not re-counted by a sync.
 WITH opened AS (
-  INSERT INTO stock (sku, location, qty) VALUES
+  INSERT INTO stock (sku, location, qty)
+  SELECT * FROM (VALUES
     ('HL-PAL-0001', 'A-01-01', 240),
     ('HL-PAL-0001', 'B-01-01',  36),
     ('HL-CRT-0002', 'A-01-02', 600),
     ('HL-CRT-0002', 'B-01-02', 120),
-    ('HL-BAT-0003', 'A-02-01',  90),
+    ('HL-BAT-0003', 'WH01-DG-01', 90),
     ('HL-STR-0005', 'B-02-01',  48)
+  ) AS v(sku, location, qty)
+  WHERE NOT EXISTS (SELECT 1 FROM movements)
   ON CONFLICT (sku, location) DO NOTHING
   RETURNING sku, location, qty
 )

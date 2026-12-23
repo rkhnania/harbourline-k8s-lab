@@ -20,7 +20,7 @@ async function openSku(sku) {
       get(`/api/movements?sku=${encodeURIComponent(sku)}&limit=8`)]);
   } catch (e) { body.querySelector(".dr-sec").innerHTML = emptyState("alert", "bad", "Couldn't load this SKU", e.message); return; }
   const s = skus[sku] || {}, lines = stock.lines.filter(l => l.qty > 0);
-  body.innerHTML = `<div class="dr-head"><div><h2 id="drawer-title">${esc(sku)}${haz(s.hazard_class)}</h2><p>${esc(s.description || "")}${s.uom ? ` · ${esc(s.uom)}` : ""}</p></div>
+  body.innerHTML = `<div class="dr-head"><div><h2 id="drawer-title">${esc(sku)}${haz(s.hazard_class, s.dg_class)}</h2><p>${esc(s.description || "")}${s.uom ? ` · ${esc(s.uom)}` : ""}</p></div>
       <button type="button" class="icon-btn" data-close aria-label="Close">${ic("x")}</button></div>
     <div class="dr-sec"><h3>On hand</h3>
       <div class="dr-total">${fmt(stock.on_hand)}<small>${esc(s.uom || "units")} in ${plural(lines.length, "location")}</small></div>
