@@ -1,8 +1,8 @@
 # Database high availability (VM cluster)
 
-Status, 23 Dec 2026: stage 1 done (operator running on both workers). Stage 2,
-the new database beside the old one, is in `k8s/vm-apps/plimsoll-db/`. Plimsoll
-still runs on its single Postgres (`harbourline-db`).
+Status, 23 Dec 2026: stages 1 and 2 done. The new database
+(`k8s/vm-apps/plimsoll-db/`) runs beside the old one and matches it row for
+row. Plimsoll still runs on its single Postgres (`harbourline-db`).
 
 ## Why
 
@@ -33,12 +33,15 @@ Core and Insight test suites pass under it.
 1. **Operator.** `k8s/vm-apps/apps/cnpg-operator.yaml`. Touches no data.
 2. **New database beside the old one.** Import a copy, compare the two.
    Plimsoll does not use it yet.
-3. **Switch over.** Stop writes, import again, point Plimsoll at the new
+3. **Back it up and restore it**, before anything depends on it. The new
+   volumes join the 4-hourly S3 group through labels in `cluster.yaml`;
+   `make restore-drill TARGET=plimsoll-db` proves a backup opens.
+4. **Switch over.** Stop writes, import again, point Plimsoll at the new
    database. The old one is kept, stopped, as the way back.
-4. **Prove it.** Kill the primary, then the node, and time both.
-5. **Continuous backup to S3**, so a restore can go to any minute instead of
+5. **Lose a node.** Stop a worker and time it.
+6. **Continuous backup to S3**, so a restore can go to any minute instead of
    the last four-hourly backup. Needs cert-manager. Costs cents a month.
-6. **Keycloak's database**, the same way.
+7. **Keycloak's database**, the same way.
 
 ## Checking the copy
 
@@ -56,8 +59,14 @@ opens the operator to the database pods, the two pods to each other, the
 one-time read from the live database, and the Kubernetes API. That last one is
 a CiliumNetworkPolicy, because Cilium does not match the API server by IP.
 
+## Test results
+
+| Date | Test | Result |
+| --- | --- | --- |
+| 23 Dec 2026 | Import and first start | Healthy in 93 s; every table the same on both copies |
+| 23 Dec 2026 | Primary pod deleted | Standby promoted about 2 s later; old primary back as standby within the minute; every table the same. Nothing was writing at the time |
+
 ## To change at the switchover
 
-Alerts, `make restore-drill` and `make longhorn-backup-volumes` still name the
-old StatefulSet and its volume. The new database has **no S3 backup yet**, so
-nothing may depend on it before that is in place.
+Alerts and `make longhorn-backup-volumes` still name the old StatefulSet and
+its volume.

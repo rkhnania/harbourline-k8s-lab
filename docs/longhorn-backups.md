@@ -27,6 +27,7 @@ Postgres volume ─ every 4 hours ─▶ Longhorn backup (only changed blocks) �
 | BackupTarget `default` → the bucket | `k8s/vm-cluster/longhorn-backup.yaml` | Argo CD (vm-platform) |
 | RecurringJob `plimsoll-nightly-backup` — every 4 hours (`0 */4 * * *`), keep 42, group `plimsoll` | same file | Argo CD (vm-platform) |
 | Which volumes: PVC labels | Plimsoll's Postgres, Keycloak's Postgres | `make longhorn-backup-volumes` |
+| Which volumes: the two-copy database | both `plimsoll-db` volumes | labels in `k8s/vm-apps/plimsoll-db/cluster.yaml`, copied by the operator |
 
 ## Decisions
 

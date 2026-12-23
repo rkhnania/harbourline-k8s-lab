@@ -8,6 +8,16 @@ metadata:
   name: plimsoll-db
 spec:
   instances: 2
+
+  # The operator copies these onto the volumes it creates, and Longhorn reads
+  # them there: both copies join the 4-hourly S3 backup group
+  # (k8s/vm-cluster/longhorn-backup.yaml). Declared here, not typed once with
+  # kubectl, so a replaced copy is backed up from its first hour too.
+  inheritedMetadata:
+    labels:
+      recurring-job.longhorn.io/source: enabled
+      recurring-job-group.longhorn.io/plimsoll: enabled
+
   # 16.16, the major version Plimsoll runs today. Pinned by digest.
   imageName: ghcr.io/cloudnative-pg/postgresql:16.16-202612210809-minimal-trixie@sha256:f3a635de522d50756e4bf45e8c6d253f1d4595972c059e9881dbd80088ccc6d9
 

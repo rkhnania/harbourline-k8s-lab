@@ -3,6 +3,7 @@
 # The live database is not touched at any point.
 #
 #   TARGET=plimsoll (default)   Plimsoll's Postgres   (harbourline/harbourline-db-0)
+#   TARGET=plimsoll-db          the two-copy Postgres (harbourline/plimsoll-db, its primary)
 #   TARGET=keycloak             Keycloak's Postgres   (identity/keycloak-db-0)
 #   e.g. make restore-drill TARGET=keycloak
 #
@@ -23,10 +24,23 @@ CTX="${CTX:-harbourline-vm}"
 K="kubectl --context $CTX"
 NS=restore-drill
 TARGET="${TARGET:-plimsoll}"
+PGIMAGE=postgres:16-alpine; PGUID=70; PGSTART=""
 case "$TARGET" in
-  plimsoll)
+  plimsoll|plimsoll-db)
     LIVE_NS=harbourline; LIVE_PVC=pgdata-harbourline-db-0; LIVE_POD=harbourline-db-0
     DBUSER=postgres; DBNAME=postgres
+    if [ "$TARGET" = plimsoll-db ]; then
+      # CloudNativePG names a volume after its pod; the primary can be either.
+      LIVE_POD=$($K -n $LIVE_NS get cluster.postgresql.cnpg.io plimsoll-db -o jsonpath='{.status.currentPrimary}')
+      [ -n "$LIVE_POD" ] || { echo "plimsoll-db has no primary."; exit 1; }
+      LIVE_PVC=$LIVE_POD; DBNAME=plimsoll; PGUID=26
+      PGIMAGE=$($K -n $LIVE_NS get cluster.postgresql.cnpg.io plimsoll-db -o jsonpath='{.spec.imageName}')
+      # Its config names certificates, sockets and commands that exist only
+      # inside an operator-run pod. This copy runs alone, so each is switched
+      # off. That includes primary_conninfo: a backup taken while this volume
+      # was the standby must not go looking for the live primary.
+      PGSTART='chmod 0700 "$PGDATA" && echo "local all all trust" > /tmp/hba.conf && exec postgres -c hba_file=/tmp/hba.conf -c ssl=off -c archive_mode=off -c restore_command= -c primary_conninfo= -c primary_slot_name= -c synchronous_standby_names= -c unix_socket_directories=/tmp -c logging_collector=off -c listen_addresses='
+    fi
     FP="select 'movements', count(*), coalesce(max(id),0) from movements
         union all select 'stock lines / units', count(*), coalesce(sum(qty),0) from stock
         union all select 'locations', count(*), 0 from locations
@@ -40,7 +54,7 @@ case "$TARGET" in
         union all select 'credentials', count(*), 0 from credential
         union all select 'clients', count(*), 0 from client
         union all select 'roles', count(*), 0 from keycloak_role" ;;
-  *) echo "TARGET must be plimsoll or keycloak"; exit 2 ;;
+  *) echo "TARGET must be plimsoll, plimsoll-db or keycloak"; exit 2 ;;
 esac
 VOL=restore-drill-$TARGET
 POD=pg-$TARGET
@@ -127,7 +141,11 @@ EOF
 }
 
 verify() {
-  local t0 created age
+  local t0 created age cmd=""
+  # JSON is YAML: the start command goes in as one quoted string.
+  if [ -n "$PGSTART" ]; then
+    cmd="command: [\"sh\", \"-c\", $(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$PGSTART")]"
+  fi
   t0=$(date +%s)
   $K apply -f - >/dev/null <<EOF
 apiVersion: v1
@@ -138,14 +156,15 @@ metadata:
 spec:
   securityContext:
     runAsNonRoot: true
-    runAsUser: 70
-    runAsGroup: 70
-    fsGroup: 70
+    runAsUser: $PGUID
+    runAsGroup: $PGUID
+    fsGroup: $PGUID
     seccompProfile:
       type: RuntimeDefault
   containers:
     - name: postgres
-      image: postgres:16-alpine
+      image: $PGIMAGE
+      $cmd
       env:
         # The data directory already exists, so this is never used: Postgres
         # only reads it on a first start with an empty directory.
@@ -153,6 +172,9 @@ spec:
           value: unused-on-an-existing-data-directory
         - name: PGDATA
           value: /var/lib/postgresql/data/pgdata
+        # Where psql and pg_isready look for the socket.
+        - name: PGHOST
+          value: $([ -n "$PGSTART" ] && echo /tmp || echo /var/run/postgresql)
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:
