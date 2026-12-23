@@ -11,7 +11,7 @@ A backup is a separate, point-in-time copy kept somewhere else.
 | Backup (this) | mistakes, corruption, losing the whole lab | Amazon S3, Sydney |
 
 ```
-Postgres volume ─ every 4 hours ─▶ Longhorn backup (only changed blocks) ─▶ s3://harbourline-longhorn-backups-<account>
+Postgres volume ─ every 30 minutes ─▶ Longhorn backup (only changed blocks) ─▶ s3://harbourline-longhorn-backups-<account>
                                                                               │
                                                     restore ◀─────────────────┘
 ```
@@ -25,7 +25,7 @@ Postgres volume ─ every 4 hours ─▶ Longhorn backup (only changed blocks) �
 | Budget `harbourline-lab-monthly` — email above US$1/month | AWS | `terraform/aws-backups` |
 | Access key → SealedSecret `longhorn-s3-backup` | `k8s/vm-cluster/longhorn-backup-sealedsecret.yaml` | `make longhorn-s3-key` |
 | BackupTarget `default` → the bucket | `k8s/vm-cluster/longhorn-backup.yaml` | Argo CD (vm-platform) |
-| RecurringJob `plimsoll-nightly-backup` — every 4 hours (`0 */4 * * *`), keep 42, group `plimsoll` | same file | Argo CD (vm-platform) |
+| RecurringJob `plimsoll-nightly-backup` — every 30 minutes (`*/30 * * * *`), keep 96, group `plimsoll` | same file | Argo CD (vm-platform) |
 | Which volumes: PVC labels | Plimsoll's Postgres, Keycloak's Postgres | `make longhorn-backup-volumes` |
 | Which volumes: the two-copy database | both `plimsoll-db` volumes | labels in `k8s/vm-apps/plimsoll-db/cluster.yaml`, copied by the operator |
 
@@ -52,7 +52,7 @@ Postgres volume ─ every 4 hours ─▶ Longhorn backup (only changed blocks) �
 make longhorn-s3-key            # once: create the key, seal it, prove it (value never shown)
 git add k8s/vm-cluster/longhorn-backup-sealedsecret.yaml && git commit && git push
 make longhorn-backup-volumes    # once: put the two Postgres volumes in the "plimsoll" group
-make longhorn-backup-now        # a backup now, instead of waiting for 03:00
+make longhorn-backup-now        # a backup now, instead of waiting for the next one
 make longhorn-backup-status     # the target, the backups Longhorn knows, what is in S3
 ```
 
@@ -101,6 +101,7 @@ CronJob that never fires has no failed Job to alert on.
 
 **Fix:** every 4 hours (`0 */4 * * *`), keep 42 (a week). Any time of day the
 PC is on now gets backups, and an unchanged volume costs almost nothing.
+(Not enough, as it turned out: see 23 Dec at the end.)
 
 **The lesson:** schedule work for when the system actually runs, and alert on
 the *age of the newest backup*, not on failed backup jobs - a job that never
@@ -140,7 +141,7 @@ database is not touched at any point, so the drill is safe to repeat.
 | Restore from S3 to a new volume | **16 s** |
 | Postgres answering on the copy | **9 s** (includes WAL replay - the backup was taken live) |
 | Fingerprint, live vs restored | **identical** - 21 movements (max id 21), 15 stock lines / 1,366 units, 462 locations, 1 order, 1 receipt |
-| RPO | up to 4 hours (the schedule); the backup was 5 min old |
+| RPO | up to 4 hours (the schedule then; 30 minutes since 23 Dec); the backup was 5 min old |
 | Clean-up | namespace, PV and Longhorn volume deleted; live DB and S3 untouched |
 
 **RTO, honestly:** 25 seconds is machine time. A real recovery also needs
@@ -158,3 +159,30 @@ up in 9 s, fingerprint identical: 2 realms, 4 users (2 of them service accounts)
 
 **Not yet rehearsed:** the cutover - swapping a restored volume in under the live
 StatefulSet. Deferred on purpose: the restore itself is proven for both databases.
+
+## Four days without a backup — found 23 Dec 2026
+
+`make longhorn-backup-status` showed nothing between 19 Dec 04:00 and 23 Dec
+08:39 UTC for Plimsoll's live database, with the 4-hourly schedule on.
+
+| Cluster on (UTC, from Prometheus) | Minutes after the 04:00 run |
+| --- | --- |
+| 19 Dec 04:00 to 04:08 | 8 |
+| 19 Dec 04:28 to 04:48 | 20 |
+| 19 Dec 07:28 to 08:33, across a scheduled time | 65 |
+| 22 Dec 08:53 to 09:43 | 50 |
+| 23 Dec 07:08 to 08:39, when the backup started | 91 |
+| **Total** | **234, about the 240 of the schedule** |
+
+The samples are 5 minutes apart, so the total is good to a few minutes per row.
+
+**Cause.** The VMs are paused with the PC, not shut down (every node has been
+"Ready" since October, as far as Kubernetes knows). The timer for
+the next run counts only the time they are running. "Every 4 hours" was really
+"after every 4 hours switched on".
+
+**Fix.** Every 30 minutes, keep 96, and an alert when no backup completes in a
+session. The alert itself worked: `PlimsollBackupTooOld` was firing from
+22 Dec 09:23.
+
+**Still to prove:** a backup within 30 minutes of the PC's next start.

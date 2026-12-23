@@ -34,13 +34,13 @@ Core and Insight test suites pass under it.
 2. **New database beside the old one.** Import a copy, compare the two.
    Plimsoll does not use it yet.
 3. **Back it up and restore it**, before anything depends on it. The new
-   volumes join the 4-hourly S3 group through labels in `cluster.yaml`;
+   volumes join the S3 backup group through labels in `cluster.yaml`;
    `make restore-drill TARGET=plimsoll-db` proves a backup opens.
 4. **Switch over.** Stop writes, import again, point Plimsoll at the new
    database. The old one is kept, stopped, as the way back.
 5. **Lose a node.** Stop a worker and time it.
 6. **Continuous backup to S3**, so a restore can go to any minute instead of
-   the last four-hourly backup. Needs cert-manager. Costs cents a month.
+   the last half-hourly backup. Needs cert-manager. Costs cents a month.
 7. **Keycloak's database**, the same way.
 
 ## Checking the copy

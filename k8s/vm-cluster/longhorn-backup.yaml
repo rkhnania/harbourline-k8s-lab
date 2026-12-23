@@ -24,21 +24,26 @@ spec:
 ---
 # When, and how many to keep.
 #
-# EVERY 4 HOURS, not nightly (changed 2026-12-19). The first version ran at
-# 16:00 UTC - 03:00 in Sydney, "the quietest hour" - and in five days it never
-# ran once: this cluster is VMs on a PC that is off overnight, so at 03:00
-# there was no cluster. Found by the first restore drill, which found two
-# backups from the day they were set up and nothing since; nothing had warned.
-# The quietest hour of a datacentre is the wrong model for a lab. Every 4 hours
-# means any part of the day the PC is on gets a backup, and an unchanged volume
-# costs almost nothing (backups are incremental).
+# EVERY 30 MINUTES, because this cluster is not always on (changed 2026-12-23).
+#
+# At 03:00 nightly it never ran once: the VMs live on a PC that is off
+# overnight. Every 4 hours (19 Dec) was meant to fix that, and did not: there
+# was no backup from 19 Dec 04:00 until 23 Dec 08:40 UTC, although the cluster
+# was on for part of three of those days, and at 08:00 on 19 Dec itself.
+#
+# WHY. The VMs are paused when the PC goes off and resume with it. To
+# Kubernetes no time passed: the timer for "the next run" carries on from where
+# it stopped. Prometheus showed the next backup starting after about 4 hours of
+# RUNNING time, spread over four days. So on this cluster the interval between
+# runs is time switched on, and it has to be shorter than a short session. At
+# 30 minutes, every session longer than that gets a backup.
 # (The name still says "nightly": renaming would orphan the existing backups'
 # labels, and the name is not worth that.)
 #
-# retain 42 = a week at 6 a day. Longhorn, not S3, deletes the oldest: its
-# backups are incremental (each stores only changed blocks and points at older
-# ones), so only Longhorn knows which blocks are still needed. That is why the
-# bucket has no expiry rule.
+# Unchanged blocks are not uploaded again, so frequent backups cost little.
+# retain 96 = the last 48 hours of running time. Longhorn, not S3, deletes the
+# oldest: only Longhorn knows which blocks newer backups still need. That is
+# why the bucket has no expiry rule.
 #
 # Group "plimsoll", not "default": the default group would also back up
 # Prometheus and Alertmanager, whose data churns all day - big incrementals for
@@ -51,10 +56,10 @@ metadata:
   namespace: longhorn-system
 spec:
   task: backup
-  cron: "0 */4 * * *"
+  cron: "*/30 * * * *"
   groups:
     - plimsoll
-  retain: 42
+  retain: 96
   concurrency: 1
   labels:
     harbourline.io/backup: nightly
@@ -68,10 +73,9 @@ spec:
 # uploaded - so a failed upload, a stuck run (two runs deleting each other's
 # snapshots, 19 Dec) or a schedule that never fires all leave it getting older.
 #
-# 8 hours = two missed 4-hourly runs. "for: 30m" is for the PC being off
-# overnight: on the morning start the newest backup is >8h old by design, and
-# the CronJob runs its missed slot within minutes - the alert only fires if
-# that catch-up does not happen.
+# This age is real time, so after a night off the newest backup is always old.
+# "for: 45m" leaves room for the first run of the session (up to 30 minutes of
+# running time, above) before the phone rings.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -86,15 +90,16 @@ spec:
         - alert: PlimsollBackupTooOld
           expr: |
             time() - kube_cronjob_status_last_successful_time{namespace="longhorn-system", cronjob="plimsoll-nightly-backup"}
-              > 8 * 3600
-          for: 30m
+              > 2 * 3600
+          for: 45m
           labels:
             severity: warning
             tier: plimsoll
           annotations:
             summary: "Plimsoll's newest backup is {{ $value | humanizeDuration }} old"
             description: >-
-              Backups run every 4 hours; two runs in a row have not completed.
+              Backups run every 30 minutes while the cluster is on, and none has
+              completed for 2 hours or since it was switched on.
               Check: make longhorn-backup-status, and the plimsoll-nightly-backup
               Jobs in longhorn-system. Runbook: docs/longhorn-backups.md
         - alert: PlimsollBackupNeverSucceeded

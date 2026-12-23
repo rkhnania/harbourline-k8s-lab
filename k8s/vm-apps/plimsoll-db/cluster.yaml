@@ -10,7 +10,7 @@ spec:
   instances: 2
 
   # The operator copies these onto the volumes it creates, and Longhorn reads
-  # them there: both copies join the 4-hourly S3 backup group
+  # them there: both copies join the S3 backup group
   # (k8s/vm-cluster/longhorn-backup.yaml). Declared here, not typed once with
   # kubectl, so a replaced copy is backed up from its first hour too.
   inheritedMetadata:
