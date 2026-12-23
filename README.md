@@ -452,6 +452,7 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 | [`dangerous-goods.md`](docs/dangerous-goods.md) | which bay takes which class, refused by the database, and what the rule does not cover |
 | [`identity.md`](docs/identity.md) | Keycloak sign-in for people and machines, observe vs enforce, the way back |
 | [`database-migrations.md`](docs/database-migrations.md) | numbered schema migrations: how they apply, how to add one |
+| [`database-ha.md`](docs/database-ha.md) | the move to a primary and a standby database: design, stages, status |
 | [`wms-architecture.md`](docs/wms-architecture.md) | the tier-3 WMS, and what translates to Kubernetes and what does not |
 | [`architecture.md`](docs/architecture.md) | runtime topology, security boundaries, delivery pipeline |
 | [`security-decisions.md`](docs/security-decisions.md) | every hardening decision, and the exceptions **with review dates** |

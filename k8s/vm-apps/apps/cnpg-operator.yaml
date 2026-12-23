@@ -1,0 +1,70 @@
+# CloudNativePG's operator: runs Postgres as a primary plus a standby, and
+# promotes the standby when the primary fails (23 Dec 2026, docs/database-ha.md).
+#
+# THIS FILE CREATES NO DATABASE. It installs the controller and its CRDs; the
+# databases are Cluster objects that come later. Applying it touches nothing
+# Plimsoll uses.
+#
+# Two replicas, one per worker. One is the leader, the other waits. With a
+# single replica, losing the node that runs it would lose the standby's
+# promoter at the same moment as the primary, and failover would wait minutes
+# for Kubernetes to move the operator first.
+#
+# 1.31 is the release that lists Kubernetes 1.37 (this cluster) as supported.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cnpg-operator
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-4"
+spec:
+  project: default
+  source:
+    repoURL: https://cloudnative-pg.github.io/charts
+    chart: cloudnative-pg
+    targetRevision: 0.30.0 # operator 1.31.0
+    helm:
+      releaseName: cnpg
+      valuesObject:
+        fullnameOverride: cnpg-controller-manager
+        replicaCount: 2
+        topologySpreadConstraints:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: DoNotSchedule
+            # The control plane is tainted; without this it counts as an empty
+            # node and the second replica never schedules (Keycloak, 19 Dec).
+            nodeTaintsPolicy: Honor
+            matchLabelKeys: [pod-template-hash]
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: cloudnative-pg
+        podDisruptionBudget:
+          enabled: true
+          minAvailable: 1
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 256Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cnpg-system
+  syncPolicy:
+    automated:
+      selfHeal: true
+      # PRUNE OFF. Deleting the CRDs deletes every database Cluster with them.
+      prune: false
+    syncOptions:
+      - CreateNamespace=true
+      # The Cluster CRD is far over the 256 KiB annotation cap of client-side
+      # apply (same reason as argocd-crds.yaml).
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
