@@ -59,6 +59,13 @@ opens the operator to the database pods, the two pods to each other, the
 one-time read from the live database, and the Kubernetes API. That last one is
 a CiliumNetworkPolicy, because Cilium does not match the API server by IP.
 
+## The switchover
+
+Already in place, changing nothing by themselves: the network rules that let
+Core, Insight and the migrations job reach the new database, and
+`helm/harbourline/values-vm-db.yaml`, which points Core and Insight at it once
+their Applications list it.
+
 ## Test results
 
 | Date | Test | Result |

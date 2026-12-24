@@ -53,6 +53,8 @@ spec:
               value: harbourline-db
             - name: PGUSER
               value: postgres
+            - name: PGDATABASE
+              value: postgres
             - name: PGPASSWORD
               valueFrom:
                 secretKeyRef:
@@ -66,8 +68,11 @@ spec:
               # Job - sh carried on to the next line and the Job's exit code was
               # the last command's, the row-count report, which always succeeds.
               # ON_ERROR_STOP (below) made psql exit non-zero; nothing listened.
+              # Which database: PGHOST, PGUSER, PGDATABASE and PGPASSWORD above,
+              # which every psql here reads. Never repeated on a command line, so
+              # an overlay can point the whole Job at another database.
               set -e
-              until pg_isready -h harbourline-db -U postgres; do echo waiting for db; sleep 2; done
+              until pg_isready; do echo waiting for db; sleep 2; done
 
               # ON_ERROR_STOP=1 is load-bearing. Without it psql reports failure
               # for a statement, carries on with the rest of the file, and exits
@@ -80,12 +85,12 @@ spec:
               # every sync: migrate.sh applies only files not yet recorded in
               # schema_migrations (see its header), and the seed is idempotent.
               sh /sql/migrate.sh /migrations
-              psql -h harbourline-db -U postgres -v ON_ERROR_STOP=1 -f /sql/seed.sql
+              psql -v ON_ERROR_STOP=1 -f /sql/seed.sql
 
               # Report what exists rather than asserting success. "schema
               # applied" was previously printed unconditionally, which told you
               # the echo ran and nothing else.
-              psql -h harbourline-db -U postgres -t -A -F' ' -c \
+              psql -t -A -F' ' -c \
                 "SELECT 'tables=' || count(*) FROM information_schema.tables WHERE table_schema='public';"
-              psql -h harbourline-db -U postgres -t -A -F' ' -c \
+              psql -t -A -F' ' -c \
                 "SELECT 'skus=' || (SELECT count(*) FROM skus) || ' locations=' || (SELECT count(*) FROM locations) || ' stock_lines=' || (SELECT count(*) FROM stock) || ' on_hand=' || (SELECT coalesce(sum(qty),0) FROM stock);"

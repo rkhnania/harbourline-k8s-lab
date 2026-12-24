@@ -89,14 +89,25 @@ spec:
                  differs. A second entry with the same name would be a
                  duplicate key that server-side apply refuses. */}}
           {{- $over := $.Values.envOverrides | default dict }}
+          {{- /* extraEnv (values-vm-db.yaml) adds whole entries, valueFrom
+                 included, and takes the place of any entry above with the same
+                 name - and of anything envFrom sets, because env wins. */}}
+          {{- $extra := dict }}
+          {{- range $.Values.extraEnv }}
+          {{- $_ := set $extra .name true }}
+          {{- end }}
           env:
             {{- range . }}
-            {{- if hasKey $over .name }}
+            {{- if hasKey $extra .name }}
+            {{- else if hasKey $over .name }}
             - name: {{ .name }}
               value: {{ index $over .name | quote }}
             {{- else }}
             - {{ toYaml . | nindent 14 | trim }}
             {{- end }}
+            {{- end }}
+            {{- with $.Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
             {{- end }}
           {{- end }}
           {{- with .Values.readinessProbe }}

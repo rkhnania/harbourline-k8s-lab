@@ -1,0 +1,19 @@
+# Core and Insight on the two-copy database (docs/database-ha.md). Layered after
+# values-vm.yaml by the api and reports Applications ONLY: Deck and the Portal
+# never talk to the database, so they never get its password.
+#
+# plimsoll-db-rw is the Service that always points at the current primary; the
+# operator moves it at a failover. The login is not a superuser, and the
+# operator generated its password (Secret plimsoll-db-app).
+extraEnv:
+  - name: DB_HOST
+    value: plimsoll-db-rw
+  - name: DB_NAME
+    value: plimsoll
+  - name: DB_USER
+    value: plimsoll
+  - name: DB_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: plimsoll-db-app
+        key: password

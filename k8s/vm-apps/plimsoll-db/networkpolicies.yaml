@@ -75,6 +75,68 @@ spec:
       ports:
         - port: 5432
 ---
+# Who may use the database: Core, Insight and the migrations job. The other half
+# is their way out, below. In place before the switchover, so that is only a
+# change of address.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-app-to-plimsoll-db
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: plimsoll-db
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: harbourline-api
+        - podSelector:
+            matchLabels:
+              app: harbourline-reports
+        - podSelector:
+            matchLabels:
+              job-name: harbourline-db-init
+      ports:
+        - port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-apps-to-plimsoll-db-egress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [harbourline-api, harbourline-reports]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: plimsoll-db
+      ports:
+        - port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dbinit-to-plimsoll-db-egress
+spec:
+  podSelector:
+    matchLabels:
+      job-name: harbourline-db-init
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: plimsoll-db
+      ports:
+        - port: 5432
+---
 # Each database pod reads its Cluster object and holds the "I am the primary"
 # lease through the Kubernetes API. Cilium does not match the API server by IP
 # (it is a node, not a pod), so an ordinary NetworkPolicy ipBlock would be
