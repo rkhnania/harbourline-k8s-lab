@@ -186,3 +186,16 @@ session. The alert itself worked: `PlimsollBackupTooOld` was firing from
 22 Dec 09:23.
 
 **Still to prove:** a backup within 30 minutes of the PC's next start.
+
+### 24 Dec 2026: a job that says Complete and skipped three volumes
+
+Next start, a full reboot this time. The run started by itself at 03:03 UTC,
+one minute after the Kubernetes API came back, while Longhorn was still
+attaching disks. It backed up 1 of 4 volumes, logged `Cannot create job for
+... volume in state detaching` for the others, and ended `Complete`.
+
+Longhorn only backs up attached volumes, so the next run picks them up. The
+real gap was the alert: it watched the job, and the job had "succeeded".
+`PlimsollBackupTooOld` now watches `longhorn_volume_last_backup_at` for every
+volume in `harbourline` and `identity`, and `PlimsollBackupNotMeasured` fires if
+that figure disappears. (It replaces `PlimsollBackupNeverSucceeded`.)

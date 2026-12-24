@@ -68,6 +68,15 @@ newest_backup() {   # prints "<createdAt> <url>" of the newest Completed backup 
     | awk '$1=="Completed"{print $2, $3}' | sort | tail -1
 }
 
+restored_from() {   # prints "<createdAt>" of the backup the drill volume was made from
+  # Not "the newest backup": a newer one may exist by now, and with two copies
+  # the primary may have changed since the restore (24 Dec 2026: it had).
+  local url
+  url=$($K -n longhorn-system get volumes.longhorn.io $VOL -o jsonpath='{.spec.fromBackup}')
+  $K -n longhorn-system get backups.longhorn.io \
+    -o jsonpath='{range .items[*]}{.status.url} {.status.backupCreatedAt}{"\n"}{end}' | awk -v u="$url" '$1==u{print $2}'
+}
+
 restore() {
   local src created url size t0
   src=$(live_volume)
@@ -197,7 +206,8 @@ EOF
     <(echo "|RESTORED|"; $K -n $NS exec $POD -- psql -U $DBUSER -d $DBNAME -At -c "$FP" | cut -d'|' -f2-) \
     | column -t -s'|'
   echo
-  read -r created _ < <(newest_backup)
+  created=$(restored_from)
+  [ -n "$created" ] || { echo "Could not find the backup this copy came from."; exit 1; }
   age=$(( $(date +%s) - $(date -d "$created" +%s) ))
   echo "Backup taken $created - $((age / 60)) min ago. Anything written since then is what a restore would lose."
   echo "Done looking? make restore-drill-clean $MK"

@@ -64,18 +64,41 @@ spec:
   labels:
     harbourline.io/backup: nightly
 ---
-# Alert on the AGE OF THE NEWEST BACKUP, not on failed backup jobs (added
-# 2026-12-19, the restore drill's first lesson). The 03:00 schedule never ran
-# for five days and nothing said so: a job that never starts never fails.
+# Longhorn's own metrics, for the alert below: the only place that knows when
+# each VOLUME was last backed up. Same labels the chart would create
+# (metrics.serviceMonitor), declared here because Longhorn is a hand-run Helm
+# release and this file is applied by Argo CD.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: longhorn
+  namespace: longhorn-system
+  labels:
+    release: kps
+spec:
+  selector:
+    matchLabels:
+      app: longhorn-manager
+  endpoints:
+    - port: manager
+      interval: 60s
+---
+# Alert on the AGE OF EACH VOLUME'S NEWEST BACKUP, not on backup jobs.
 #
-# lastSuccessfulTime is when the CronJob's own Job last finished OK, and
-# Longhorn's backup Job only finishes once every volume in the group has
-# uploaded - so a failed upload, a stuck run (two runs deleting each other's
-# snapshots, 19 Dec) or a schedule that never fires all leave it getting older.
+# Two ways the job looked fine while a database had no backup:
+#   - a job that never starts never fails (found 19 Dec 2026);
+#   - a job SKIPS a volume that is not attached and still says Complete. On
+#     24 Dec, minutes after a reboot, it backed up 1 of 4 volumes and reported
+#     success. The first version of this alert watched the job, so it would
+#     have stayed quiet.
 #
-# This age is real time, so after a night off the newest backup is always old.
-# "for: 45m" leaves room for the first run of the session (up to 30 minutes of
-# running time, above) before the phone rings.
+# Every volume in the two namespaces that hold databases, so a new database
+# without a backup alerts too. A volume never backed up reports 0, which is
+# also "too old".
+#
+# This age is real time, so after a night off every backup is old. "for: 45m"
+# leaves room for the first run of the session (up to 30 minutes of running
+# time, above) before the phone rings.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -89,27 +112,28 @@ spec:
       rules:
         - alert: PlimsollBackupTooOld
           expr: |
-            time() - kube_cronjob_status_last_successful_time{namespace="longhorn-system", cronjob="plimsoll-nightly-backup"}
+            time() - max by (pvc) (longhorn_volume_last_backup_at{pvc_namespace=~"harbourline|identity"})
               > 2 * 3600
           for: 45m
           labels:
             severity: warning
             tier: plimsoll
           annotations:
-            summary: "Plimsoll's newest backup is {{ $value | humanizeDuration }} old"
+            summary: "{{ $labels.pvc }}: newest backup is {{ $value | humanizeDuration }} old"
             description: >-
-              Backups run every 30 minutes while the cluster is on, and none has
-              completed for 2 hours or since it was switched on.
-              Check: make longhorn-backup-status, and the plimsoll-nightly-backup
-              Jobs in longhorn-system. Runbook: docs/longhorn-backups.md
-        - alert: PlimsollBackupNeverSucceeded
-          # The metric is absent until the CronJob's first successful run - the
-          # exact state the 03:00 schedule sat in for five days.
-          expr: absent(kube_cronjob_status_last_successful_time{namespace="longhorn-system", cronjob="plimsoll-nightly-backup"})
-          for: 8h
+              Backups run every 30 minutes while the cluster is on, and this
+              volume has missed them. The backup job can say Complete and still
+              have skipped it. Check: make longhorn-backup-status.
+              Runbook: docs/longhorn-backups.md
+        - alert: PlimsollBackupNotMeasured
+          # No figure at all is not good news: the alert above is then blind.
+          expr: absent(longhorn_volume_last_backup_at{pvc_namespace="harbourline"})
+          for: 1h
           labels:
             severity: warning
             tier: plimsoll
           annotations:
-            summary: "plimsoll-nightly-backup has no successful run on record"
-            description: Runbook docs/longhorn-backups.md
+            summary: "Backup age is not being measured"
+            description: >-
+              Prometheus gets no backup times from Longhorn, so a missing backup
+              would go unnoticed. Runbook docs/longhorn-backups.md

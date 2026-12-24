@@ -173,3 +173,14 @@ was created on 2026-10-16 from the output of:
 That command prints **only the user-supplied values**, and is the sole record
 that anything was ever set. Capturing the remaining three is outstanding work.
 
+## kind after a PC restart: certificate "not yet valid"
+
+On 24 Dec 2026 nothing on the kind cluster opened after a reboot. kubectl said
+`x509: certificate has expired or is not yet valid ... is before
+2049-08-23`. When a node's address changes, kind's own start-up script makes a
+new API server certificate, and the clock was wrong at that moment. With the
+clock right again, make it once more:
+
+    docker exec harbourline-control-plane sh -c 'date; cd /etc/kubernetes/pki && mkdir -p /root/pki-old && mv apiserver.crt apiserver.key /root/pki-old/ && kubeadm init phase certs apiserver --config /kind/kubeadm.conf && crictl ps --name kube-apiserver -q | xargs -r crictl stop'
+
+Check that `date` is right first. Everything was green about 4 minutes later.

@@ -77,6 +77,23 @@ on the next boot: **reset the VM, wait ~3 seconds, reset again**. Then
     passwd <user>
     reboot
 
+## Slow to come back after a reboot (24 Dec 2026)
+
+The API answered 5 minutes after the network did. The VMs had rebooted the
+evening before while the PC's network was down. `eth0` was up but had no
+carrier, and systemd-networkd gives an interface its static address only once
+it has one. etcd listens on `192.168.0.201`, so it failed every time (`bind:
+cannot assign requested address`), and by the time the address arrived both
+etcd and the API server were on a 5-minute retry.
+
+**Fix, not applied yet:** `ignore-carrier: true` under `eth0` in
+`/etc/netplan/01-static.yaml` on each node. The address is then there from the
+start, link or no link.
+
+After a full reboot, `make status CTX=harbourline-vm` lists about 50 pods as
+`Unknown`. That is the state before the reboot, not a new fault: databases and
+Prometheus needed about 6 minutes, and nothing had to be restarted by hand.
+
 ## Gotchas worth remembering
 
 - Run `sudo -v` **before** pasting a multi-command block. A block starting with

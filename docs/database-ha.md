@@ -1,6 +1,6 @@
 # Database high availability (VM cluster)
 
-Status, 23 Dec 2026: stages 1 and 2 done. The new database
+Status, 24 Dec 2026: stages 1 to 3 done, next is the switchover. The new database
 (`k8s/vm-apps/plimsoll-db/`) runs beside the old one and matches it row for
 row. Plimsoll still runs on its single Postgres (`harbourline-db`).
 
@@ -65,6 +65,8 @@ a CiliumNetworkPolicy, because Cilium does not match the API server by IP.
 | --- | --- | --- |
 | 23 Dec 2026 | Import and first start | Healthy in 93 s; every table the same on both copies |
 | 23 Dec 2026 | Primary pod deleted | Standby promoted about 2 s later; old primary back as standby within the minute; every table the same. Nothing was writing at the time |
+| 24 Dec 2026 | All three nodes rebooted (with the PC) | Both copies came back by themselves; every table the same |
+| 24 Dec 2026 | Restore from S3 (`make restore-drill TARGET=plimsoll-db`) | Restored in 22 s, answering 9 s after its pod was created; movements, stock, locations, orders and receipts the same as live |
 
 ## To change at the switchover
 
