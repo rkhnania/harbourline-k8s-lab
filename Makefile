@@ -23,7 +23,7 @@ K = kubectl --context $(CTX)
         vm-seal-secrets vm-render floor-demo docs-images check-waves \
         longhorn-s3-key longhorn-backup-volumes longhorn-backup-now longhorn-backup-status \
         restore-drill restore-drill-verify restore-drill-clean prod-audit \
-        ntfy-setup kps-upgrade db-compare db-freeze db-resync db-unfreeze db-in-use
+        ntfy-setup kps-upgrade db-compare db-freeze db-resync db-unfreeze db-in-use db-failover-test
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -275,6 +275,9 @@ db-unfreeze: ## VM cluster: old database accepts writes again (the way back)
 
 db-in-use: ## VM cluster: which database every Core and Insight pod really uses. Read-only
 	@bash scripts/db-in-use.sh
+
+db-failover-test: ## VM cluster: delete the primary database pod during writes; measure the gap and any lost write
+	@bash scripts/db-failover-test.sh
 
 ntfy-setup: ## VM cluster: private ntfy topic for alerts, sealed into k8s/vm-cluster (once; FORCE=1 = new topic)
 	@bash scripts/ntfy-setup.sh

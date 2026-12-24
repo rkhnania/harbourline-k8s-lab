@@ -80,12 +80,17 @@ The old database stays, read-only, until the new one has proved itself.
 
 ## Test results
 
+`make db-failover-test` deletes the primary while a Core pod writes to a scratch
+database on it, and reports the interruption and any confirmed write that was
+lost.
+
 | Date | Test | Result |
 | --- | --- | --- |
 | 23 Dec 2026 | Import and first start | Healthy in 93 s; every table the same on both copies |
 | 23 Dec 2026 | Primary pod deleted | Standby promoted about 2 s later; old primary back as standby within the minute; every table the same. Nothing was writing at the time |
 | 24 Dec 2026 | All three nodes rebooted (with the PC) | Both copies came back by themselves; every table the same |
 | 24 Dec 2026 | Restore from S3 (`make restore-drill TARGET=plimsoll-db`) | Restored in 22 s, answering 9 s after its pod was created; movements, stock, locations, orders and receipts the same as live |
+| 24 Dec 2026 | Switchover | First attempt stopped by `db-freeze`: a movement had been recorded since the import. `db-resync`, then every table the same with 28 movements. All 5 Core and Insight pods on `plimsoll-db-rw`, no superuser. The next real move was on both copies |
 
 ## To do when the old database is retired
 
