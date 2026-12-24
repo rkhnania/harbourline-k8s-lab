@@ -1,0 +1,38 @@
+# The Assistant's own database, inside the same two-copy cluster as Plimsoll's,
+# so it is replicated and backed up with it. The login owns this one and has no
+# way into `plimsoll`: the operator took CONNECT away from everybody but the
+# owner when it created that database. `make assist-check` proves it.
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: plimsoll-assist
+  namespace: harbourline
+spec:
+  cluster:
+    name: plimsoll-db
+  name: assist
+  comment: "Plimsoll Assist: conversations and the record of questions"
+  login: true
+  # Of the 100 connections everybody shares. A fault in an optional service must
+  # not be able to use up the warehouse's.
+  connectionLimit: 30
+  # The operator makes the password and keeps it in Secret
+  # plimsoll-assist-password. Nobody types, seals or sees it. No `duration`:
+  # the pods read it once at start, so a rotation would lock them out.
+  password:
+    mode: generate
+    criteria:
+      length: 32
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: plimsoll-assist
+  namespace: harbourline
+  annotations:
+    argocd.argoproj.io/sync-wave: "1" # after its owner
+spec:
+  cluster:
+    name: plimsoll-db
+  name: assist
+  owner: assist

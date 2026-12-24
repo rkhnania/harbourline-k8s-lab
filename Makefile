@@ -23,7 +23,7 @@ K = kubectl --context $(CTX)
         vm-seal-secrets vm-render floor-demo docs-images check-waves \
         longhorn-s3-key longhorn-backup-volumes longhorn-backup-now longhorn-backup-status \
         restore-drill restore-drill-verify restore-drill-clean prod-audit \
-        ntfy-setup kps-upgrade db-compare db-freeze db-resync db-unfreeze db-in-use db-failover-test
+        ntfy-setup kps-upgrade db-compare db-freeze db-resync db-unfreeze db-in-use db-failover-test assist-check
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -272,6 +272,9 @@ db-resync: ## VM cluster: bring the new database up to date with the frozen old 
 
 db-unfreeze: ## VM cluster: old database accepts writes again (the way back)
 	@bash scripts/db-freeze.sh unfreeze
+
+assist-check: ## The assistant: is it up, and are its walls real (its own database only, no internet)
+	@bash scripts/assist-check.sh
 
 db-in-use: ## VM cluster: which database every Core and Insight pod really uses. Read-only
 	@bash scripts/db-in-use.sh

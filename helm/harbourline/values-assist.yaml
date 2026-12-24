@@ -15,6 +15,10 @@ strategy:
     maxSurge: 1
     maxUnavailable: 0
 
+service:
+  port: 8080
+  portName: http # what its ServiceMonitor looks for
+
 # An answer can be under way when a pod is replaced: longer than
 # graceful_timeout (25 s) in assist/gunicorn.conf.py.
 terminationGracePeriodSeconds: 35
@@ -31,10 +35,11 @@ env:
     value: assist
   - name: DB_USER
     value: assist
+  # Made by the database operator (k8s/vm-apps/assist/database.yaml).
   - name: DB_PASSWORD
     valueFrom:
       secretKeyRef:
-        name: plimsoll-assist-db
+        name: plimsoll-assist-password
         key: password
   # demo = no AI, no internet, no cost. claude = the real one, and only with a
   # key. A key alone never starts spending.

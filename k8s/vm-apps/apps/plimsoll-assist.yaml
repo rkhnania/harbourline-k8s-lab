@@ -1,0 +1,28 @@
+# The Assistant's database, network paths and monitoring (k8s/vm-apps/assist/).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: plimsoll-assist
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2" # after the database cluster it lives in
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/rkhnania/harbourline-k8s-lab.git
+    targetRevision: main
+    path: k8s/vm-apps/assist
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: harbourline
+  syncPolicy:
+    automated:
+      selfHeal: true
+      # PRUNE OFF: a database is not something to lose to a deleted line.
+      prune: false
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

@@ -1,0 +1,142 @@
+# `harbourline` denies everything both ways by default, so each path is two
+# policies: out of one end, in at the other. DNS is open to every pod already.
+#
+# NOT HERE, on purpose: the internet. In test mode the Assistant needs none.
+# Connecting the real AI adds one rule, to one host.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: assist-ingress
+  namespace: harbourline
+spec:
+  podSelector:
+    matchLabels:
+      app: harbourline-assist
+  policyTypes: [Ingress]
+  ingress:
+    # The Portal's nginx passes /assist/ on.
+    - from:
+        - podSelector:
+            matchLabels:
+              app: harbourline-web
+        # One entry, both selectors: Prometheus IN monitoring.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: assist-egress
+  namespace: harbourline
+spec:
+  podSelector:
+    matchLabels:
+      app: harbourline-assist
+  policyTypes: [Egress]
+  egress:
+    # Core and Insight, for the lookups.
+    - to:
+        - podSelector:
+            matchLabels:
+              app: harbourline-api
+        - podSelector:
+            matchLabels:
+              app: harbourline-reports
+        # Keycloak's signing keys, to check who is asking.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: identity
+          podSelector:
+            matchLabels:
+              app: keycloak
+      ports:
+        - port: 8080
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: plimsoll-db
+      ports:
+        - port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-web-to-assist-egress
+  namespace: harbourline
+spec:
+  podSelector:
+    matchLabels:
+      app: harbourline-web
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: harbourline-assist
+      ports:
+        - port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-assist-to-lookups
+  namespace: harbourline
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [harbourline-api, harbourline-reports]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: harbourline-assist
+      ports:
+        - port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-assist-to-plimsoll-db
+  namespace: harbourline
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: plimsoll-db
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: harbourline-assist
+      ports:
+        - port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-assist-to-keycloak
+  namespace: identity
+spec:
+  podSelector:
+    matchLabels:
+      app: keycloak
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: harbourline
+          podSelector:
+            matchLabels:
+              app: harbourline-assist
+      ports:
+        - port: 8080

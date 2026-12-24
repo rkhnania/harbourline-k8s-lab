@@ -2,7 +2,7 @@
 
 Questions about the warehouse, asked in plain words and answered from Plimsoll's
 own records. Service: `assist/` ("Plimsoll Assist"). Screen: the box on the
-Overview, the search bar, and the panel (`web/js/assistant.js`).
+Overview, the search bar, and the panel (`web/js/assistant.js`). VM cluster only.
 
 **Phase 1 is read only.** It answers. It cannot move, receive, pick, dispatch or
 adjust anything. Proposing a move for a supervisor to approve is Phase 3.
@@ -55,6 +55,23 @@ before the answer is shown, unless someone types a name in their question.
 The dollar figure is worked out from the tokens used and the prices in
 `assist/app.py` (Claude Sonnet 5.6, 24 Dec 2026). Set a spending limit in the
 Claude Console as well: that one does not depend on our arithmetic.
+
+## On the VM cluster
+
+Two Argo CD applications. `plimsoll-assist` (`k8s/vm-apps/assist/`) holds its
+database, its network paths and its alert; `harbourline-assist` is the service.
+The database `assist` sits in the same two-copy cluster as Plimsoll's, so it is
+replicated and backed up with it. The operator makes the password and nobody
+sees it.
+
+`make assist-check` tests each wall by trying to get through it: the warehouse
+database, the internet, and Core without a sign-in must all refuse.
+
+**Pods in ImagePullBackOff on the first deploy:** a new GitHub package starts
+private. Make `harbourline-assist` public like the other four.
+
+**To take it away:** delete `k8s/vm-apps/apps/harbourline-assist.yaml`. The
+Portal hides the question box. The conversations stay in the database.
 
 ## What is kept
 

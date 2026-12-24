@@ -389,7 +389,7 @@ billing
 ```
 Makefile                 operator verbs: make status, make smoke, make test-web, make render
 api/ web/ reports/ deck/ four services, each with a Dockerfile
-assist/                  the Assistant: read-only answers from Plimsoll's own records (test mode, not deployed yet)
+assist/                  the Assistant: read-only answers from Plimsoll's own records (test mode, VM cluster only)
 web/tests/               Portal UI checks: Playwright + a mock Core and Insight
 web/floor/               Plimsoll Floor: the installable operator app for phones and handhelds
 cloudflare/floor-demo/   the Floor app as a public demo on Cloudflare Workers (Core stand-in)

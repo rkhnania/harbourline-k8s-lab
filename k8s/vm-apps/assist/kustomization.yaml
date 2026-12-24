@@ -1,0 +1,12 @@
+# What the Assistant needs around its Deployment (docs/assistant.md): a database
+# of its own, the only network paths it gets, and its place in monitoring. The
+# Deployment itself is the Helm release harbourline-assist.
+#
+# No `namespace:` here: one policy belongs to Keycloak's namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - database.yaml
+  - networkpolicies.yaml
+  - monitoring.yaml
