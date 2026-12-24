@@ -120,6 +120,14 @@ def register(app):
         return response
 
 
+def allows(role):
+    """May this caller see something kept for `role`? For part of an answer,
+    where @requires would refuse all of it. Like @requires it only bites in
+    enforce mode: off and observe show everything, as they always did."""
+    ident = current()
+    return MODE != "enforce" or (ident is not None and role in ident.roles)
+
+
 def requires(role):
     """Gate a view on a realm role. Enforced only in enforce mode; in observe
     mode a would-be refusal is logged, so the logs show what enforce WOULD do

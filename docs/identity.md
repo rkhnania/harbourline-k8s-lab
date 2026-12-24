@@ -23,6 +23,11 @@ Keycloak 26 runs in its own namespace, `identity`, with its own PostgreSQL
 dispatch) need `operator`. `integration` is deliberately not composite: a
 machine gets exactly what it is granted, never a human role.
 
+**Reading by role** (since 24 Dec 2026). Everyone signed in can read stock,
+locations, orders, loads and the ledger. How much each person moved
+(`/reports/throughput`, `by_actor`) is for `manager` and above: Insight leaves
+it out for everyone else, so it cannot be fetched around the Portal.
+
 ## What Core and Insight check
 
 `api/plimsoll/auth.py` — Insight runs a byte-for-byte copy,

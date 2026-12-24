@@ -7,6 +7,9 @@ is the only way to know the report is worth running.
 """
 
 
+import pytest
+
+
 def test_stock_report_cuts_the_same_number_two_ways(client, warehouse):
     body = client.get("/reports/stock").get_json()
 
@@ -33,6 +36,35 @@ def test_throughput_attributes_work_to_the_operator(client, warehouse):
     assert body["by_reason"]["PUTAWAY"]["units"] == 10
     assert body["by_actor"]["deck/pod-1/jmartin"]["movements"] == 1
     assert "seed/opening-balance" in body["by_actor"]
+
+
+class _Caller:
+    """What auth.py leaves on `g` for a verified token with these roles."""
+    def __init__(self, *roles):
+        self.roles = frozenset(roles)
+
+
+@pytest.mark.parametrize("roles, sees_people", [
+    (("operator",), False),
+    (("operator", "supervisor"), False),
+    (("operator", "supervisor", "manager"), True),
+    (("operator", "supervisor", "manager", "admin"), True),
+    (("integration",), False),
+])
+def test_how_much_each_person_did_is_for_managers(client, warehouse, monkeypatch, roles, sees_people):
+    """Everybody gets the totals; the per-person part is absent, and says why."""
+    import auth
+    monkeypatch.setattr(auth, "MODE", "enforce")
+    monkeypatch.setattr(auth, "_bearer", lambda: "a-token")
+    monkeypatch.setattr(auth, "verify", lambda token: _Caller(*roles))
+
+    r = client.get("/reports/throughput")
+    body = r.get_json()
+    assert r.status_code == 200
+    assert body["by_reason"]["PUTAWAY"]["units"] == 10
+    assert ("by_actor" in body) is sees_people
+    assert body.get("by_actor_role") == (None if sees_people else "manager")
+    assert (b"jmartin" in r.data) is sees_people
 
 
 def test_reconciliation_is_balanced_when_the_ledger_is_complete(client, warehouse):

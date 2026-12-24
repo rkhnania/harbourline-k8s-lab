@@ -9,7 +9,8 @@ app = Flask(__name__)
 # the build context of this image is reports/, so it cannot import from api/.
 # tests/test_auth_module.py fails the build the moment the two copies differ,
 # so a fix made in one cannot quietly miss the other. Every report here is a
-# read, so nothing uses @auth.requires: in enforce mode a valid token is enough.
+# read, so in enforce mode a valid token is enough - except for how much each
+# person did, which is for managers (/reports/throughput, auth.allows).
 auth.register(app)
 
 DB_HOST = os.getenv("DB_HOST", "localhost")
@@ -91,7 +92,15 @@ def throughput():
     The actor breakdown is only possible because Deck writes who performed
     each movement into the ledger. Session state dies with the pod; this does
     not.
+
+    HOW MUCH EACH PERSON DID IS FOR MANAGERS (24 Dec 2026). Anyone signed in
+    could read it, which is a staff report nobody decided to publish. Below
+    manager the key is absent and `by_actor_role` says who may see it - absent,
+    not empty: "you may not see this" must never read as "nobody did anything".
+    Who made one particular movement stays in the ledger for everyone; the floor
+    needs that to sort out a mistake.
     """
+    people = auth.allows("manager")
     try:
         with psycopg.connect(CONNINFO) as conn, conn.cursor() as cur:
             cur.execute("SELECT reason, count(*), coalesce(sum(qty), 0) "
@@ -99,6 +108,9 @@ def throughput():
             by_reason = {r[0]: {"movements": r[1], "units": r[2]}
                          for r in cur.fetchall()}
 
+            if not people:
+                return jsonify(host=socket.gethostname(), by_reason=by_reason,
+                               by_actor_role="manager")
             cur.execute("SELECT actor, count(*), coalesce(sum(qty), 0) "
                         "FROM movements GROUP BY actor ORDER BY 3 DESC LIMIT 20;")
             by_actor = {r[0]: {"movements": r[1], "units": r[2]}

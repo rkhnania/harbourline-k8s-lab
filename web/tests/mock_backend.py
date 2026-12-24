@@ -41,6 +41,7 @@ LOCS += _layout_locs()
 ZONE = {l["code"]:l["zone"] for l in LOCS}
 S = {}
 def reset():
+    S["not_manager"] = False
     S["stock"] = {("HL-PAL-0001","A-01-01"):240,("HL-PAL-0001","B-01-01"):36,("HL-CRT-0002","A-01-02"):600,
                   ("HL-CRT-0002","B-01-02"):120,("HL-BAT-0003","WH01-DG-01"):90,("HL-STR-0005","B-02-01"):48}
     S["moves"] = []
@@ -115,6 +116,8 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(s):
         u=urlparse(s.path); p=u.path; q={k:v[0] for k,v in parse_qs(u.query).items()}
         if p=="/__reset": reset(); return s.j({"ok":True})
+        # Insight's answer to somebody below manager: no per-person figures.
+        if p=="/__not_manager": S["not_manager"]=True; return s.j({"ok":True})
         if p=="/__corrupt": add("HL-BAT-0003","WH01-DG-01",7); return s.j({"ok":True})
         # Stock that overfilled a face before the rule existed - booked in the
         # ledger too, so the warehouse stays IN-BALANCE.
@@ -163,6 +166,7 @@ class H(SimpleHTTPRequestHandler):
             for m in S["moves"]:
                 br.setdefault(m["reason"],{"movements":0,"units":0}); br[m["reason"]]["movements"]+=1; br[m["reason"]]["units"]+=m["qty"]
                 ba.setdefault(m["actor"],{"movements":0,"units":0}); ba[m["actor"]]["movements"]+=1; ba[m["actor"]]["units"]+=m["qty"]
+            if S.get("not_manager"): return s.j({"by_reason":br,"by_actor_role":"manager"})
             return s.j({"by_reason":br,"by_actor":dict(sorted(ba.items(),key=lambda x:-x[1]["units"]))})
         if p=="/reports/daily":
             n=int(q.get("days","14")) if q.get("days","14").isdigit() else 0

@@ -54,7 +54,8 @@ views.audit = {
         </section>
         <section class="card panel">
           <div class="card-head"><div><h2>${ic("user")}Throughput by operator</h2><div class="sub">Attribution survives the session that did the work</div></div></div>
-          ${actors.length ? `<div class="bars">${actors.map(([k, v]) => { const a = parseActor(k);
+          ${d.thr.by_actor_role ? emptyState("user", "slate", "For managers", "How much each person moved is shown to managers. The ledger still shows who made each movement.")
+            : actors.length ? `<div class="bars">${actors.map(([k, v]) => { const a = parseActor(k);
             return `<div class="bar-row"><div class="lab">${whoCell(k)}</div>
               <div class="progress ${a.sys ? "bar-info" : ""}"><span style="width:${pct(v.units, maxA)}%"></span></div>
               <div class="val">${fmt(v.units)}<small>units</small></div></div>`; }).join("")}</div>`

@@ -801,6 +801,12 @@ async def main():
         await page.click('[data-reason="PICK"]'); ok(await page.locator("#rows tbody tr").count()==6, "ledger PICK filter -> 6 rows (3 seeded history + 3 from this flow)")
         await page.goto(BASE+"#audit"); await page.wait_for_selector(".verdict.ok"); ok(True,"audit IN-BALANCE after full loop")
         await snap(page, "08-audit-desktop", full_page=True)
+        ok(await page.locator(".two-col .card", has_text="Throughput by operator").locator(".bar-row").count()>=1, "a manager sees how much each person moved")
+        await page.goto(BASE+"__not_manager"); await page.goto(BASE+"#audit"); await page.wait_for_selector(".verdict.ok")
+        people = page.locator(".two-col .card", has_text="Throughput by operator")
+        ok(await people.locator(".bar-row").count()==0 and "For managers" in await people.inner_text(), "below manager the panel says who it is for, not that nobody worked")
+        ok(await page.locator(".two-col .card", has_text="Throughput by movement").locator(".bar-row").count()>=3, "the totals stay visible to everyone")
+        await snap(page, "08b-audit-not-manager", full_page=True)
         # --- server-side refusal surfaced verbatim (dispatch an already-dispatched order through the API path)
         # --- corrupt the ledger: badge must go red
         await page.goto(BASE+"__corrupt"); await page.goto(BASE+"#audit"); await page.wait_for_selector(".verdict.bad")
