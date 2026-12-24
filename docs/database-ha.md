@@ -65,7 +65,9 @@ a CiliumNetworkPolicy, because Cilium does not match the API server by IP.
 
 `db-freeze` first proves that Core and Insight can sign in to the new database
 and write to it. Then it makes the old one read-only and compares every row. If
-anything fails, the push does not happen. During the rollout, lookups work and
+anything fails, the push does not happen. If it says DIFFERENT, somebody worked
+in Plimsoll after the import: `make db-resync` copies everything again, then
+run the first line again. During the rollout, lookups work and
 a stock movement is refused, so nothing can be written to the wrong side.
 
 **Going back.** Until the first movement is recorded on the new database:

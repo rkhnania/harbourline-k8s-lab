@@ -23,7 +23,7 @@ K = kubectl --context $(CTX)
         vm-seal-secrets vm-render floor-demo docs-images check-waves \
         longhorn-s3-key longhorn-backup-volumes longhorn-backup-now longhorn-backup-status \
         restore-drill restore-drill-verify restore-drill-clean prod-audit \
-        ntfy-setup kps-upgrade db-compare db-freeze db-unfreeze db-in-use
+        ntfy-setup kps-upgrade db-compare db-freeze db-resync db-unfreeze db-in-use
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -266,6 +266,9 @@ db-compare: ## VM cluster: is the new two-copy database the same as the live one
 
 db-freeze: ## VM cluster: old database read-only, then compare it with the new one (switchover step 1)
 	@bash scripts/db-freeze.sh freeze
+
+db-resync: ## VM cluster: bring the new database up to date with the frozen old one (if db-freeze says DIFFERENT)
+	@bash scripts/db-resync.sh
 
 db-unfreeze: ## VM cluster: old database accepts writes again (the way back)
 	@bash scripts/db-freeze.sh unfreeze
