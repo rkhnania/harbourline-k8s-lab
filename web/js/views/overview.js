@@ -267,13 +267,14 @@ views.overview = {
      </div>
 
      <aside class="ov-rail" aria-label="What to do next">
-      <section class="card panel suggest" aria-roledescription="carousel" aria-label="Suggestions">
-        <div class="card-head"><div><h2>${ic("sparkle")}Suggestions</h2></div>
+      <section class="card panel suggest" aria-roledescription="carousel" aria-label="${assistant.ready ? "Assistant" : "Suggestions"}">
+        <div class="card-head"><div><h2>${ic("sparkle")}${assistant.ready ? "Assistant" : "Suggestions"}</h2></div>
           ${sugg.length > 1 ? `<span class="sg-pos" aria-live="polite">1 of ${sugg.length}</span>` : ""}</div>
         ${sugg.length ? sugg.map((g, i) => `<div class="sg"${i ? " hidden" : ""}><p>${g.text}</p>
             <div class="sg-foot">${sugg.length > 1 ? `<span class="sg-nav"><button type="button" class="ring-btn" data-sg="-1" aria-label="Previous suggestion">${ic("arrow")}</button><button type="button" class="ring-btn" data-sg="1" aria-label="Next suggestion">${ic("arrow")}</button></span>` : "<span></span>"}${g.btn}</div></div>`).join("")
           : `<div class="sg"><p>${d.suggestions ? "Nothing to suggest. Every face has stock, and nothing is waiting."
               : "Suggestions are not available right now. Insight did not answer; the rest of this page is live."}</p></div>`}
+        ${assistant.entry()}
       </section>
 
       <section class="card panel tasks">

@@ -1,0 +1,62 @@
+# Plimsoll Assist: questions about the warehouse, answered from Plimsoll
+# (assist/, docs/assistant.md). Read only, and optional: with this release
+# absent or down the Portal hides the question box and nothing else changes.
+name: harbourline-assist
+containerName: assist
+replicaCount: 2
+
+image:
+  repository: ghcr.io/rkhnania/harbourline-assist
+  tag: "unbuilt"
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+
+# An answer can be under way when a pod is replaced: longer than
+# graceful_timeout (25 s) in assist/gunicorn.conf.py.
+terminationGracePeriodSeconds: 35
+
+# NOT the shared ConfigMap: it names the warehouse's database, and this service
+# must have no way to reach that. Everything it needs is written out below.
+envFrom: []
+
+env:
+  # Its own database, with a login that owns only that one.
+  - name: DB_HOST
+    value: plimsoll-db-rw
+  - name: DB_NAME
+    value: assist
+  - name: DB_USER
+    value: assist
+  - name: DB_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: plimsoll-assist-db
+        key: password
+  # demo = no AI, no internet, no cost. claude = the real one, and only with a
+  # key. A key alone never starts spending.
+  - name: ASSIST_PROVIDER
+    value: "demo"
+  - name: ANTHROPIC_API_KEY
+    valueFrom:
+      secretKeyRef:
+        name: plimsoll-assist-ai
+        key: api-key
+        optional: true
+  - name: MAX_USD_PER_DAY
+    value: "1.00"
+  - name: MAX_QUESTIONS_PER_PERSON
+    value: "100"
+  - name: PYTHONDONTWRITEBYTECODE
+    value: "1"
+  - name: AUTH_MODE
+    value: "enforce"
+  - name: OIDC_ISSUER
+    value: "http://keycloak.localtest.me/realms/plimsoll"
+  - name: OIDC_JWKS_URL
+    value: "http://keycloak.identity:8080/realms/plimsoll/protocol/openid-connect/certs"
+  - name: OIDC_AUDIENCE
+    value: "plimsoll-api"

@@ -21,6 +21,7 @@ on:
       - 'api/**'
       - 'web/**'
       - 'reports/**'
+      - 'assist/**'
       - 'deck/**'
       - 'k8s/base/sql/**'
       - 'terraform/**'
@@ -35,6 +36,7 @@ on:
       - 'api/**'
       - 'web/**'
       - 'reports/**'
+      - 'assist/**'
       - 'deck/**'
       - 'k8s/base/sql/**'
       - 'terraform/**'
@@ -58,7 +60,7 @@ jobs:
       matrix:
         # web is one static HTML file - it has no units, so it is tested
         # in a browser by test-web below instead.
-        component: [api, reports, deck]
+        component: [api, reports, deck, assist]
 
     # A real Postgres, not a mock. GitHub starts this container alongside the
     # job and maps its port onto the runner's localhost. Same shape as running
@@ -103,11 +105,12 @@ jobs:
           TEST_DB_PASSWORD: postgres
         # Core's code lives in app.py AND the plimsoll package (domain modules,
         # 2 Dec). Only api has that package; asking reports or deck to cover it
-        # would print a "never imported" warning on every run.
+        # would print a "never imported" warning on every run. The Assistant is
+        # several modules side by side, so it is covered as a directory.
         run: >-
           python -m pytest -v
           --junitxml=test-results.xml
-          --cov=app ${{ matrix.component == 'api' && '--cov=plimsoll' || '' }}
+          --cov=${{ matrix.component == 'assist' && '.' || 'app' }} ${{ matrix.component == 'api' && '--cov=plimsoll' || '' }}
           --cov-report=xml --cov-report=term
 
       - name: Upload test results and coverage
@@ -215,6 +218,12 @@ jobs:
           name: test-results-deck
           path: deck
 
+      - name: Download assist coverage
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-results-assist
+          path: assist
+
       # ADVISORY SINCE 2026-11-14, previously blocking.
       #
       # WHY. On 2026-11-14 SonarCloud deprecated Security Hotspots and
@@ -278,7 +287,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [api, web, reports, deck]
+        component: [api, web, reports, deck, assist]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -379,11 +388,11 @@ jobs:
           # values-deck.yaml still asked for :latest - a tag this pipeline has
           # never pushed and GHCR does not have. ImagePullBackOff forever,
           # under a completely green pipeline.
-          for svc in api web reports deck; do
+          for svc in api web reports deck assist; do
             sed -i "s|^  tag: .*|  tag: \"${TAG}\"|" helm/harbourline/values-$svc.yaml
           done
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add helm/harbourline/values-api.yaml helm/harbourline/values-web.yaml helm/harbourline/values-reports.yaml helm/harbourline/values-deck.yaml
-          git commit -m "ci: deploy harbourline api+web+reports+deck:${TAG}" || echo "no manifest change"
+          git add helm/harbourline/values-api.yaml helm/harbourline/values-web.yaml helm/harbourline/values-reports.yaml helm/harbourline/values-deck.yaml helm/harbourline/values-assist.yaml
+          git commit -m "ci: deploy harbourline api+web+reports+deck+assist:${TAG}" || echo "no manifest change"
           git push

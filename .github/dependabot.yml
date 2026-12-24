@@ -19,7 +19,7 @@ updates:
     commit-message: { prefix: "ci" }
 
   - package-ecosystem: pip
-    directories: [/api, /reports, /deck, /web/tests]
+    directories: [/api, /reports, /deck, /assist, /web/tests]
     schedule: { interval: weekly, day: monday, time: "07:00", timezone: Australia/Sydney }
     groups:
       python: { patterns: ["*"] }
@@ -28,7 +28,7 @@ updates:
   # Base images. The Dockerfiles say a digest pin plus Dependabot is the better
   # answer to "apt-get upgrade breaks reproducibility" - this is half of it.
   - package-ecosystem: docker
-    directories: [/api, /reports, /deck, /web]
+    directories: [/api, /reports, /deck, /assist, /web]
     schedule: { interval: weekly, day: monday, time: "07:00", timezone: Australia/Sydney }
     groups:
       images: { patterns: ["*"] }

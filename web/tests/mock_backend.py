@@ -8,6 +8,8 @@ from urllib.parse import urlparse, parse_qs
 import pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "reports"))
 from suggestions import suggest  # noqa: E402 - Insight's own rules
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "assist"))
+import engine, lookups, providers  # noqa: E401,E402 - the Assistant itself, with its demo provider
 
 NOW = datetime.now(timezone.utc)
 ts = lambda mins: format_datetime(NOW - timedelta(minutes=mins), usegmt=True)
@@ -109,6 +111,23 @@ import os, re
 _conf = open(os.path.join(sys.argv[1], "nginx.conf"), encoding="utf-8").read()
 CSP = re.search(r'add_header Content-Security-Policy "([^"]+)"', _conf).group(1).replace("$kc_origin", "http://kc.test")
 
+# The Assistant: the real lookups, checks and answers, reading this mock over
+# HTTP as it reads Core and Insight in the cluster. Only storage is stood in for.
+CHAT = {"off": False, "fail": None, "slow": 0, "asked": [], "talks": {}}
+def assist_ask(b, port):
+    import time
+    from zoneinfo import ZoneInfo
+    CHAT["asked"].append(b)
+    time.sleep(CHAT["slow"])
+    if CHAT["fail"]: return CHAT["fail"]
+    key=b.get("conversation") or f"c{len(CHAT['talks'])+1}"; talk=CHAT["talks"].setdefault(key,[])
+    done=next((t for t in talk if t["id"]==b["id"]),None)
+    if not done:
+        r=lookups.Reader("mock",f"http://127.0.0.1:{port}/api",f"http://127.0.0.1:{port}")
+        a=engine.ask(b["question"],[],providers.DemoProvider(),r,{"operator"} if S["not_manager"] else {"operator","supervisor","manager"},ZoneInfo("Australia/Sydney"))
+        done={"id":b["id"],"question":b["question"],"outcome":a.outcome,"text":CHAT.get("say") or a.text,"tables":a.tables,"sources":a.sources,"read_at":r.now.isoformat(),"follow_ups":[]}; talk.append(done)
+    return {"conversation":key,**done},200
+
 class H(SimpleHTTPRequestHandler):
     def __init__(s,*a,**k): super().__init__(*a,directory=sys.argv[1],**k)
     def end_headers(s):
@@ -118,7 +137,13 @@ class H(SimpleHTTPRequestHandler):
         b=json.dumps(obj).encode(); s.send_response(code); s.send_header("Content-Type","application/json"); s.send_header("Content-Length",str(len(b))); s.end_headers(); s.wfile.write(b)
     def do_GET(s):
         u=urlparse(s.path); p=u.path; q={k:v[0] for k,v in parse_qs(u.query).items()}
-        if p=="/__reset": reset(); return s.j({"ok":True})
+        if p=="/__reset":
+            reset(); CHAT.update(off=False,fail=None,slow=0,asked=[],talks={},say=None); return s.j({"ok":True})
+        if p=="/__assist": CHAT.update({k:json.loads(v) for k,v in q.items()}); return s.j({"asked":CHAT["asked"]})
+        if p.startswith("/assist/") and CHAT["off"]: return s.j(None,502)
+        if p=="/assist/status": return s.j({"available":True,"demo":True,"model":"demo","max_question":500,"prompts":["What is running low?","What is still to pick?","Where is there room?"]})
+        if p=="/assist/conversations": return s.j([{"id":k,"title":t[0]["question"],"updated_at":t[-1]["read_at"]} for k,t in reversed(CHAT["talks"].items())])
+        if p.startswith("/assist/conversations/"): t=CHAT["talks"].get(p.split("/")[3]); return s.j(t) if t else s.j({"error":"no such conversation"},404)
         # Insight's answer to somebody below manager: no per-person figures.
         if p=="/__not_manager": S["not_manager"]=True; return s.j({"ok":True})
         if p=="/__corrupt": add("HL-BAT-0003","WH01-DG-01",7); return s.j({"ok":True})
@@ -195,8 +220,11 @@ class H(SimpleHTTPRequestHandler):
         if p=="/reports/open-orders": return s.j({"open_orders":[],"count":0})
         if p=="/reports/summary": return s.j({"total":3,"by_status":{}})
         return super().do_GET()
+    def do_DELETE(s):
+        k=urlparse(s.path).path.split("/")[-1]; return s.j({"deleted":True}) if CHAT["talks"].pop(k,None) else s.j({"error":"no such conversation"},404)
     def do_POST(s):
         n=int(s.headers.get("Content-Length",0)); b=json.loads(s.rfile.read(n) or b"{}"); p=urlparse(s.path).path; actor=b.get("actor","x")
+        if p=="/assist/ask": return s.j(*assist_ask(b,s.server.server_port))
         if p.endswith("/receive"):
             r=S["receipts"].get(p.split("/")[3]); l=next((x for x in r["lines"] if x["line_no"]==b["line_no"]),None)
             if l["qty_received"]+b["qty"]>l["qty_expected"]: return s.j({"error":"rejected by database constraint","constraint":"no_silent_over_receipt"},409)

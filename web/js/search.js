@@ -39,10 +39,19 @@ const finder = {
     const order = ["Orders", "Receipts", "SKUs", "Locations"];
     this.shown.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || rank(a) - rank(b));
     this.active = Math.min(this.active, Math.max(0, this.shown.length - 1));
-    if (!this.items.length) { list.innerHTML = `<li class="pal-empty">Loading…</li>`; return; }
-    if (!this.shown.length) { list.innerHTML = `<li class="pal-empty">Nothing matches “${esc(q)}”.</li>`; return; }
+    // A question rather than a name goes to the Assistant: offered first when it
+    // reads like one, and when no name matches. Not on every one-word search.
+    const none = !this.shown.length;
+    if (assistant.ready && q && (words.length > 2 || q.endsWith("?") || (none && this.items.length))) {
+      const typed = $("#pal-q").value.trim();
+      this.shown.unshift({ kind: "Assistant", icon: "sparkle", tone: "teal", id: typed, label: "Ask the assistant", meta: "", go: () => assistant.ask(typed) });
+      this.active = Math.min(this.active, this.shown.length - 1);
+    }
+    if (!this.items.length && !this.shown.length) { list.innerHTML = `<li class="pal-empty">Loading…</li>`; return; }
+    const empty = none && this.items.length ? `<li class="pal-empty">Nothing matches “${esc(q)}”.</li>` : "";
+    if (!this.shown.length) { list.innerHTML = empty; return; }
     let last = "";
-    list.innerHTML = this.shown.map((it, i) => {
+    list.innerHTML = empty + this.shown.map((it, i) => {
       const head = it.kind !== last ? `<li class="pal-group" role="presentation">${esc(it.kind)}</li>` : ""; last = it.kind;
       return `${head}<li class="pal-item" role="option" id="pal-${i}" data-i="${i}" aria-selected="${i === this.active}">
         <span class="p-ico t-${it.tone}">${ic(it.icon)}</span>

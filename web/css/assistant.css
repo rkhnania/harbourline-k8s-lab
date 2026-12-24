@@ -1,0 +1,97 @@
+/* Plimsoll Portal - the Assistant (24 Dec 2026)
+   The question box on the Overview and the panel. v3 tokens only. */
+.as-ask{display:flex;align-items:center;gap:10px;height:56px;padding:0 8px 0 20px;border-radius:999px;background:var(--task-bg);border:1px solid var(--glass-line)}
+.as-ask input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--ink);font:500 16px var(--font)}
+.as-ask input::placeholder{color:var(--muted)}
+.as-ask:focus-within{border-color:var(--primary);box-shadow:var(--ring)}
+.as-send{width:40px;height:40px;flex:none;border:0;border-radius:50%;display:grid;place-items:center;background:var(--primary);color:var(--on-primary);cursor:pointer}
+.as-send .ic{width:18px;height:18px;transform:rotate(-90deg)}
+.as-prompts{display:flex;flex-wrap:wrap;gap:8px}
+.as-prompts button{height:38px;padding:0 15px;border-radius:999px;border:1px solid var(--glass-line);background:rgba(255,255,255,.04);color:var(--ink-2);font:500 14.5px var(--font);cursor:pointer}
+.as-prompts button:hover{color:var(--ink);border-color:var(--line-strong)}
+/* the box on the Overview: today's suggestion, then the question */
+.suggest .as-entry{margin:0 18px 20px;padding-top:18px;border-top:1px solid var(--glass-line);display:grid;gap:12px}
+/* the panel */
+.as-panel{position:fixed;z-index:60;top:16px;right:16px;bottom:16px;width:620px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;border-radius:32px;overflow:hidden;
+  background:color-mix(in srgb,#12191e 93%,transparent);border:1px solid rgba(255,255,255,.1);box-shadow:0 40px 90px -20px rgba(0,0,0,.8);backdrop-filter:blur(28px) saturate(1.15);color:var(--ink)}
+.as-head{display:flex;align-items:center;gap:12px;padding:22px 20px 14px 28px}
+.as-head h2{flex:1;margin:0;display:flex;align-items:center;gap:12px;font:500 25px/1.1 var(--font)}
+.as-head h2 .ic{width:22px;height:22px}
+.as-ib{width:44px;height:44px;border-radius:50%;border:1px solid var(--glass-line);background:rgba(255,255,255,.04);color:var(--ink-2);display:grid;place-items:center;cursor:pointer}
+.as-ib .ic{width:20px;height:20px}
+.as-log{overflow:auto;padding:8px 28px 20px;display:flex;flex-direction:column;gap:18px;scrollbar-width:thin}
+.as-q{align-self:flex-end;max-width:84%;padding:12px 18px;border-radius:22px 22px 6px 22px;background:#f4f6f7;color:#0b1013;font:500 16.5px/1.45 var(--font)}
+.as-a{display:grid;gap:12px;font-size:17px;line-height:1.55;color:var(--ink-2)}
+.as-a p{margin:0;max-width:60ch}
+.as-a b,.as-a .mono{color:var(--ink);font-weight:600}
+.as-src{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.as-src .ic{width:15px;height:15px}
+.as-foot{padding:14px 20px 20px;display:grid;gap:12px;border-top:1px solid var(--glass-line)}
+.as-foot .as-prompts{padding:0 4px}
+/* faces table */
+.as-t{width:100%;border-collapse:collapse;font-size:15px}
+.as-t th{text-align:left;font-weight:500;color:var(--muted);font-size:14px;padding:0 0 8px}
+.as-t td{padding:11px 0;border-top:1px solid var(--glass-line);color:var(--ink-2);vertical-align:middle}
+.as-t td:first-child{color:var(--ink);font-weight:600;padding-right:14px}
+.as-t .n{text-align:right;font-variant-numeric:tabular-nums}
+.as-t small{display:block;font-size:13.5px;color:var(--muted);font-weight:400}
+.as-lv{display:flex;align-items:center;gap:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.as-lv i{width:74px;height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;flex:none}
+.as-lv i::before{content:"";display:block;height:100%;width:var(--w);background:var(--c);border-radius:99px}
+@media (min-width:1240px) and (max-width:1899px){.as-panel{width:520px}}
+@media (max-width:1239px){.as-panel{width:min(560px,calc(100vw - 96px - 32px))}}
+@media (max-width:719px){
+  .as-panel{inset:0;width:auto;border-radius:0;border:0;background:#11181d}
+  .as-head{padding:14px 12px 8px 18px}.as-head h2{font-size:22px}
+  .as-log{padding:6px 16px 14px;gap:16px}
+  .as-q{font-size:16px}.as-a{font-size:16px}
+  .as-foot{padding:10px 12px 18px}
+  .as-foot .as-prompts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.as-foot .as-prompts button{flex:none}
+  .suggest .as-entry{margin:0 12px 14px;padding-top:14px}
+  .as-t .hide-s{display:none}
+}
+.as-log>*{flex:none}
+/* the panel is a <dialog>, so undo the browser's own box for one */
+.as-panel{left:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0}
+.as-panel:not([open]){display:none}
+#as-body{display:contents}
+.as-panel::backdrop{background:none}
+.as-ask input::placeholder{text-overflow:ellipsis}.as-ask input:placeholder-shown{text-overflow:ellipsis}
+.as-sure{height:40px;padding:0 16px;flex:none;border-radius:999px;border:1px solid var(--st-over);background:none;color:var(--ink);font:500 15px var(--font);cursor:pointer}
+.as-sure:focus-visible{outline:none;box-shadow:var(--ring)}
+.as-send:disabled{opacity:.45;cursor:default}
+.as-ib:hover{color:var(--ink);border-color:var(--line-strong)}
+.as-ib:focus-visible,.as-prompts button:focus-visible,.as-more:focus-visible,.as-conv button:focus-visible{outline:none;box-shadow:var(--ring)}
+.as-ib[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
+.as-hello{display:grid;gap:16px;font-size:17px;line-height:1.55;color:var(--ink-2)}
+.as-hello p{margin:0;max-width:52ch}
+.as-t .code{overflow-wrap:anywhere}
+.as-t th.n{padding-left:14px}.as-t td.n{padding-left:14px}
+.as-more{justify-self:start;background:none;border:0;padding:4px 2px;border-radius:8px;color:var(--ink);font:500 15px var(--font);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.as-wait{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:16px}
+.as-wait i{width:9px;height:9px;border-radius:50%;background:var(--primary);animation:as-beat 1.1s ease-in-out infinite}
+@keyframes as-beat{50%{opacity:.25}}
+.as-note{margin:0;padding:0 4px;font-size:14px;line-height:1.45;color:var(--muted)}
+/* earlier conversations */
+.as-conv{list-style:none;margin:0;padding:0;display:grid}
+.as-conv li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--glass-line)}
+.as-conv li:first-child{border-top:0}
+.as-conv .open{flex:1;min-width:0;text-align:left;background:none;border:0;border-radius:12px;padding:14px 4px;color:var(--ink);font:500 16px/1.4 var(--font);cursor:pointer}
+.as-conv .open span{display:block;font-size:14px;color:var(--muted);font-weight:400;margin-top:2px}
+.as-conv .as-ib{width:40px;height:40px;flex:none}
+:root[data-theme="light"] .as-panel{background:color-mix(in srgb,#ffffff 96%,transparent);border-color:rgba(18,50,74,.14);box-shadow:0 40px 90px -30px rgba(18,50,74,.45)}
+:root[data-theme="light"] .as-q{background:#12324a;color:#fff}
+:root[data-theme="light"] .as-lv i{background:rgba(18,50,74,.12)}
+:root[data-theme="light"] .as-prompts button,:root[data-theme="light"] .as-ib{background:rgba(18,50,74,.04)}
+@media (max-width:719px){
+  .as-panel{inset:0;width:100%;height:100dvh}
+  .as-foot{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+  .as-head{padding-top:calc(14px + env(safe-area-inset-top,0px))}
+  .as-ask input{font-size:16px} /* smaller, and an iPhone zooms the page on focus */
+  :root[data-theme="light"] .as-panel{background:#fff}
+}
+@media (prefers-reduced-motion:reduce){.as-wait i{animation:none}}
+.as-t th{white-space:nowrap}
+/* the panel has its own question box; under it the floating bar is only cut off */
+@media (max-width:1899px){body:has(#assistant[open]) .find-bar{display:none}}
+@media (max-width:719px){.as-lv i{width:52px}}

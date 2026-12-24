@@ -389,10 +389,11 @@ billing
 ```
 Makefile                 operator verbs: make status, make smoke, make test-web, make render
 api/ web/ reports/ deck/ four services, each with a Dockerfile
+assist/                  the Assistant: read-only answers from Plimsoll's own records (test mode, not deployed yet)
 web/tests/               Portal UI checks: Playwright + a mock Core and Insight
 web/floor/               Plimsoll Floor: the installable operator app for phones and handhelds
 cloudflare/floor-demo/   the Floor app as a public demo on Cloudflare Workers (Core stand-in)
-helm/harbourline/        one chart, four values files + values-vm.yaml
+helm/harbourline/        one chart, a values file per service + values-vm.yaml
 k8s/base/                Kustomize: db, config, ingress, NetworkPolicies
 k8s/argocd/              Argo CD Applications (app-of-apps)
 k8s/platform/            kind cluster Ingresses (Grafana, Argo CD)
@@ -453,6 +454,7 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 | [`identity.md`](docs/identity.md) | Keycloak sign-in for people and machines, observe vs enforce, the way back |
 | [`database-migrations.md`](docs/database-migrations.md) | numbered schema migrations: how they apply, how to add one |
 | [`database-ha.md`](docs/database-ha.md) | the move to a primary and a standby database: design, stages, status |
+| [`assistant.md`](docs/assistant.md) | the Assistant: how a question is answered, what stops it doing harm, what leaves the building |
 | [`wms-architecture.md`](docs/wms-architecture.md) | the tier-3 WMS, and what translates to Kubernetes and what does not |
 | [`architecture.md`](docs/architecture.md) | runtime topology, security boundaries, delivery pipeline |
 | [`security-decisions.md`](docs/security-decisions.md) | every hardening decision, and the exceptions **with review dates** |

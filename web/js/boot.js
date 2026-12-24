@@ -25,6 +25,7 @@ window.addEventListener("hashchange", () => { window.scrollTo(0, 0); route().the
   renderOperator();
   route();
   refreshMeta();
+  assistant.start();
 });
 setInterval(() => { if (!document.hidden) refreshMeta(); }, 20000);
 setInterval(stamp, 5000);

@@ -1,0 +1,72 @@
+# The Assistant
+
+Questions about the warehouse, asked in plain words and answered from Plimsoll's
+own records. Service: `assist/` ("Plimsoll Assist"). Screen: the box on the
+Overview, the search bar, and the panel (`web/js/assistant.js`).
+
+**Phase 1 is read only.** It answers. It cannot move, receive, pick, dispatch or
+adjust anything. Proposing a move for a supervisor to approve is Phase 3.
+
+## How a question is answered
+
+1. The Portal sends the question with the person's own sign-in.
+2. The AI chooses from a fixed list of lookups (`assist/lookups.py`). There is no
+   free query and no lookup that writes.
+3. Each lookup calls Core or Insight **as that person**, and does the counting in
+   code. The AI gets finished figures.
+4. The AI writes one or two sentences.
+5. `assist/grounding.py` checks that every number and every code in them came from
+   a lookup. If not, the answer goes back once. If it is still wrong it is
+   withheld and only Plimsoll's own table is shown.
+6. The Portal shows the answer, the table, and where the figures came from and when.
+
+## What stops it doing harm
+
+| Risk | What prevents it |
+| --- | --- |
+| It changes stock | It only sends GET. Its database login has no rights in the warehouse database |
+| It shows someone too much | It uses their token, so Core and Insight apply their own rules. Lookups above a role are not offered, and are refused again when run |
+| It invents a figure | The check in step 5, plus the table beside the answer |
+| Text in the data gives it orders | The worst it can do is ask for another read-only lookup |
+| An answer carries markup | The Portal shows it as text |
+| It costs too much | A limit per day and per person, counted before the question is asked. Deleting a conversation gives nothing back |
+| It is down | The box disappears and the rest of Plimsoll is unchanged |
+
+**What it cannot catch:** a true figure in a wrong sentence. That is what the
+table and the question test are for.
+
+## What leaves the building
+
+In test mode (`ASSIST_PROVIDER: demo`), nothing.
+
+With the real AI: the question, and the facts looked up for it. Those hold item
+codes, descriptions, locations, quantities, order numbers and **customer names**.
+Staff names are swapped for "Person 1", "Person 2" before sending and put back
+before the answer is shown, unless someone types a name in their question.
+
+## Settings (`helm/harbourline/values-assist.yaml`)
+
+| Setting | Now | Meaning |
+| --- | --- | --- |
+| `ASSIST_PROVIDER` | `demo` | `demo`: no AI, no internet, no cost. `claude`: the real one. A key alone does not switch it on |
+| `MAX_USD_PER_DAY` | `1.00` | For everyone together, Sydney days. One question that starts under the limit may finish over it |
+| `MAX_QUESTIONS_PER_PERSON` | `100` | Per day |
+
+The dollar figure is worked out from the tokens used and the prices in
+`assist/app.py` (Claude Sonnet 5.6, 24 Dec 2026). Set a spending limit in the
+Claude Console as well: that one does not depend on our arithmetic.
+
+## What is kept
+
+Every question: who, when, role, which lookups with which arguments, the answer,
+tokens and cost. In the `assist` database. A person sees and deletes only their own.
+**Not yet:** a screen for managers to read this, and automatic clean-up of old ones.
+
+## Tested
+
+- 325 figures from the lookups compared with separately written SQL on a
+  464-location warehouse, through the real Core and Insight: 0 different.
+- The warehouse was identical before and after 15 questions from three roles.
+- 9 safety rules broken on purpose, one at a time: the tests caught all 9.
+- nginx starts and serves the Portal when the Assistant does not exist, and finds
+  it without a restart when it does.

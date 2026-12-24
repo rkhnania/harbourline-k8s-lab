@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="css/docs.css">
 <link rel="stylesheet" href="css/ledger.css">
 <link rel="stylesheet" href="css/landing.css">
+<link rel="stylesheet" href="css/assistant.css">
 <script src="js/theme.js"></script>
 </head>
 <body>
@@ -208,6 +209,10 @@
   </div>
 </div>
 
+<!-- The Assistant's panel (js/assistant.js). Not modal on a desktop: the page
+     behind it stays in use while an answer is read. -->
+<dialog id="assistant" class="as-panel" aria-label="Assistant"><div id="as-body"></div><p id="as-live" class="sr-only" aria-live="polite"></p></dialog>
+
 <div id="toasts" aria-live="polite" aria-relevant="additions"></div>
 <dialog id="modal" aria-labelledby="modal-title"></dialog>
 
@@ -233,6 +238,7 @@
 <script defer src="js/ledger-tools.js"></script>
 <script defer src="js/sku-panel.js"></script>
 <script defer src="js/search.js"></script>
+<script defer src="js/assistant.js"></script>
 <script defer src="js/shell.js"></script>
 <script defer src="js/actions.js"></script>
 <script defer src="js/events.js"></script>

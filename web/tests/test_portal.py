@@ -40,6 +40,78 @@ async def watch(page,tag,allow=()):
 async def overflow(page): return await page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
 
 
+# ------------------------------------------------- the Assistant (24 Dec): optional, read-only, same figures
+async def assistant_suite(b, p):
+    from urllib.parse import quote
+    import json as js
+    say = lambda **k: "__assist?" + "&".join(f"{n}={quote(js.dumps(v))}" for n, v in k.items())
+    async def fresh(tag, allow=(), url="#overview", ready=True, **opts):
+        ctx = await b.new_context(**{"viewport": {"width": 1440, "height": 900}, **opts})   # NOT bypass_csp: the real policy
+        page = await ctx.new_page(); await watch(page, tag, allow)
+        await page.goto(BASE + url); await page.wait_for_selector(".as-entry" if ready else ".suggest .sg"); return ctx, page
+    text = lambda page, sel: page.locator(sel).last.inner_text()
+    async def reset(page): await page.goto(BASE + "__reset"); await page.goto(BASE + "__realistic")
+
+    ctx, page = await fresh("assistant"); await reset(page); await page.goto(BASE + "#overview"); await page.wait_for_selector(".as-entry")
+    ok(await page.locator(".suggest .sg").count() > 1 and "Assistant" in await page.inner_text(".suggest h2"), "assistant: the question box joins the suggestions, it does not replace them")
+    await page.fill(".as-entry input", "half a ques"); await page.evaluate("renderView({ quiet: true })"); await page.wait_for_timeout(400)
+    ok(await page.input_value(".as-entry input") == "half a ques", "assistant: a refresh keeps what someone is typing")
+    await page.click(".as-entry [data-as-q='What is running low?']"); await page.wait_for_selector("#assistant .as-src")
+    rows = [" ".join(x.split()) for x in await page.locator("#assistant .as-t tbody tr").all_inner_texts()]
+    ok("3 of 5 pick faces" in await text(page, ".as-a p") and rows[0].endswith("0 of 200 600") and rows[1] == "B-01-01 HL-PAL-0001 36 of 200 240", f"assistant: figures are the warehouse's own ({rows[1]})")
+    ok((await text(page, ".as-src")).startswith("From stock and locations, read at "), "assistant: says where the figures came from, and when")
+    ok(await page.evaluate("document.activeElement.closest('.as-foot') !== null"), "assistant: the cursor waits in the follow-up box")
+    ok(await page.locator(".find-bar").is_hidden() and await overflow(page) <= 0, "assistant: the panel covers no half of the search bar")
+    await page.keyboard.type("Which orders are late?"); await page.keyboard.press("Enter"); await page.locator("#assistant .as-src").nth(1).wait_for()
+    asked = (await (await ctx.request.get(BASE + "__assist")).json())["asked"]
+    ok(asked[1]["conversation"] == "c1" and asked[0]["id"] != asked[1]["id"], "assistant: a follow-up belongs to the same conversation")
+    ok("no due date" in await text(page, ".as-a p"), "assistant: what is not recorded is said, not guessed")
+
+    # What an answer contains is text, whatever it looks like.
+    await page.goto(BASE + say(say="<img src=x onerror=alert(1)> **HL-CRT-0002** <a href=//evil>go</a>")); await page.goto(BASE + "#overview"); await page.wait_for_selector(".as-entry")
+    await page.fill(".as-entry input", "What is running low?"); await page.keyboard.press("Enter"); await page.wait_for_selector("#assistant .as-src")
+    ok(await page.locator("#assistant .as-a img, #assistant .as-a a").count() == 0 and "<img" in await text(page, ".as-a p"), "assistant: markup in an answer is shown as text, never run")
+
+    # Earlier conversations: reopened, and deleted only on the second click.
+    await page.click("[data-as-do=past]"); await page.wait_for_selector(".as-conv li"); n = await page.locator(".as-conv li").count()
+    await page.locator("[data-as-forget]").first.click(); ok(await page.locator(".as-conv li").count() == n == 2, "assistant: deleting a conversation asks first")
+    await page.click(".as-sure"); await page.locator(".as-conv li").nth(1).wait_for(state="detached")
+    await page.click(".as-conv .open"); await page.wait_for_selector(".as-q"); ok(await page.locator(".as-q").count() == 2, "assistant: an earlier conversation opens whole")
+    await page.keyboard.press("Escape"); ok(await page.locator("#assistant").is_hidden(), "assistant: Escape closes the panel")
+
+    # The search bar: questions go to the Assistant, names still find things.
+    await page.keyboard.press("Control+k"); await page.locator(".pal-item").first.wait_for(); await page.fill("#pal-q", "HL-CRT"); ok("HL-CRT-0002" in await page.locator(".pal-item").first.inner_text(), "assistant: a code in the search bar still finds the item first")
+    await page.fill("#pal-q", "Where is there room?"); ok("Ask the assistant" in await page.locator(".pal-item").first.inner_text(), "assistant: a question in the search bar offers the assistant first")
+    await page.goto(BASE + say(say=None)); await page.goto(BASE + "#overview"); await page.wait_for_selector(".as-entry"); await page.keyboard.press("Control+k"); await page.fill("#pal-q", "Where is there room?"); await page.keyboard.press("Enter")
+    await page.wait_for_selector("#assistant .as-src"); ok("Bulk storage" in await page.inner_text("#assistant .as-t"), "assistant: and Enter asks it")
+    await ctx.close()
+
+    # It fails: one sentence, the rest of the page untouched, and a retry.
+    ctx, page = await fresh("assistant-fail", allow=("status of 503", "status of 502", "ERR_FAILED"))
+    await page.goto(BASE + say(fail=[{"error": "The assistant is not available right now. The rest of Plimsoll works as usual."}, 503])); await page.goto(BASE + "#overview"); await page.wait_for_selector(".as-entry")
+    await page.click(".as-entry [data-as-q]"); await page.wait_for_selector("[data-as-again]"); ok("not available right now" in await text(page, ".as-a p") and await page.locator(".kpi").count() == 4, "assistant: a failure is one sentence, and the page still works")
+    await ctx.request.get(BASE + say(fail=None, asked=[]))
+    await page.route("**/assist/ask", lambda r: r.abort()); await page.click("[data-as-again]"); await page.wait_for_selector("[data-as-again]")
+    first = await page.evaluate("assistant.turns[0].id"); await page.unroute("**/assist/ask"); await page.click("[data-as-again]"); await page.wait_for_selector("#assistant .as-src")
+    asked = (await (await ctx.request.get(BASE + "__assist")).json())["asked"]; ok([a["id"] for a in asked] == [first], "assistant: a retry after a lost connection is the same question, so it is paid for once")
+    await page.goto(BASE + say(off=True)); await ctx.close()
+    ctx, page = await fresh("assistant-off", allow=("status of 502",), ready=False); await page.wait_for_timeout(300)
+    ok("Suggestions" in await page.inner_text(".suggest h2") and await page.locator(".as-entry").count() == 0 and "Find a SKU, location" in await page.inner_text(".find-bar"), "assistant: without the service, every page is as it was before it")
+    await page.keyboard.press("Control+k"); await page.locator(".pal-item").first.wait_for(); await page.fill("#pal-q", "where is the carton"); ok(await page.locator(".pal-item").count() == 0, "assistant: and the search bar offers no assistant")
+    await page.goto(BASE + "__reset"); await ctx.close()
+
+    # iPhone and iPad.
+    for tag, device in (("phone", p.devices["iPhone 13"]), ("ipad", p.devices["iPad Pro 11"])):
+        ctx, page = await fresh(f"assistant-{tag}", **device); await reset(page); await page.goto(BASE + "#overview"); await page.wait_for_selector(".as-entry")
+        await page.locator(".as-entry [data-as-q='What is running low?']").tap(); await page.wait_for_selector("#assistant .as-src"); await page.wait_for_timeout(200)
+        box = await page.locator("#assistant").bounding_box(); vw = page.viewport_size["width"]
+        ok(await overflow(page) <= 0 and (box["width"] == vw if tag == "phone" else box["width"] < vw), f"assistant {tag}: fits ({box['width']:.0f} of {vw}px)")
+        small = await page.evaluate("[...document.querySelectorAll('#assistant button')].filter(e=>e.getBoundingClientRect().height<36&&!e.matches('.as-more')).length"); ok(small == 0, f"assistant {tag}: buttons are big enough to tap")
+        ok(await page.evaluate("document.activeElement.tagName") != "INPUT", f"assistant {tag}: the keyboard does not cover the answer")
+        await snap(page, f"assistant-{tag}"); await page.locator("[data-as-do=close]").tap(); ok(await page.locator("#assistant").is_hidden(), f"assistant {tag}: closes")
+        await ctx.close()
+
+
 # ------------------------------------------------- UI uplift (5 Dec): trends, pick faces, search
 async def uplift_suite(b):
     ctx = await b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900})
@@ -859,6 +931,7 @@ async def main():
         await floor_suite(b, p)
         await layout_suite(b)
         await stock_views_suite(b)
+        await assistant_suite(b, p)
         await b.close()
     print("\n".join(log)); print("\n".join(problems) if problems else "\nNO PROBLEMS")
     print(f"\n{len(log)} passed, {len(problems)} failed")
