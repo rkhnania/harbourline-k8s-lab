@@ -20,7 +20,8 @@ if [ "${ready:-0}" -lt 1 ]; then
 fi
 pod=$($K get pods -l app=harbourline-assist --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
 echo "The Assistant ($ready ready), from inside $pod:"
-$K exec -i "$pod" -- python - <<'PY'
+failed=0
+$K exec -i "$pod" -- python - <<'PY' || failed=1
 import os, socket, sys, urllib.error, urllib.request
 import psycopg
 e, bad = os.environ.get, 0
@@ -61,8 +62,13 @@ check("Core still wants a sign-in from it", saw == 401, saw)
 saw = status(e("OIDC_JWKS_URL"))
 check("reaches Keycloak's signing keys", saw == 200, saw)
 mode = e("ASSIST_PROVIDER", "demo")
+# IPv4 only. The pods have no IPv6, and create_connection reports the LAST address
+# it tried: "no IPv6 route" hid whether the policy dropped the IPv4 one (24 Dec).
 try:
-    socket.create_connection(("api.anthropic.com", 443), timeout=5).close()
+    address = socket.getaddrinfo("api.anthropic.com", 443, socket.AF_INET, socket.SOCK_STREAM)[0][4]
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(5)
+        s.connect(address)
     saw = "open"
 except TimeoutError:
     saw = "blocked"
@@ -76,5 +82,5 @@ PY
 # on, and without a sign-in the Assistant says 401. 502 = nginx cannot reach it.
 code=$($K exec deploy/harbourline-web -- sh -c 'wget -S -O /dev/null http://127.0.0.1:8080/assist/status 2>&1' | grep -oE 'HTTP/1\.[01] [0-9]{3}' | tail -1 | cut -d' ' -f2 || true)
 if [ "$code" = "401" ]; then echo "  ok    the Portal reaches it, and it wants a sign-in  401"
-else echo "  FAIL  the Portal reaches it (expected 401)          ${code:-no answer}"; exit 1; fi
-echo "ALL GOOD"
+else echo "  FAIL  the Portal reaches it (expected 401)          ${code:-no answer}"; failed=1; fi
+[ "$failed" = 0 ] && echo "ALL GOOD" || { echo "SOMETHING FAILED - see the FAIL lines above"; exit 1; }
