@@ -1,7 +1,9 @@
 from flask import Flask, jsonify
 import os, socket, psycopg
+from psycopg.rows import dict_row
 
 import auth
+from suggestions import suggest
 
 app = Flask(__name__)
 
@@ -247,6 +249,41 @@ def daily():
                 for r in cur.fetchall()
             ]
         return jsonify(host=socket.gethostname(), tz=WAREHOUSE_TZ, sku=sku, days=rows)
+    except Exception as e:
+        return jsonify(error=str(e)), 500
+
+
+@app.route("/reports/suggestions")
+def suggestions():
+    """What to do next, from the rules in suggestions.py (no AI).
+
+    All five reads are one snapshot: a pick between two of them must not make
+    the list suggest refilling a face from stock that has just left.
+    """
+    try:
+        with psycopg.connect(CONNINFO, row_factory=dict_row) as conn:
+            conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+            conn.read_only = True
+            with conn.cursor() as cur:
+                def rows(sql):
+                    return cur.execute(sql).fetchall()
+                # The same rows in the same order as Core's /stock, /skus,
+                # /locations, /orders and /receipts.
+                found = suggest(
+                    stock=rows("SELECT s.sku, s.location, l.zone, s.qty FROM stock s "
+                               "JOIN locations l ON l.code = s.location ORDER BY s.sku, s.location"),
+                    skus=rows("SELECT s.sku, s.hazard_class, u.dg_class FROM skus s "
+                              "LEFT JOIN un_numbers u ON u.un = s.hazard_class ORDER BY s.sku"),
+                    locations=rows("SELECT code, zone, capacity, dg_class FROM locations ORDER BY code"),
+                    orders=rows("SELECT o.id, o.customer, o.status, "
+                                "coalesce(sum(ol.qty), 0)::int AS ordered, coalesce(sum(ol.qty_picked), 0)::int AS picked "
+                                "FROM orders o LEFT JOIN order_lines ol ON ol.order_id = o.id "
+                                "GROUP BY o.id, o.customer, o.status, o.created_at ORDER BY o.created_at DESC, o.id"),
+                    receipts=rows("SELECT r.id, r.carrier, "
+                                  "coalesce(sum(rl.qty_expected), 0)::int AS expected, coalesce(sum(rl.qty_received), 0)::int AS received "
+                                  "FROM receipts r LEFT JOIN receipt_lines rl ON rl.receipt_id = r.id "
+                                  "GROUP BY r.id, r.carrier ORDER BY r.id"))
+        return jsonify(host=socket.gethostname(), suggestions=found)
     except Exception as e:
         return jsonify(error=str(e)), 500
 

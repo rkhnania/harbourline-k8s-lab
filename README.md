@@ -188,7 +188,7 @@ won't. [How it works](docs/floor-app.md) ·
 **[try it on an iPhone](docs/floor-iphone-guide.md)** ·
 [public demo](https://plimsoll-floor.harbourline-lab.workers.dev)
 
-**Tested in a browser on every push**: 244 checks in headless Chromium against a
+**Tested in a browser on every push**: 245 checks in headless Chromium against a
 stand-in for Core and Insight that mirrors their refusal bodies and date format
 — navigation, every warehouse verb, validation, the audit turning
 OUT-OF-BALANCE, dark mode, and no horizontal scrolling on any view at tablet or
@@ -437,7 +437,7 @@ verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 `POST /orders/<id>/pick` · `POST /orders/<id>/dispatch`; plus `/health`,
 `/config` (non-sensitive effective configuration) and `/dbcheck`.
 
-**Insight** (`/reports/`): `reconciliation` · `stock` · `throughput` · `daily` ·
+**Insight** (`/reports/`): `reconciliation` · `stock` · `throughput` · `daily` · `suggestions` ·
 `open-orders` · `summary` · `carriers`.
 
 **Tests:** `make test-api` · `make test-reports` · `make test-deck` ·

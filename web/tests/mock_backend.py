@@ -5,6 +5,9 @@ from datetime import datetime, timezone, timedelta
 from email.utils import format_datetime, parsedate_to_datetime
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
+import pathlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "reports"))
+from suggestions import suggest  # noqa: E402 - Insight's own rules
 
 NOW = datetime.now(timezone.utc)
 ts = lambda mins: format_datetime(NOW - timedelta(minutes=mins), usegmt=True)
@@ -168,6 +171,11 @@ class H(SimpleHTTPRequestHandler):
                 ba.setdefault(m["actor"],{"movements":0,"units":0}); ba[m["actor"]]["movements"]+=1; ba[m["actor"]]["units"]+=m["qty"]
             if S.get("not_manager"): return s.j({"by_reason":br,"by_actor_role":"manager"})
             return s.j({"by_reason":br,"by_actor":dict(sorted(ba.items(),key=lambda x:-x[1]["units"]))})
+        # Insight's real rules, not a copy of them (reports/suggestions.py).
+        if p=="/reports/suggestions":
+            return s.j({"suggestions":suggest(stock=stock_lines(None,None)["lines"],skus=SKUS,locations=LOCS,
+                orders=[{"id":o["id"],"customer":o["customer"],"status":o["status"],"ordered":sum(l["qty"] for l in o["lines"]),"picked":sum(l["qty_picked"] for l in o["lines"])} for o in S["orders"].values()],
+                receipts=[{"id":r["id"],"carrier":r["carrier"],"expected":sum(l["qty_expected"] for l in r["lines"]),"received":sum(l["qty_received"] for l in r["lines"])} for r in S["receipts"].values()])})
         if p=="/reports/daily":
             n=int(q.get("days","14")) if q.get("days","14").isdigit() else 0
             if not 1<=n<=90: return s.j({"error":"days must be a whole number from 1 to 90"},400)

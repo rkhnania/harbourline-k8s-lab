@@ -5,6 +5,27 @@
 
 // Drawings (drums, containers) and pctText live in js/art.js, shared with Floor.
 
+// One suggestion from /reports/suggestions, as a sentence and the button that
+// does it. A kind this page does not know is left out, not shown broken.
+const SUGGESTION = {
+  dangerous_goods: s => ({
+    text: `<b>Dangerous goods in the wrong bay.</b> Move ${fmt(s.qty)} × <span class="mono">${esc(s.sku)}</span> from <b class="mono">${esc(s.from)}</b> to <b class="mono">${esc(s.to)}</b>.`,
+    btn: `<button type="button" class="sg-go" data-action="move" data-sku="${esc(s.sku)}" data-loc="${esc(s.from)}" data-qty="${s.qty}" data-to="${esc(s.to)}"><span class="ring">${ic("arrow")}</span>Move to ${esc(s.to)}</button>` }),
+  refill: s => ({
+    text: `<b class="mono">${esc(s.to)}</b> is ${s.held ? `at ${pctText((s.held / s.capacity) * 100)}` : "empty"}. Refill ${fmt(s.qty)} × <span class="mono">${esc(s.sku)}</span> from <b class="mono">${esc(s.from)}</b>.`,
+    btn: `<button type="button" class="sg-go" data-action="move" data-sku="${esc(s.sku)}" data-loc="${esc(s.from)}" data-qty="${s.available}" data-default="${s.qty}" data-to="${esc(s.to)}"><span class="ring">${ic("arrow")}</span>Replenish ${esc(s.to)}</button>` }),
+  dispatch: s => ({
+    text: `<b class="mono">${esc(s.order)}</b> for ${esc(s.customer)} is fully picked and waiting in despatch.`,
+    btn: `<a class="sg-go" href="#outbound"><span class="ring">${ic("arrow")}</span>Dispatch ${esc(s.order)}</a>` }),
+  pick: s => ({
+    text: `<b class="mono">${esc(s.order)}</b> for ${esc(s.customer)} has ${plural(s.qty, "unit")} to pick.`,
+    btn: `<a class="sg-go" href="#outbound"><span class="ring">${ic("arrow")}</span>Pick ${esc(s.order)}</a>` }),
+  receive: s => ({
+    text: `<b class="mono">${esc(s.receipt)}</b> from ${esc(s.carrier)} is due: ${plural(s.qty, "unit")} to receive.`,
+    btn: `<a class="sg-go" href="#inbound"><span class="ring">${ic("arrow")}</span>Receive ${esc(s.receipt)}</a>` }),
+};
+const suggestionView = s => Object.hasOwn(SUGGESTION, s.kind) ? SUGGESTION[s.kind](s) : null;
+
 // --------------------------------------------------------------- overview
 views.overview = {
   title: "Overview", sub: "Live position of the warehouse",
@@ -15,7 +36,9 @@ views.overview = {
     // Trends are an addition, not a dependency: if Insight's daily report is
     // unavailable the Overview still loads, just without its charts.
     const daily = await get("/reports/daily?days=30").then(r => r.days, () => null);
-    return { stock, orders, receipts, moves, rec, locs, daily, skus: await skuMap() };
+    // The same for what to do next: null means Insight did not answer.
+    const suggestions = await get("/reports/suggestions").then(r => r.suggestions, () => null);
+    return { stock, orders, receipts, moves, rec, locs, daily, suggestions, skus: await skuMap() };
   },
   paint(d) {
     const open = d.orders.filter(o => o.status !== "DISPATCHED");
@@ -151,26 +174,10 @@ views.overview = {
       </div>`;
     }).join("");
 
-    // What to do next, one at a time - the queue's actionable items as
-    // sentences with the button that does them.
-    const sugg = [];
-    misplaced.filter(m => m.to).forEach(m => sugg.push({
-      text: `<b>Dangerous goods in the wrong bay.</b> Move ${fmt(m.qty)} × <span class="mono">${esc(m.sku)}</span> from <b class="mono">${esc(m.location)}</b> to <b class="mono">${esc(m.to)}</b>.`,
-      btn: `<button type="button" class="sg-go" data-action="move" data-sku="${esc(m.sku)}" data-loc="${esc(m.location)}" data-qty="${m.qty}" data-to="${esc(m.to)}"><span class="ring">${ic("arrow")}</span>Move to ${esc(m.to)}</button>` }));
-    faces.filter(f => f.src && !f.mixed && f.raw <= 100 && f.p <= 25).forEach(f => {
-      const room = f.cap - f.qty, n = Math.min(room, f.src.qty);
-      sugg.push({ text: `<b class="mono">${esc(f.code)}</b> is ${f.qty ? `at ${pctText(f.raw)}` : "empty"}. Refill ${fmt(n)} × <span class="mono">${esc(f.sku)}</span> from <b class="mono">${esc(f.src.location)}</b>.`,
-        btn: `<button type="button" class="sg-go" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.src.location)}" data-qty="${f.src.qty}" data-default="${n}" data-to="${esc(f.code)}"><span class="ring">${ic("arrow")}</span>Replenish ${esc(f.code)}</button>` });
-    });
-    d.orders.filter(o => o.status === "PICKED").forEach(o => sugg.push({
-      text: `<b class="mono">${esc(o.id)}</b> for ${esc(o.customer)} is fully picked and waiting in despatch.`,
-      btn: `<a class="sg-go" href="#outbound"><span class="ring">${ic("arrow")}</span>Dispatch ${esc(o.id)}</a>` }));
-    open.filter(o => o.status !== "PICKED").slice(0, 2).forEach(o => sugg.push({
-      text: `<b class="mono">${esc(o.id)}</b> for ${esc(o.customer)} has ${plural(o.ordered - o.picked, "unit")} to pick.`,
-      btn: `<a class="sg-go" href="#outbound"><span class="ring">${ic("arrow")}</span>Pick ${esc(o.id)}</a>` }));
-    due.slice(0, 2).forEach(r => sugg.push({
-      text: `<b class="mono">${esc(r.id)}</b> from ${esc(r.carrier)} is due: ${plural(r.expected - r.received, "unit")} to receive.`,
-      btn: `<a class="sg-go" href="#inbound"><span class="ring">${ic("arrow")}</span>Receive ${esc(r.id)}</a>` }));
+    // What to do next, one at a time. The rules are Insight's
+    // (reports/suggestions.py), the same list the Assistant reads; this page
+    // only puts them into words.
+    const sugg = (d.suggestions || []).map(suggestionView).filter(Boolean);
 
     // The work queue, grouped for the tabs.
     const group = q => q.tone === "bad" ? "urgent" : q.tone === "info" ? "in" : q.tone === "violet" ? "stock" : "out";
@@ -265,7 +272,8 @@ views.overview = {
           ${sugg.length > 1 ? `<span class="sg-pos" aria-live="polite">1 of ${sugg.length}</span>` : ""}</div>
         ${sugg.length ? sugg.map((g, i) => `<div class="sg"${i ? " hidden" : ""}><p>${g.text}</p>
             <div class="sg-foot">${sugg.length > 1 ? `<span class="sg-nav"><button type="button" class="ring-btn" data-sg="-1" aria-label="Previous suggestion">${ic("arrow")}</button><button type="button" class="ring-btn" data-sg="1" aria-label="Next suggestion">${ic("arrow")}</button></span>` : "<span></span>"}${g.btn}</div></div>`).join("")
-          : `<div class="sg"><p>Nothing to suggest. Every face has stock, and nothing is waiting.</p></div>`}
+          : `<div class="sg"><p>${d.suggestions ? "Nothing to suggest. Every face has stock, and nothing is waiting."
+              : "Suggestions are not available right now. Insight did not answer; the rest of this page is live."}</p></div>`}
       </section>
 
       <section class="card panel tasks">

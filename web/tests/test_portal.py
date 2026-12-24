@@ -114,6 +114,11 @@ async def uplift_suite(b):
     await page.wait_for_timeout(500)
     ok("Trend unavailable" in await page.inner_text("#view") and await page.locator(".low li").count() == 3,
        "trend: Overview still loads when the daily report fails")
+    # ... and its suggestions down: said in the box, not "nothing to suggest".
+    await page.route("**/reports/suggestions", lambda r: r.fulfill(status=500, json={"error": "boom"}))
+    await page.reload(); await page.wait_for_selector(".suggest .sg")
+    ok("not available" in await page.locator(".suggest").inner_text() and await page.locator(".low li").count() == 3,
+       "suggestions: the box says they are unavailable, and the rest of the Overview is there")
     await ctx.close()
 
     # Phone: search is an icon, the chart fits, nothing scrolls sideways.
