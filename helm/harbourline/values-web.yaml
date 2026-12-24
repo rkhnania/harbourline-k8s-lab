@@ -4,7 +4,7 @@ replicaCount: 2
 
 image:
   repository: ghcr.io/rkhnania/harbourline-web
-  tag: "8f9d74f"
+  tag: "8d4fe7f"
 
 podSecurityContext:
   runAsUser: 101
