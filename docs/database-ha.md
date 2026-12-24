@@ -1,8 +1,7 @@
 # Database high availability (VM cluster)
 
-Status, 24 Dec 2026: stages 1 to 3 done, next is the switchover. The new database
-(`k8s/vm-apps/plimsoll-db/`) runs beside the old one and matches it row for
-row. Plimsoll still runs on its single Postgres (`harbourline-db`).
+Status, 24 Dec 2026: stages 1 to 4. Plimsoll runs on `plimsoll-db`; the old
+single Postgres (`harbourline-db`) is kept, read-only, as the way back.
 
 ## Why
 
@@ -61,10 +60,21 @@ a CiliumNetworkPolicy, because Cilium does not match the API server by IP.
 
 ## The switchover
 
-Already in place, changing nothing by themselves: the network rules that let
-Core, Insight and the migrations job reach the new database, and
-`helm/harbourline/values-vm-db.yaml`, which points Core and Insight at it once
-their Applications list it.
+    make db-freeze && git push        # the push that adds values-vm-db.yaml
+    make db-in-use                    # every Core and Insight pod: plimsoll-db-rw
+
+`db-freeze` first proves that Core and Insight can sign in to the new database
+and write to it. Then it makes the old one read-only and compares every row. If
+anything fails, the push does not happen. During the rollout, lookups work and
+a stock movement is refused, so nothing can be written to the wrong side.
+
+**Going back.** Until the first movement is recorded on the new database:
+remove `values-vm-db.yaml` from the api and reports Applications and the Job
+patch from `k8s/vm-apps/harbourline/kustomization.yaml`, push, then
+`make db-unfreeze`. After that the old database is missing those movements, so
+going back means a dump of the new one first.
+
+The old database stays, read-only, until the new one has proved itself.
 
 ## Test results
 
@@ -75,7 +85,8 @@ their Applications list it.
 | 24 Dec 2026 | All three nodes rebooted (with the PC) | Both copies came back by themselves; every table the same |
 | 24 Dec 2026 | Restore from S3 (`make restore-drill TARGET=plimsoll-db`) | Restored in 22 s, answering 9 s after its pod was created; movements, stock, locations, orders and receipts the same as live |
 
-## To change at the switchover
+## To do when the old database is retired
 
-Alerts and `make longhorn-backup-volumes` still name the old StatefulSet and
-its volume.
+Scale the `harbourline-db` StatefulSet to 0, take its volume out of
+`make longhorn-backup-volumes` and the backup alert, and remove the import
+rules from `networkpolicies.yaml`.

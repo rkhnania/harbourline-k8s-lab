@@ -1,0 +1,39 @@
+# Is Plimsoll's database there, and does it still have its second copy?
+# Through the phone like every other alert (Alertmanager, ntfy).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: plimsoll-db-alerts
+  labels:
+    release: kps   # kube-prometheus-stack loads only rules with this label
+spec:
+  groups:
+    - name: plimsoll.database
+      rules:
+        - alert: PlimsollDatabaseDown
+          expr: |
+            (sum(kube_pod_status_ready{namespace="harbourline", pod=~"plimsoll-db-[0-9]+", condition="true"}) or vector(0)) == 0
+          for: 2m
+          labels:
+            severity: critical
+            tier: plimsoll
+          annotations:
+            summary: "Plimsoll database is not ready"
+            description: >-
+              Neither copy is ready. Every tier depends on it; nothing works
+              while this is true. Runbook: docs/database-ha.md
+        - alert: PlimsollDatabaseOneCopy
+          # Everything works, which is why nobody would notice. The next
+          # failure would be an outage. 15m: a restart or a failover is over
+          # in well under that.
+          expr: |
+            sum(kube_pod_status_ready{namespace="harbourline", pod=~"plimsoll-db-[0-9]+", condition="true"}) == 1
+          for: 15m
+          labels:
+            severity: warning
+            tier: plimsoll
+          annotations:
+            summary: "Plimsoll database is running on one copy"
+            description: >-
+              The other copy has not been ready for 15 minutes, so there is
+              nothing to take over. Runbook: docs/database-ha.md

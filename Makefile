@@ -23,7 +23,7 @@ K = kubectl --context $(CTX)
         vm-seal-secrets vm-render floor-demo docs-images check-waves \
         longhorn-s3-key longhorn-backup-volumes longhorn-backup-now longhorn-backup-status \
         restore-drill restore-drill-verify restore-drill-clean prod-audit \
-        ntfy-setup kps-upgrade db-compare
+        ntfy-setup kps-upgrade db-compare db-freeze db-unfreeze db-in-use
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -220,6 +220,8 @@ vm-render: ## VM cluster: render what its Argo CD would apply (kustomize + helm)
 	@kubectl kustomize k8s/vm-apps/harbourline > /dev/null && echo "  harbourline  renders"
 	@for r in api reports deck web; do helm template $$r helm/harbourline -f helm/harbourline/values.yaml \
 	    -f helm/harbourline/values-$$r.yaml -f helm/harbourline/values-vm.yaml > /dev/null && echo "  $$r renders"; done
+	@for r in api reports; do helm template $$r helm/harbourline -f helm/harbourline/values.yaml -f helm/harbourline/values-$$r.yaml \
+	    -f helm/harbourline/values-vm.yaml -f helm/harbourline/values-vm-db.yaml | grep -A1 'name: DB_HOST'; done
 	@helm template api helm/harbourline -f helm/harbourline/values.yaml -f helm/harbourline/values-api.yaml \
 	    -f helm/harbourline/values-vm.yaml | grep -A1 'name: OIDC_ISSUER'
 
@@ -261,6 +263,15 @@ longhorn-backup-status: ## VM cluster: backup target, backups Longhorn knows, an
 
 db-compare: ## VM cluster: is the new two-copy database the same as the live one? Read-only
 	@bash scripts/db-compare.sh
+
+db-freeze: ## VM cluster: old database read-only, then compare it with the new one (switchover step 1)
+	@bash scripts/db-freeze.sh freeze
+
+db-unfreeze: ## VM cluster: old database accepts writes again (the way back)
+	@bash scripts/db-freeze.sh unfreeze
+
+db-in-use: ## VM cluster: which database every Core and Insight pod really uses. Read-only
+	@bash scripts/db-in-use.sh
 
 ntfy-setup: ## VM cluster: private ntfy topic for alerts, sealed into k8s/vm-cluster (once; FORCE=1 = new topic)
 	@bash scripts/ntfy-setup.sh

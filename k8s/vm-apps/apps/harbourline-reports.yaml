@@ -19,6 +19,9 @@ spec:
         - values.yaml
         - values-reports.yaml
         - values-vm.yaml
+        # The two-copy database. Remove this line to go back to the old one
+        # (docs/database-ha.md says when that is safe).
+        - values-vm-db.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: harbourline

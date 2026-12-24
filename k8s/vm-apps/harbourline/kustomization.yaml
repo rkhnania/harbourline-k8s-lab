@@ -51,3 +51,27 @@ patches:
       - op: replace
         path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
         value: traefik
+
+  # Migrations run on the two-copy database, as its owner, not as a superuser.
+  - patch: |-
+      apiVersion: batch/v1
+      kind: Job
+      metadata:
+        name: harbourline-db-init
+      spec:
+        template:
+          spec:
+            containers:
+              - name: init
+                env:
+                  - name: PGHOST
+                    value: plimsoll-db-rw
+                  - name: PGUSER
+                    value: plimsoll
+                  - name: PGDATABASE
+                    value: plimsoll
+                  - name: PGPASSWORD
+                    valueFrom:
+                      secretKeyRef:
+                        name: plimsoll-db-app
+                        key: password

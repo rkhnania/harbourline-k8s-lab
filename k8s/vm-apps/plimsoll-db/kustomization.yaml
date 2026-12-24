@@ -6,6 +6,7 @@ namespace: harbourline
 resources:
   - cluster.yaml
   - networkpolicies.yaml
+  - alerts.yaml
 
 labels:
   - pairs:

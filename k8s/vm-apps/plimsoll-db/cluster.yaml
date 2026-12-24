@@ -1,7 +1,7 @@
 # Two copies of Plimsoll's database: a primary and a standby, one per worker.
 #
-# NOT IN USE YET (stage 2 of docs/database-ha.md). Core and Insight still use
-# harbourline-db. This one starts by importing a copy of it, once.
+# Core and Insight use it through values-vm-db.yaml (docs/database-ha.md). It
+# started as an import of harbourline-db; the import runs once, at creation.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
