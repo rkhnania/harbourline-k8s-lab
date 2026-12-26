@@ -64,7 +64,7 @@ the alert `PlimsollAssistantAccount` goes to the phone.
 
 | Setting | Now | Meaning |
 | --- | --- | --- |
-| `ASSIST_PROVIDER` | `demo` | `demo`: no AI, no internet, no cost. `claude`: the real one. A key alone does not switch it on |
+| `ASSIST_PROVIDER` | `claude` | `demo`: no AI, no internet, no cost. `claude`: the real one. A key alone does not switch it on |
 | `MAX_USD_PER_DAY` | `1.00` | For everyone together, Sydney days. One question that starts under the limit may finish over it |
 | `MAX_QUESTIONS_PER_PERSON` | `100` | Per day |
 
@@ -96,6 +96,10 @@ tokens and cost. In the `assist` database. A person sees and deletes only their 
 **Not yet:** a screen for managers to read this, and automatic clean-up of old ones.
 
 ## Tested
+
+- 26 Dec 2026, the real AI (Claude Sonnet 5.6) on 22 questions with known
+  answers: 22 right, 7 US cents. The first run, with 20 of 21, had found four
+  faults that are now part of the test.
 
 - 325 figures from the lookups compared with separately written SQL on a
   464-location warehouse, through the real Core and Insight: 0 different.

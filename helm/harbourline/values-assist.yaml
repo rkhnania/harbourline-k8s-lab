@@ -44,7 +44,7 @@ env:
   # demo = no AI, no internet, no cost. claude = the real one, and only with a
   # key. A key alone never starts spending.
   - name: ASSIST_PROVIDER
-    value: "demo"
+    value: "claude" # since 26 Dec 2026, after 22 of 22 in make assist-question-test
   - name: ANTHROPIC_API_KEY
     valueFrom:
       secretKeyRef:
