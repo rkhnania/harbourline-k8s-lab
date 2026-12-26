@@ -80,7 +80,7 @@ PY
 
 # The way in, as the browser takes it: the Portal's nginx passes the question
 # on, and without a sign-in the Assistant says 401. 502 = nginx cannot reach it.
-code=$($K exec deploy/harbourline-web -- sh -c 'wget -S -O /dev/null http://127.0.0.1:8080/assist/status 2>&1' | grep -oE 'HTTP/1\.[01] [0-9]{3}' | tail -1 | cut -d' ' -f2 || true)
+code=$($K exec deploy/harbourline-web -- sh -c 'wget -S -O /dev/null http://127.0.0.1:8080/assist/status 2>&1' 2>/dev/null | grep -oE 'HTTP/1\.[01] [0-9]{3}' | tail -1 | cut -d' ' -f2 || true)
 if [ "$code" = "401" ]; then echo "  ok    the Portal reaches it, and it wants a sign-in  401"
 else echo "  FAIL  the Portal reaches it (expected 401)          ${code:-no answer}"; failed=1; fi
 [ "$failed" = 0 ] && echo "ALL GOOD" || { echo "SOMETHING FAILED - see the FAIL lines above"; exit 1; }

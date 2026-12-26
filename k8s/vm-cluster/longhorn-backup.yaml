@@ -83,6 +83,35 @@ spec:
     - port: manager
       interval: 60s
 ---
+# Let Prometheus in. Longhorn 1.13 locks its manager down to its own pods
+# (networkPolicies.restrictInternalTraffic, on by default), so the ServiceMonitor
+# above got nothing but timeouts: TargetDown and PlimsollBackupNotMeasured,
+# 24 Dec 2026. This is Longhorn's own example, for our Prometheus.
+#
+# Port 9500 is also Longhorn's API, without a sign-in. So: one from-entry with
+# both selectors, the Prometheus pods IN monitoring, never the whole namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-prometheus-to-longhorn-manager
+  namespace: longhorn-system
+spec:
+  podSelector:
+    matchLabels:
+      app: longhorn-manager
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9500
+---
 # Alert on the AGE OF EACH VOLUME'S NEWEST BACKUP, not on backup jobs.
 #
 # Two ways the job looked fine while a database had no backup:
