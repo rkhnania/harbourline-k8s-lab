@@ -19,7 +19,7 @@ resources:
 patches:
   # kind's kubelets serve a self-signed certificate with no IP SANs, which
   # metrics-server correctly refuses (docs/monitoring.md, the x509 failure).
-  # Lab trade-off, listed in README Known gaps.
+  # Lab trade-off, listed in docs/known-gaps.md.
   - target:
       kind: Deployment
       name: metrics-server

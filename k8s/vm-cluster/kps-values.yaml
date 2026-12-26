@@ -90,8 +90,8 @@ alertmanager:
 #   etcd, kube-controller-manager, kube-scheduler - kubeadm binds their metrics
 #                 to 127.0.0.1, so Prometheus cannot reach them: TargetDown and
 #                 a CRITICAL etcdInsufficientMembers for a healthy etcd.
-# Turning these off stops the lies, and the gap is listed in the README Known
-# gaps: the real fix is binding their metrics to the node IP in
+# Turning these off stops the lies, and the gap is listed in docs/known-gaps.md:
+# the real fix is binding their metrics to the node IP in
 # /etc/kubernetes/manifests on the control plane.
 kubeProxy:
   enabled: false

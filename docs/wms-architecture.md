@@ -9,6 +9,8 @@ is the company; Plimsoll is the product.
 > insuring the crew. A system whose entire job is knowing how much can safely
 > be held and moved is named after the mark that says so.
 
+![How one pick moves through the tiers](images/diagram-plimsoll.png)
+
 Warehouse systems have a shape. This document takes a conventional tier-3 WMS
 architecture — the Blue Yonder/MOCA pattern: a Portal tier, a middleware tier,
 Oracle RAC with Data Guard, RF guns reaching it through terminal emulation —

@@ -136,7 +136,7 @@ read 20% here and still refuse to schedule a pod.
 
 The kind cluster's Grafana is the hub. The VM cluster's Prometheus is added to it
 as a second datasource, `Prometheus-VM`:
-[`k8s/monitoring/vm-cluster-datasource.yaml`](../k8s/monitoring/vm-cluster-datasource.yaml).
+[`vm-cluster-datasource.yaml`](../k8s/monitoring/manifests/vm-cluster-datasource.yaml).
 
 Each cluster keeps its own Prometheus - scraping is always local. Only the view
 is centralised.
@@ -186,7 +186,7 @@ list on 19 Dec had a critical `etcdInsufficientMembers` for a healthy etcd,
 metrics of etcd, the scheduler and the controller manager to `127.0.0.1`, and
 this cluster runs Cilium instead of kube-proxy. Those four monitors are off
 (`kubeEtcd`, `kubeScheduler`, `kubeControllerManager`, `kubeProxy` in the
-values) - listed in the README Known gaps, because "not monitored" is a gap,
+values) - listed in [known gaps](known-gaps.md), because "not monitored" is a gap,
 not a fix. A phone that buzzes for things that are not wrong gets muted, and
 then it misses the thing that is.
 
