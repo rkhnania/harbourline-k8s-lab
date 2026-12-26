@@ -25,12 +25,13 @@ class Warehouse(lookups.Reader):
         super().__init__("token", "http://core", "http://insight", NOW)
         self.manager, self.asked = manager, []
         self.customer = "Austral Distribution"
+        self.extra = []  # more stock lines, for a question that needs them
 
     def core(self, path, **params):
         self.asked.append(path)
         path = unquote(path)
         if path == "/stock":
-            lines = [x for x in _stock() if params.get("sku") in (None, x["sku"]) and params.get("location") in (None, x["location"])]
+            lines = [x for x in _stock() + self.extra if params.get("sku") in (None, x["sku"]) and params.get("location") in (None, x["location"])]
             return {"lines": lines, "on_hand": sum(x["qty"] for x in lines)}
         if path == "/skus":
             return [{"sku": s, "description": d, "uom": "EA", "hazard_class": None, "dg_class": None} for s, d in

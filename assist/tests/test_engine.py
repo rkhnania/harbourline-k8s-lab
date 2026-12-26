@@ -24,6 +24,11 @@ def test_a_supported_answer_is_shown_with_its_table_and_source(warehouse):
     assert a.lookups == [{"lookup": "pick_faces", "arguments": {}, "ok": True}]
 
 
+def test_each_table_says_what_it_is_about(warehouse):
+    a, _ = ask(warehouse, use("pick_faces"), use("item_stock", sku="HL-PAL-0001"), say("B-01-01 holds 36."))
+    assert [t["about"] for t in a.tables] == ["", "HL-PAL-0001"]
+
+
 @pytest.mark.parametrize("wrong", ["B-01-01 holds 37 of 200.", "Use B-09-09 instead.", "HL-CRT-0003 is low.", "ORD-7002 needs it.", "In all 84 units are missing."])
 def test_an_invented_figure_or_code_goes_back_once_and_is_then_withheld(warehouse, wrong):
     a, ai = ask(warehouse, use("pick_faces"), say(wrong), say(wrong))

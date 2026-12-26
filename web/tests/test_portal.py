@@ -72,6 +72,15 @@ async def assistant_suite(b, p):
     await page.fill(".as-entry input", "What is running low?"); await page.keyboard.press("Enter"); await page.wait_for_selector("#assistant .as-src")
     ok(await page.locator("#assistant .as-a img, #assistant .as-a a").count() == 0 and "<img" in await text(page, ".as-a p"), "assistant: markup in an answer is shown as text, never run")
 
+    # Several lookups: the first table shows, the others wait behind a button, named.
+    await page.evaluate("""() => { const t = (about, code) => ({ about, columns: ["Location", "Zone", "Units"], rows: [[code, "PICK", 28]], total: 1 });
+      assistant.turns = [{ id: "x", question: "q", answer: { text: "a", tables: [t("", "B-01-01"), t("HL-PAL-0001", "WH01-DS-02"), t("HL-STR-0005", "B-02-01")],
+        sources: ["stock and locations", "stock and open orders"], read_at: new Date().toISOString() } }]; assistant.paint(); }""")
+    ok(await page.locator("#assistant .as-t").count() == 1 and "Show 2 more tables" in await page.inner_text("#assistant .as-a"), "assistant: one table under an answer, the others behind a button")
+    ok((await text(page, ".as-src")).startswith("From stock, locations and open orders, read at"), "assistant: sources named once each")
+    await page.click("#assistant [data-as-more]"); ok(await page.locator("#assistant .as-t").count() == 3 and await page.locator(".as-about").all_inner_texts() == ["HL-PAL-0001", "HL-STR-0005"], "assistant: and each says what it is about")
+    await snap(page, "assistant-tables")
+
     # Earlier conversations: reopened, and deleted only on the second click.
     await page.click("[data-as-do=past]"); await page.wait_for_selector(".as-conv li"); n = await page.locator(".as-conv li").count()
     await page.locator("[data-as-forget]").first.click(); ok(await page.locator(".as-conv li").count() == n == 2, "assistant: deleting a conversation asks first")

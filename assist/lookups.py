@@ -159,7 +159,10 @@ def pick_faces(r):
         sku, held = here[0]["sku"], sum(x["qty"] for x in here)
         rows.append({"location": loc["code"], "sku": sku, "held": held, "capacity": loc["capacity"],
                      "percent_full": _percent(held, loc["capacity"]),
-                     "available_in_bulk": sum(x["qty"] for x in lines if x["sku"] == sku and x["zone"] == "BULK")})
+                     "available_in_bulk": sum(x["qty"] for x in lines if x["sku"] == sku and x["zone"] == "BULK"),
+                     # Not refill stock by Plimsoll's rules, and easy to forget (200 of a short item, 26 Dec).
+                     "also_in_receiving_or_despatch": [{"location": x["location"], "units": x["qty"]} for x in lines
+                                                       if x["sku"] == sku and x["zone"] in ("RECV", "DISP") and x["qty"] > 0]})
     rows.sort(key=lambda x: x["held"] / x["capacity"])
     low = [x for x in rows if x["held"] / x["capacity"] <= 0.25]
     shown, more = _capped(rows)

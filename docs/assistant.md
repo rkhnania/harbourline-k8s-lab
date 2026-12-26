@@ -50,7 +50,7 @@ before the answer is shown, unless someone types a name in their question.
    checks it for free and seals it. It also adds the one door to the internet,
    to Anthropic's published addresses (`k8s/vm-apps/assist/ai-egress.yaml`).
    Nobody gets the real AI yet.
-2. **Test.** `make assist-question-test` puts 22 questions with known answers to
+2. **Test.** `make assist-question-test` puts 23 questions with known answers to
    the real AI, including ones it must refuse and an order whose customer name
    tries to give it instructions. It prints every answer and what it cost.
    Run it again after a change of model or of the instructions in `engine.py`.

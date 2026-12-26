@@ -15,7 +15,14 @@ def test_pick_faces_counts_low_empty_and_refillable():
     f = facts("pick_faces")
     assert [x["location"] for x in f["faces"]] == ["B-01-03", "B-01-01", "B-02-01", "B-01-02"]  # emptiest first; B-02-02 never used
     assert (f["face_count"], f["empty_count"], f["quarter_full_or_less_count"], f["of_those_refillable_from_bulk_count"]) == (4, 1, 3, 2)
-    assert f["faces"][1] == {"location": "B-01-01", "sku": "HL-PAL-0001", "held": 36, "capacity": 200, "percent_full": 18, "available_in_bulk": 240}
+    assert f["faces"][1] == {"location": "B-01-01", "sku": "HL-PAL-0001", "held": 36, "capacity": 200, "percent_full": 18, "available_in_bulk": 240, "also_in_receiving_or_despatch": []}
+
+
+def test_stock_left_in_despatch_is_pointed_out():
+    w = Warehouse()
+    w.extra = [{"sku": "HL-STR-0005", "location": "DISP-01", "zone": "DISP", "qty": 90}]
+    face = next(x for x in facts("pick_faces", w)["faces"] if x["location"] == "B-02-01")
+    assert (face["available_in_bulk"], face["also_in_receiving_or_despatch"]) == (0, [{"location": "DISP-01", "units": 90}])
 
 
 def test_item_stock_takes_open_orders_into_account():

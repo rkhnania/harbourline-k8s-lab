@@ -71,16 +71,25 @@ const assistant = {
       ${!all && t.rows.length > AS_ROWS ? `<button type="button" class="as-more" data-as-more="${esc(key)}">Show ${cut ? `the first ${fmt(t.rows.length)} of ${fmt(t.total)}` : `all ${fmt(t.rows.length)}`}</button>`
         : all && cut ? `<p class="as-note">The first ${fmt(t.rows.length)} of ${fmt(t.total)}.</p>` : ""}`;
   },
+  // The first lookup is what the answer is about. The rest is there to check,
+  // named, and out of the way until someone wants it.
+  tables(list, i) {
+    const all = this.open_.has(`${i}.more`), rest = list.length - 1;
+    return (all ? list : list.slice(0, 1)).map((t, n) => (n && t.about ? `<p class="as-about">${esc(t.about)}</p>` : "") + this.table(t, `${i}.${n}`)).join("")
+      + (rest > 0 && !all ? `<button type="button" class="as-more" data-as-more="${i}.more">Show ${plural(rest, "more table")}</button>` : "");
+  },
   source(a) {
     if (!a.sources || !a.sources.length) return "";
     const d = new Date(a.read_at), today = d.toDateString() === new Date().toDateString();
-    const from = a.sources.length > 1 ? `${a.sources.slice(0, -1).join(", ")} and ${a.sources.at(-1)}` : a.sources[0];
+    // "stock and locations" + "stock and open orders" = stock, locations and open orders
+    const all = [...new Set(a.sources.flatMap(s => s.split(" and ")))];
+    const from = all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : all[0];
     return `<div class="as-src">${ic("clock")}<span>From ${esc(from)}, read ${today ? "at" : `${esc(asDay.format(d))},`} ${esc(asTime.format(d))}</span></div>`;
   },
   turn(t, i) {
     const a = t.answer;
     return `<div class="as-q">${esc(t.question)}</div>` + (!a ? `<div class="as-wait" role="status"><i></i>Looking it up</div>`
-      : `<div class="as-a">${this.prose(a.text)}${(a.tables || []).map((x, n) => this.table(x, `${i}.${n}`)).join("")}${this.source(a)}
+      : `<div class="as-a">${this.prose(a.text)}${this.tables(a.tables || [], i)}${this.source(a)}
          ${a.again ? `<button type="button" class="as-more" data-as-again="${i}">Try again</button>` : ""}</div>`);
   },
   history() {

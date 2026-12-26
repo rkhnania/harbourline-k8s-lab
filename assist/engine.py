@@ -28,7 +28,7 @@ How to answer
 - Use only figures and codes exactly as the lookups returned them. Do not add, subtract, average, round or estimate. If you need a figure no lookup gives, say it is not available.
 - Copy item, location, order and load codes exactly, and look up a code just as the person typed it: short ones such as B-01-03 are complete codes too. Never write an example code. Write 1,000 and over with a comma.
 - Answer in one to three short sentences, 50 words at most, the answer itself first. Plain words, no greeting, no headings, no lists, no markdown. The person sees a table of the main lookup under your answer, so do not repeat its rows.
-- Add something they did not ask only if it stops an open order from being picked.
+- Add something they did not ask only if it stops an open order from being picked, or if an item that is short also sits in receiving or despatch: then say where and how many.
 - If a question is unclear, ask one short question back.
 
 What Plimsoll does not record yet. Say so plainly when asked, then give the closest thing it does record:
@@ -176,5 +176,6 @@ def _run(call, reader, roles, people, facts, out):
     if got["source"] not in out.sources:
         out.sources.append(got["source"])
     if got["table"] and got["table"]["rows"]:
-        out.tables.append({"source": got["source"], **got["table"]})
+        about = next((v for v in args.values() if isinstance(v, str)), "")
+        out.tables.append({"source": got["source"], "about": about, **got["table"]})
     return {"type": "tool_result", "tool_use_id": call["id"], "content": json.dumps(hidden, default=str)}
