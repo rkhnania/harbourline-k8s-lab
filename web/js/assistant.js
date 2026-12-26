@@ -58,7 +58,8 @@ const assistant = {
   table(t, key) {
     const c = t.columns, at = n => c.indexOf(n), all = this.open_.has(key), rows = all ? t.rows : t.rows.slice(0, AS_ROWS);
     // A pick face reads as one thing: its item under its code, and its fill as a bar.
-    const under = at("Pick face") === 0 ? at("Item") : -1, holds = at("Holds"), cap = at("Capacity");
+    // A movement likewise: when, under what.
+    const under = at("Pick face") === 0 ? at("Item") : at("Type") === 0 ? at("When") : -1, holds = at("Holds"), cap = at("Capacity");
     const cols = c.map((name, i) => ({ name, i })).filter(({ i }) => i !== under && !(holds > -1 && i === cap));
     const num = i => i !== holds && t.rows.every(r => typeof r[i] === "number");
     const td = (r, { name, i }) => {

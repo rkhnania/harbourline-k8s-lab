@@ -65,8 +65,10 @@
 .as-ib[aria-pressed="true"]{color:var(--ink);border-color:var(--ink)}
 .as-hello{display:grid;gap:16px;font-size:17px;line-height:1.55;color:var(--ink-2)}
 .as-hello p{margin:0;max-width:52ch}
-.as-t .code{overflow-wrap:anywhere}
-.as-t th.n{padding-left:14px}.as-t td.n{padding-left:14px}
+.as-t .code{overflow-wrap:break-word} /* codes break at their dashes, words not at all */
+/* a gap before every column: a right-aligned number ran into the code beside it (26 Dec) */
+.as-t th+th,.as-t td+td{padding-left:14px}
+@media (max-width:719px){.as-t th+th,.as-t td+td{padding-left:10px}}
 .as-a p.as-about{margin-top:10px;color:var(--ink);font-weight:600;font-size:15px}
 .as-more{justify-self:start;background:none;border:0;padding:4px 2px;border-radius:8px;color:var(--ink);font:500 15px var(--font);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .as-wait{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:16px}

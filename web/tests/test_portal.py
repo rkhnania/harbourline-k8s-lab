@@ -81,6 +81,19 @@ async def assistant_suite(b, p):
     await page.click("#assistant [data-as-more]"); ok(await page.locator("#assistant .as-t").count() == 3 and await page.locator(".as-about").all_inner_texts() == ["HL-PAL-0001", "HL-STR-0005"], "assistant: and each says what it is about")
     await snap(page, "assistant-tables")
 
+    # A movement, with the longest codes there are: columns apart, on the panel and on a phone.
+    for w in (1440, 390):
+        await page.set_viewport_size({"width": w, "height": 900})
+        await page.evaluate("""() => { assistant.turns = [{ id: "x", question: "q", answer: { text: "a", sources: ["the ledger"], read_at: new Date().toISOString(), tables: [{ about: "",
+          columns: ["Type", "When", "Item", "Units", "From", "To"], total: 1, rows: [["PUTAWAY", "8 days ago", "HL-PAL-0001", 200, "WH01-A01-R01-B01-L03", "WH01-B04-R02-B07-L03"]] }] } }]; assistant.paint(); }""")
+        gaps, wide, lines = await page.evaluate("""() => { const text = c => { const r = document.createRange(); r.selectNodeContents(c); return r.getBoundingClientRect(); };
+          const c = [...document.querySelectorAll("#assistant .as-t tbody td")].map(text), log = document.querySelector("#assistant .as-log");
+          const word = document.createRange(); word.selectNodeContents(document.querySelector("#assistant .as-t tbody td").firstChild);
+          return [c.slice(1).map((r, i) => Math.round(r.left - c[i].right)), log.scrollWidth - log.clientWidth, word.getClientRects().length]; }""")
+        ok(min(gaps) >= 8 and wide <= 0 and lines == 1 and "8 days ago" in await page.inner_text("#assistant .as-t td"), f"assistant: a movement's columns stay apart at {w}px, and say when ({gaps}, {wide})")
+        await snap(page, f"assistant-movement-{w}")
+    await page.set_viewport_size({"width": 1440, "height": 900})
+
     # Earlier conversations: reopened, and deleted only on the second click.
     await page.click("[data-as-do=past]"); await page.wait_for_selector(".as-conv li"); n = await page.locator(".as-conv li").count()
     await page.locator("[data-as-forget]").first.click(); ok(await page.locator(".as-conv li").count() == n == 2, "assistant: deleting a conversation asks first")

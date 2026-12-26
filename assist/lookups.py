@@ -250,8 +250,8 @@ def movements(r, sku=None, location=None, reason=None):
     rows = [{"id": m["id"], "when": _ago(m["occurred_at"], r.now), "type": m["reason"], "sku": m["sku"],
              "units": m["qty"], "from": m["from_location"], "to": m["to_location"], "by": m["actor"]} for m in got]
     return ({"latest_movements": rows, "shown_count": len(rows), "note": "The newest 20 at most, not the whole history."},
-            _table(["Type", "Item", "Units", "From", "To"],
-                   [[x["type"], x["sku"], x["units"], x["from"] or "", x["to"] or ""] for x in rows]))
+            _table(["Type", "When", "Item", "Units", "From", "To"],
+                   [[x["type"], x["when"], x["sku"], x["units"], x["from"] or "", x["to"] or ""] for x in rows]))
 
 
 def activity(r, days=7):
