@@ -279,7 +279,7 @@ assist-check: ## The assistant: is it up, and are its walls real (its own databa
 assist-key: ## The assistant's Claude API key: pasted at a hidden prompt, checked, sealed. Does not switch the AI on
 	@bash scripts/assist-key.sh
 
-assist-question-test: ## 21 questions to the real AI with known answers. Costs cents, stops at US$1
+assist-question-test: ## 22 questions to the real AI with known answers. Costs cents, stops at US$1
 	@bash scripts/assist-question-test.sh
 
 db-in-use: ## VM cluster: which database every Core and Insight pod really uses. Read-only

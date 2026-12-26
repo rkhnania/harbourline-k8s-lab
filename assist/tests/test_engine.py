@@ -29,6 +29,7 @@ def test_an_invented_figure_or_code_goes_back_once_and_is_then_withheld(warehous
     a, ai = ask(warehouse, use("pick_faces"), say(wrong), say(wrong))
     assert a.outcome == "unverified" and wrong not in a.text and a.tables
     assert "not in any lookup result" in ai.seen[2]["messages"][-1]["content"]
+    assert "never saw your last answer" in ai.seen[2]["messages"][-1]["content"]
 
 
 def test_a_corrected_answer_is_accepted(warehouse):

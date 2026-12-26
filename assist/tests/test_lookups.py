@@ -31,7 +31,7 @@ def test_order_says_where_it_runs_short():
 
 
 def test_the_rest_of_the_figures():
-    assert facts("open_orders")["open_count"] == 1 and facts("open_orders")["open_orders"][0]["hours_since_created"] == 3
+    assert facts("open_orders")["open_count"] == 1 and facts("open_orders")["open_orders"][0]["created"] == "3 hours ago"
     assert (facts("loads")["due_count"], facts("loads")["units_outstanding_total"]) == (1, 260)
     pick = next(z for z in facts("space")["zones"] if z["zone"] == "PICK")
     assert (pick["locations"], pick["in_use"], pick["empty"], pick["units_held"]) == (5, 3, 2, 204)
@@ -39,6 +39,12 @@ def test_the_rest_of_the_figures():
     assert facts("find_item", text="pallet wrap")["items"][0]["on_hand"] == 276
     assert facts("activity", days=7)["totals"]["received"] == 70
     assert facts("stock_check")["in_balance"] is True
+
+
+@pytest.mark.parametrize("when, said", [("Thu, 24 Dec 2026 04:00:00 GMT", "just now"), ("Thu, 24 Dec 2026 03:59:00 GMT", "1 minute ago"), ("Thu, 24 Dec 2026 02:30:00 GMT", "1 hour ago"),
+                                        ("Fri, 18 Dec 2026 01:00:00 GMT", "6 days ago"), ("Thu, 24 Dec 2026 04:05:00 GMT", "just now")])
+def test_how_long_ago_is_said_in_words(when, said):
+    assert lookups._ago(when, Warehouse().now) == said
 
 
 def test_unknown_things_are_not_found_rather_than_empty():

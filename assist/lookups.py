@@ -71,8 +71,14 @@ def _capped(rows):
     return rows[:MAX_ROWS], {"rows_total": len(rows), "rows_not_shown": max(0, len(rows) - MAX_ROWS)}
 
 
-def _hours_since(rfc1123, now):
-    return max(0, round((now - parsedate_to_datetime(rfc1123)).total_seconds() / 3600, 1))
+def _ago(rfc1123, now):
+    """In words, worked out here: the AI would have to divide 151 hours by 24."""
+    minutes = max(0, int((now - parsedate_to_datetime(rfc1123)).total_seconds() // 60))
+    for size, unit in ((1440, "day"), (60, "hour"), (1, "minute")):
+        if minutes >= size:
+            n = minutes // size
+            return f"{n} {unit}{'' if n == 1 else 's'} ago"
+    return "just now"
 
 
 def _held(lines):
@@ -191,9 +197,8 @@ def space(r, zone=None):
 
 def open_orders(r):
     rows = [{"order": o["id"], "customer": o["customer"], "status": o["status"], "units_ordered": o["ordered"],
-             "units_still_to_pick": o["ordered"] - o["picked"], "hours_since_created": _hours_since(o["created_at"], r.now)}
-            for o in _open_orders(r)]
-    rows.sort(key=lambda x: -x["hours_since_created"])
+             "units_still_to_pick": o["ordered"] - o["picked"], "created": _ago(o["created_at"], r.now)}
+            for o in sorted(_open_orders(r), key=lambda o: parsedate_to_datetime(o["created_at"]))]
     shown, more = _capped(rows)
     return ({"open_orders": shown, "open_count": len(rows),
              "units_still_to_pick_total": sum(x["units_still_to_pick"] for x in rows),
@@ -215,7 +220,7 @@ def order(r, order_id):
                      "on_pick_faces": on_faces, "pickable_stock": pickable,
                      "short_on_pick_faces_by": max(0, left - on_faces), "short_in_total_by": max(0, left - pickable)})
     return ({"found": True, "order": o["id"], "customer": o["customer"], "status": o["status"],
-             "hours_since_created": _hours_since(o["created_at"], r.now), "lines": rows, "line_count": len(rows),
+             "created": _ago(o["created_at"], r.now), "lines": rows, "line_count": len(rows),
              "units_still_to_pick_total": sum(x["still_to_pick"] for x in rows)},
             _table(["Item", "Still to pick", "On pick faces", "In all"],
                    [[x["sku"], x["still_to_pick"], x["on_pick_faces"], x["pickable_stock"]] for x in rows]))
@@ -239,7 +244,7 @@ def what_next(r):
 
 def movements(r, sku=None, location=None, reason=None):
     got = r.core("/movements", sku=sku, location=location, reason=reason, limit=20)
-    rows = [{"id": m["id"], "hours_ago": _hours_since(m["occurred_at"], r.now), "type": m["reason"], "sku": m["sku"],
+    rows = [{"id": m["id"], "when": _ago(m["occurred_at"], r.now), "type": m["reason"], "sku": m["sku"],
              "units": m["qty"], "from": m["from_location"], "to": m["to_location"], "by": m["actor"]} for m in got]
     return ({"latest_movements": rows, "shown_count": len(rows), "note": "The newest 20 at most, not the whole history."},
             _table(["Type", "Item", "Units", "From", "To"],
@@ -281,7 +286,7 @@ def _params(**props):
 
 _ZONE = {"type": "string", "enum": ["RECV", "BULK", "PICK", "DISP"], "description": "Receiving, bulk storage, pick faces or despatch"}
 _SKU = {"type": "string", "description": "Exact item code, such as HL-CRT-0002"}
-_LOC = {"type": "string", "description": "Exact location code, such as WH01-A01-R01-B01-L03"}
+_LOC = {"type": "string", "description": "Location code exactly as the person gave it. Short ones (B-01-03) and long ones (WH01-A01-R01-B01-L03) are both complete codes"}
 
 # name: (function, source shown to the person, lowest role, description, parameters, required)
 LOOKUPS = {
@@ -294,7 +299,7 @@ LOOKUPS = {
                    _params(), []),
     "space": (space, "stock and locations", "operator", "How full each zone is, how many locations are empty or full, and part-used locations with the most room.",
               _params(zone=_ZONE), []),
-    "open_orders": (open_orders, "open orders", "operator", "Every order not yet dispatched, oldest first: status, units still to pick, hours since created.", _params(), []),
+    "open_orders": (open_orders, "open orders", "operator", "Every order not yet dispatched, oldest first: status, units still to pick, how long ago each was created.", _params(), []),
     "order": (order, "orders and stock", "operator", "One order's lines, and whether pick faces and bulk can cover them.",
               _params(order_id={"type": "string", "description": "Such as ORD-7001"}), ["order_id"]),
     "loads": (loads, "inbound loads", "operator", "Inbound loads not fully received, with units expected, received and outstanding.", _params(), []),

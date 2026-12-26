@@ -10,5 +10,5 @@ CTX="${CTX:-harbourline-vm}"
 K="kubectl --context $CTX -n harbourline"
 pod=$($K get pods -l app=harbourline-assist --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
 [ -n "$pod" ] || { echo "No Assistant pod is running."; exit 1; }
-echo "Asking the real AI 21 questions from inside $pod. About 2 to 4 minutes."
+echo "Asking the real AI 22 questions from inside $pod. About 2 to 4 minutes."
 { cat assist/tests/warehouse.py; sed '/^from warehouse import/d' assist/tests/questions.py; } | $K exec -i "$pod" -- python -
