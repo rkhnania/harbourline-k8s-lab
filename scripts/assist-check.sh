@@ -61,20 +61,25 @@ saw = status("http://harbourline-api:8080/skus")
 check("Core still wants a sign-in from it", saw == 401, saw)
 saw = status(e("OIDC_JWKS_URL"))
 check("reaches Keycloak's signing keys", saw == 200, saw)
-mode = e("ASSIST_PROVIDER", "demo")
+mode, key = e("ASSIST_PROVIDER", "demo"), bool(e("ANTHROPIC_API_KEY"))
 # IPv4 only. The pods have no IPv6, and create_connection reports the LAST address
 # it tried: "no IPv6 route" hid whether the policy dropped the IPv4 one (24 Dec).
-try:
-    address = socket.getaddrinfo("api.anthropic.com", 443, socket.AF_INET, socket.SOCK_STREAM)[0][4]
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(5)
-        s.connect(address)
-    saw = "open"
-except TimeoutError:
-    saw = "blocked"
-except OSError as x:
-    saw = f"{x.__class__.__name__}: {x}"
-check("the internet: open only for the real AI", saw == ("open" if mode == "claude" else "blocked"), f"{saw}, mode {mode}")
+def door(host):
+    try:
+        address = socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM)[0][4]
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(5)
+            s.connect(address)
+        return "open"
+    except TimeoutError:
+        return "blocked"
+    except OSError as x:
+        return f"{x.__class__.__name__}: {x}"
+
+saw = door("api.anthropic.com")
+check("the AI: open only when it has a key", saw == ("open" if key else "blocked"), f"{saw}, {'has a key' if key else 'no key'}, mode {mode}")
+saw = door("github.com")
+check("the rest of the internet", saw == "blocked", saw)
 sys.exit(bool(bad))
 PY
 

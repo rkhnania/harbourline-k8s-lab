@@ -23,7 +23,7 @@ K = kubectl --context $(CTX)
         vm-seal-secrets vm-render floor-demo docs-images check-waves \
         longhorn-s3-key longhorn-backup-volumes longhorn-backup-now longhorn-backup-status \
         restore-drill restore-drill-verify restore-drill-clean prod-audit \
-        ntfy-setup kps-upgrade db-compare db-freeze db-resync db-unfreeze db-in-use db-failover-test assist-check
+        ntfy-setup kps-upgrade db-compare db-freeze db-resync db-unfreeze db-in-use db-failover-test assist-check assist-key assist-question-test
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -275,6 +275,12 @@ db-unfreeze: ## VM cluster: old database accepts writes again (the way back)
 
 assist-check: ## The assistant: is it up, and are its walls real (its own database only, no internet)
 	@bash scripts/assist-check.sh
+
+assist-key: ## The assistant's Claude API key: pasted at a hidden prompt, checked, sealed. Does not switch the AI on
+	@bash scripts/assist-key.sh
+
+assist-question-test: ## 21 questions to the real AI with known answers. Costs cents, stops at US$1
+	@bash scripts/assist-question-test.sh
 
 db-in-use: ## VM cluster: which database every Core and Insight pod really uses. Read-only
 	@bash scripts/db-in-use.sh

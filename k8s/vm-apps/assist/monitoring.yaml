@@ -38,3 +38,15 @@ spec:
             description: >-
               The question box is hidden. Stock, orders and the rest of Plimsoll
               are not affected. Runbook: docs/assistant.md
+        - alert: PlimsollAssistantAccount
+          expr: max(plimsoll_assist_account_problem) == 1
+          for: 5m
+          labels:
+            severity: warning
+            tier: plimsoll
+          annotations:
+            summary: "The assistant's AI account needs attention"
+            description: >-
+              Claude refused the key, or the prepaid credit is used up. Nothing
+              else is affected. Look in the Claude Console, or go back to test
+              mode: docs/assistant.md

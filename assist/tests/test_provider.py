@@ -52,10 +52,11 @@ def test_busy_is_tried_once_more_and_a_refusal_is_not(api):
     seen, answers = api
     answers += [(529, {}), (200, GOOD)]
     assert call().text == "Hi" and len(seen) == 2
-    answers.append((401, {"error": "bad key"}))
-    with pytest.raises(providers.ProviderDown):
-        call()
-    assert len(seen) == 3
+    for code in (401, 402):
+        answers.append((code, {"error": "bad key, or no credit"}))
+        with pytest.raises(providers.AccountProblem):
+            call()
+    assert len(seen) == 4
 
 
 def test_the_key_is_never_logged(api, caplog):

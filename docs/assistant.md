@@ -44,6 +44,22 @@ codes, descriptions, locations, quantities, order numbers and **customer names**
 Staff names are swapped for "Person 1", "Person 2" before sending and put back
 before the answer is shown, unless someone types a name in their question.
 
+## The real AI: on, tested, off
+
+1. **Key.** `make assist-key` asks for the Claude API key at a hidden prompt,
+   checks it for free and seals it. It also adds the one door to the internet,
+   to Anthropic's published addresses (`k8s/vm-apps/assist/ai-egress.yaml`).
+   Nobody gets the real AI yet.
+2. **Test.** `make assist-question-test` puts 21 questions with known answers to
+   the real AI, including ones it must refuse and an order whose customer name
+   tries to give it instructions. It prints every answer and what it cost.
+   Run it again after a change of model or of the instructions in `engine.py`.
+3. **On.** `ASSIST_PROVIDER: "claude"` in `values-assist.yaml`.
+
+**Off:** set it back to `demo`. **Off this second:** delete the key in the Claude
+Console. When the credit runs out it stops by itself, says so in the panel, and
+the alert `PlimsollAssistantAccount` goes to the phone.
+
 ## Settings (`helm/harbourline/values-assist.yaml`)
 
 | Setting | Now | Meaning |

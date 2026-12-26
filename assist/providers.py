@@ -25,6 +25,10 @@ class ProviderDown(Exception):
     """The AI could not answer. Plimsoll itself is fine."""
 
 
+class AccountProblem(ProviderDown):
+    """The key or the credit. Trying again will not help; a person has to act."""
+
+
 @dataclass
 class Reply:
     content: list                      # exactly as returned; sent back unchanged
@@ -70,7 +74,7 @@ class AnthropicProvider:
                 if attempt == 1 and (e.code == 429 or e.code >= 500):
                     time.sleep(2)
                     continue
-                raise ProviderDown(f"HTTP {e.code}") from e
+                raise (AccountProblem if e.code in (401, 402, 403) else ProviderDown)(f"HTTP {e.code}") from e
             except (OSError, ValueError, KeyError) as e:
                 log.warning("AI provider unreachable: %s", e.__class__.__name__)
                 raise ProviderDown(e.__class__.__name__) from e

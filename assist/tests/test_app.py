@@ -141,6 +141,16 @@ def test_when_the_ai_is_down_it_says_so_and_what_was_used_is_still_counted(web):
         assert c.execute("SELECT cost_usd, outcome FROM turns").fetchone() == {"cost_usd": Decimal("0.003"), "outcome": "failed"}
 
 
+def test_no_credit_or_a_bad_key_is_said_as_that(web):
+    web.script(providers.AccountProblem("HTTP 402"))
+    r = web.ask()
+    assert r.status_code == 503 and "credit or its key" in r.get_json()["text"]
+    assert "plimsoll_assist_account_problem 1.0" in web.client.get("/metrics").text
+    web.script(say("Orders have no due date."))
+    web.ask()
+    assert "plimsoll_assist_account_problem 0.0" in web.client.get("/metrics").text
+
+
 def test_when_its_database_is_down_it_says_so_and_recovers(web, monkeypatch):
     good = service.store._conninfo
     monkeypatch.setattr(service.store, "_prepared", False)

@@ -1,0 +1,27 @@
+# The Assistant's one door to the internet: Claude's API, HTTPS, nothing else.
+# `make assist-key` adds this file to kustomization.yaml together with the key,
+# so the door exists only when there is something to use it.
+#
+# Addresses, not a name: Anthropic publishes fixed ones that do not change
+# without notice (platform.claude.com/docs/en/api/ip-addresses, read 26 Dec
+# 2026). If the Assistant suddenly cannot reach the AI, compare them first.
+# IPv4 only: the pods have no IPv6.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: assist-to-claude-api
+  namespace: harbourline
+spec:
+  podSelector:
+    matchLabels:
+      app: harbourline-assist
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 160.79.104.0/23
+        - ipBlock:
+            cidr: 153.61.224.0/22
+      ports:
+        - protocol: TCP
+          port: 443

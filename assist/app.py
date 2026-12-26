@@ -16,12 +16,12 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 from flask import Flask, jsonify, request
-from prometheus_client import Counter, Histogram, generate_latest
+from prometheus_client import Counter, Gauge, Histogram, generate_latest
 
 import auth
 import engine
 from lookups import Reader
-from providers import AnthropicProvider, DemoProvider, ProviderDown
+from providers import AccountProblem, AnthropicProvider, DemoProvider, ProviderDown
 from store import LimitReached, Store
 
 log = logging.getLogger("plimsoll.assist")
@@ -43,6 +43,7 @@ PRICE = {"input_tokens": Decimal(env("USD_INPUT", "2")), "cache_creation_input_t
 
 QUESTIONS = Counter("plimsoll_assist_questions_total", "Questions, by how they ended", ["outcome"])
 SPENT = Counter("plimsoll_assist_cost_usd_total", "US dollars spent on the AI")
+ACCOUNT = Gauge("plimsoll_assist_account_problem", "1 when the AI refused the key or the credit ran out, 0 after the next answer")
 SECONDS = Histogram("plimsoll_assist_answer_seconds", "From question to answer", buckets=(1, 2, 5, 10, 20, 40, 80, 160))
 
 ROLES = ("admin", "manager", "supervisor", "operator")
@@ -160,6 +161,11 @@ def ask():
         shown = {"text": answer.text, "tables": answer.tables, "sources": answer.sources, "read_at": reader.now.isoformat(),
                  "follow_ups": [] if provider.model == "demo" else follow_ups(answer)}
         outcome, code = answer.outcome, 200
+        ACCOUNT.set(0)
+    except AccountProblem:
+        ACCOUNT.set(1)
+        shown, outcome, code = {"text": "The assistant's AI account needs attention: its credit or its key. Tell whoever looks after Plimsoll. "
+                                        "Everything else works as usual."}, "failed", 503
     except ProviderDown:
         shown, outcome, code = {"text": "The assistant could not be reached. Try again in a minute. The rest of Plimsoll works as usual."}, "failed", 503
     except Exception:
