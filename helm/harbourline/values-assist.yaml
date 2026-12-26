@@ -7,7 +7,7 @@ replicaCount: 2
 
 image:
   repository: ghcr.io/rkhnania/harbourline-assist
-  tag: "271317d"
+  tag: "3269896"
 
 strategy:
   type: RollingUpdate
