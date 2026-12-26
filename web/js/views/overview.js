@@ -128,6 +128,8 @@ views.overview = {
         ? `<button type="button" class="btn btn-chip" data-action="move" data-sku="${esc(stray.sku)}" data-loc="${esc(f.code)}" data-qty="${stray.qty}" data-default="${stray.qty}"${strayBulk ? ` data-to="${esc(strayBulk.location)}"` : ""}>${ic("move")}Move out ${esc(stray.sku)}</button>`
         : f.raw > 100 && f.sku
         ? `<button type="button" class="btn btn-chip" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.code)}" data-qty="${f.qty}" data-default="${f.qty - f.cap}"${f.src ? ` data-to="${esc(f.src.location)}"` : ""}>${ic("move")}Move out</button>`
+        : f.raw >= 100                                    // nothing to add, whatever bulk holds (seen 26 Dec)
+        ? `<span class="l-act">Full</span>`
         : f.src
         ? `<button type="button" class="btn btn-chip" data-action="move" data-sku="${esc(f.sku)}" data-loc="${esc(f.src.location)}" data-qty="${f.src.qty}" data-to="${esc(f.code)}">${ic("move")}Replenish</button>`
         : `<span class="l-act">${f.sku ? "No bulk stock" : "No SKU assigned"}</span>`;

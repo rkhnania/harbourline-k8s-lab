@@ -154,6 +154,8 @@ async def uplift_suite(b):
     await page.click("#modal-ok"); await page.wait_for_function("!document.querySelector('#modal').open")
     await page.wait_for_timeout(500)
     ok("100%" in await page.inner_text(".low"), "replenish: the face is full afterwards")
+    full = page.locator(".low li", has_text="100%")
+    ok(await full.count() == 1 and "Full" in await full.inner_text() and await full.locator('[data-action="move"]').count() == 0, "replenish: and a full face offers no refill")
 
     # Activity feed: a SKU is a way into Stock.
     await page.locator('.feed a[data-find]').first.click(); await page.wait_for_selector("#stock-q")

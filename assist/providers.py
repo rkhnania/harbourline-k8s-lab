@@ -82,7 +82,7 @@ class DemoProvider:
     model = "demo"
     RULES = [  # words, lookup, sentence filled from its facts
         (("low", "refill", "pick face"), "pick_faces",
-         "{quarter_full_or_less_count} of {face_count} pick faces are a quarter full or less. Bulk can refill {of_those_refillable_from_bulk_count} of them."),
+         "{quarter_full_or_less_count} of {face_count} pick faces are a quarter full or less. {of_those_refillable_from_bulk_count} of those can be refilled from bulk."),
         (("late", "overdue", "delayed"), "open_orders",
          "Orders in Plimsoll have no due date yet, so it isn't possible to say which are late. Orders open now: {open_count}. Units still to pick: {units_still_to_pick_total}."),
         (("order", "pick", "dispatch"), "open_orders", "Open orders: {open_count}. Units still to pick: {units_still_to_pick_total}."),
