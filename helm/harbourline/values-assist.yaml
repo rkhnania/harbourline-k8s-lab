@@ -50,7 +50,6 @@ env:
       secretKeyRef:
         name: plimsoll-assist-ai
         key: api-key
-        optional: true
   - name: MAX_USD_PER_DAY
     value: "1.00"
   - name: MAX_QUESTIONS_PER_PERSON

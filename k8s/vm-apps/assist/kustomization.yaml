@@ -10,3 +10,5 @@ resources:
   - database.yaml
   - networkpolicies.yaml
   - monitoring.yaml
+  - ai-key-sealedsecret.yaml
+  - ai-egress.yaml
