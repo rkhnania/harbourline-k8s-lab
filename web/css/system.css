@@ -221,3 +221,6 @@ body{background:var(--backdrop),var(--bg);background-attachment:fixed}
   .operator .meta{display:none}
   .operator{padding:0 4px}
 }
+/* phones in light mode: the bottom bar is white, and its icons kept the dark
+   sidebar's pale blue (1.5:1). Found 28 Dec 2026. */
+@media (max-width:719px){:root[data-theme="light"] .nav-btn:not([aria-current="page"]){color:#3d5566}}
