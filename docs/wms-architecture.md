@@ -98,6 +98,11 @@ nginx.ingress.kubernetes.io/affinity-mode: "balanced"
 Verified: `Set-Cookie: harbourline-portal=...; Max-Age=28800; HttpOnly`, and
 all three api pods back in rotation behind it.
 
+**The VM cluster** uses Traefik, which reads the same thing from annotations on
+the web Service (`helm/harbourline/values-web.yaml`), so no deploy can hand a
+browser half of the old Portal and half of the new. Without it, one did: 28
+December 2026, Plim's new page with the old stylesheet.
+
 **`balanced`, not `persistent`.** `persistent` keeps every existing session
 exactly where it is, which sounds safer and means a scale-out relieves nothing
 until sessions expire. Add pods during a peak and the new ones idle while the

@@ -7,6 +7,10 @@ metadata:
     app.kubernetes.io/part-of: {{ .Values.partOf }}
     # What a ServiceMonitor selects on (R0.5). part-of is shared by every tier.
     app.kubernetes.io/name: {{ .Values.name }}
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   type: {{ .Values.service.type | default "ClusterIP" }}
   selector:

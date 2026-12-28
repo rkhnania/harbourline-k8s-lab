@@ -48,6 +48,18 @@ livenessProbe:
 service:
   port: 80
   targetPort: 8080
+  # One browser, one copy of the Portal. Two copies are replaced one at a time,
+  # so a page loaded during a deploy could get the new index.html from one and
+  # the old stylesheet from the other (seen 28 Dec 2026: Plim with no styles).
+  # Traefik (the VM cluster) reads these; kind has its own cookie affinity in
+  # k8s/platform/harbourline-ingress.yaml. The cookie names a pod, not a person,
+  # and ends with the browser session. If that pod goes, Traefik picks another.
+  annotations:
+    traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.name: harbourline-portal
+    traefik.ingress.kubernetes.io/service.sticky.cookie.httponly: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.secure: "true"
+    traefik.ingress.kubernetes.io/service.sticky.cookie.samesite: lax
 
 # web owns the post-deployment smoke test: the checks enter through its nginx,
 # and enabling it on exactly one Application means one run per deploy.
