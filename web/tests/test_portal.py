@@ -754,6 +754,23 @@ async def floor_suite(b, p):
     ok(await page.evaluate("document.querySelector('link[rel=apple-touch-icon]').href.endsWith('apple-touch-icon.png')"), "floor: an iPhone home-screen icon")
     await ctx.close()
 
+    # Short iPhones (28 Dec): Cancel sat on top of the suggested bays on Ramsin's phone, and every
+    # check here used a taller screen. Nothing that matters may start behind the buttons, or off the screen.
+    HID = """sel => { const f = document.querySelector('.f-foot').getBoundingClientRect(), hit = [...document.querySelectorAll(sel)].map(e => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.bottom - 3); return r.bottom <= innerHeight && e.contains(t); });
+      return hit.length && hit.every(Boolean); }"""
+    for w, h in ((375, 553), (390, 600), (390, 664)):
+        ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=True, is_mobile=True)
+        page = await ctx.new_page(); await watch(page, f"floor-{h}")
+        await page.goto(BASE + "__reset"); await page.request.post(BASE + "api/receipts/RCV-5001/receive", data={"line_no": 2, "qty": 60, "actor": "seed"})
+        await page.goto(F); await page.fill("#name-in", "Ramsin"); await page.click('[data-form="name"] button')
+        await page.click('[data-act="mode-putaway"]'); await page.locator(".f-task", has_text="HL-STR-0005").click(); await scan(page, "RECV-01"); await scan(page, "HL-STR-0005"); await page.wait_for_timeout(300)
+        ok(await page.locator(".f-chip").count() == 2 and await page.evaluate(HID, ".f-chip"), f"floor {w}x{h}: the suggested bays can be seen and tapped without scrolling")
+        await page.locator(".f-chip", has_text="B-02-01").click(); await page.wait_for_timeout(300)
+        ok(await page.evaluate(HID, ".f-ll") and await page.evaluate(HID, '[data-act="commit"]'), f"floor {w}x{h}: the load line and the Move button are both in view")
+        await page.goto(F); await page.wait_for_selector('[data-act="mode-move"]'); await scan(page, "A-01-02"); await page.fill("#qty-in", "100"); await page.locator(".f-chip", has_text="B-01-02").click(); await page.wait_for_timeout(300)
+        ok(await page.evaluate("(() => { const b = document.querySelector('.f-refuse>b').getBoundingClientRect(), f = document.querySelector('.f-foot').getBoundingClientRect(); return b.bottom <= f.top && b.bottom <= innerHeight; })()"), f"floor {w}x{h}: why it was refused is not behind the buttons")
+        await snap(page, f"floor-short-{h}"); await ctx.close()
+
     # The label sheet: every barcode decodes, through the zxing path iOS uses.
     ctx = await b.new_context(viewport={"width": 1280, "height": 900})
     page = await ctx.new_page(); await watch(page, "labels")

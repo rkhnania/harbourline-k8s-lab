@@ -266,6 +266,7 @@ HL-CRT-0002 is ordinary stock.* The rules are in
 | *X is not a Plimsoll code* | A label from somewhere else | Use the labels in Part D |
 | Numbers look different from this guide | Someone used the demo before you | Open `…workers.dev/demo/reset` — a fresh warehouse (it also resets itself every six hours) |
 | `make: *** No rule to make target 'floor-demo'` | Your copy is behind | `git pull --rebase` |
+| `Cannot rebase onto multiple branches` | `git pull` and VS Code asked GitHub at the same moment | Run the command again |
 | `wrangler` asks to log in again | The token expired | Part A2 again |
 
 ## Cost and clean-up

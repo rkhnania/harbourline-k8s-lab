@@ -403,3 +403,22 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   .f-tile.wide:has(.t-art){grid-template-columns:minmax(0,1fr) 64px auto} .f-tile .t-art{width:64px}
   .f-ll-in{grid-template-columns:80px minmax(0,1fr)}
 }
+
+/* The foot stays on screen for the button that acts ("Move 60 to B-02-01").
+   Cancel does not need to: on a shorter iPhone, or in Safari with its bars
+   showing, it sat on top of the suggested bays (28 Dec 2026, Ramsin's phone). */
+.f-foot:not(:has(.f-btn:not(.ghost))){position:static;background:none}
+/* Short screens: the same things, closer together, so the suggested bays show
+   without scrolling on an iPhone SE or in Safari with its bars showing. */
+@media (max-height:700px){
+  .f-body{gap:10px}
+  .f-plate.small .in{padding:6px 14px 8px} .f-plate.small .code{font-size:28px} .f-plate.small .full{margin-top:1px}
+  .f-item{padding:9px 16px} .f-item .q{font-size:26px}
+  .f-qty button{height:54px;width:54px;justify-self:center} .f-qty input{height:54px}
+  .f-scan{padding:10px 14px}
+  .f-plate .bc{display:none} .f-plate:not(.small,.long) .code{font-size:44px}
+  .f-foot{padding-top:8px;padding-bottom:calc(var(--sab) + 8px);gap:8px}
+  .f-btn{min-height:54px;font-size:19px} .f-btn.ghost{font-size:17px}
+}
+/* Why it was refused is read before the way out is pressed. */
+@media (max-height:620px){.f-body:has(.f-refuse)+.f-foot{position:static;background:none}}

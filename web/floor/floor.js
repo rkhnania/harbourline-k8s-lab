@@ -256,7 +256,7 @@ const F = {
     } else if (s.step === 2) {
       const here = this.at(s.from);
       body = `<div><p class="f-lbl">Taking from</p>${this.plate(s.from, true)}</div>`;
-      if (s.task) body += `${this.item(s.sku, this.qtyAt(s.sku, s.from), "here now")}${this.scanBox(`Scan the ${s.sku} label`, "Scan the carton or its pallet label")}`;
+      if (s.task) body += `${this.item(s.sku, this.qtyAt(s.sku, s.from), "here now")}${this.scanBox(`Scan the ${s.sku} label`, "Carton or pallet label")}`;
       else if (!here.length) body += `<div class="f-empty"><b>${esc(s.from)} is empty</b>There is nothing here to move. Scan another bay.</div>${this.scanBox("Scan another bay")}`;
       else body += `${this.scanBox("Scan the item", "Or choose what you are taking below")}<div class="f-pickone">${here.map(l => `<button type="button" data-act="item" data-sku="${esc(l.sku)}">
           <span><b>${esc(l.sku)}</b><span>${esc((this.data.skus[l.sku] || {}).description || "")}</span></span><span class="q">${fmt(l.qty)}</span></button>`).join("")}</div>`;
@@ -268,7 +268,7 @@ const F = {
           <input id="qty-in" type="number" inputmode="numeric" min="1" max="${max}" value="${s.qty}" aria-label="Quantity to move">
           <button type="button" data-act="plus" aria-label="One more">+</button></div>
         ${this.scanBox("Scan the destination")}
-        ${sug.length ? `<p class="f-hint">Suggested, best first. Tap one if you cannot scan its label:</p><div class="f-sugg">${sug.map((x, i) => `<button class="f-chip${i ? "" : " best"}" type="button" data-act="to" data-code="${esc(x.code)}">${esc(x.code.replace(/^WH01-/, ""))}<small>${esc(x.why)} · room ${fmt(x.room)}</small></button>`).join("")}</div>`
+        ${sug.length ? `<p class="f-hint">Suggested, best first. Scan it, or tap it:</p><div class="f-sugg">${sug.map((x, i) => `<button class="f-chip${i ? "" : " best"}" type="button" data-act="to" data-code="${esc(x.code)}">${esc(x.code.replace(/^WH01-/, ""))}<small>${esc(x.why)} · room ${fmt(x.room)}</small></button>`).join("")}</div>`
           : `<p class="f-hint">No ${(this.data.skus[s.sku] || {}).hazard_class ? "dangerous goods bay for this class" : "bay"} with room was found for ${esc(s.sku)}. Scan one you can see.</p>`}`;
     } else if (s.step === 4) {
       const why = s.refused || this.check(s.sku, s.from, s.to, s.qty);
