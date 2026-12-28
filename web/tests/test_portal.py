@@ -53,7 +53,7 @@ async def assistant_suite(b, p):
     async def reset(page): await page.goto(BASE + "__reset"); await page.goto(BASE + "__realistic")
 
     ctx, page = await fresh("assistant"); await reset(page); await page.goto(BASE + "#overview"); await page.wait_for_selector(".as-entry")
-    ok(await page.locator(".suggest .sg").count() > 1 and "Assistant" in await page.inner_text(".suggest h2"), "assistant: the question box joins the suggestions, it does not replace them")
+    ok(await page.locator(".suggest .sg").count() > 1 and " ".join((await page.inner_text(".suggest h2")).split()) == "Plim Assistant", "assistant: the question box joins the suggestions, it does not replace them")
     await page.fill(".as-entry input", "half a ques"); await page.evaluate("renderView({ quiet: true })"); await page.wait_for_timeout(400)
     ok(await page.input_value(".as-entry input") == "half a ques", "assistant: a refresh keeps what someone is typing")
     await page.click(".as-entry [data-as-q='What is running low?']"); await page.wait_for_selector("#assistant .as-src")
@@ -66,6 +66,18 @@ async def assistant_suite(b, p):
     asked = (await (await ctx.request.get(BASE + "__assist")).json())["asked"]
     ok(asked[1]["conversation"] == "c1" and asked[0]["id"] != asked[1]["id"], "assistant: a follow-up belongs to the same conversation")
     ok("no due date" in await text(page, ".as-a p"), "assistant: what is not recorded is said, not guessed")
+
+    # Plim (28 Dec): the star in the rail opens and closes the panel, and says which it is.
+    star = page.locator(".as-nav"); ok(await star.get_attribute("aria-expanded") == "true" and (await star.inner_text()).strip() == "Plim Assistant", "plim: the star in the rail has a name, and says the panel is open")
+    await star.click(); await page.wait_for_selector(".as-nav[aria-expanded=false]"); ok(await page.locator("#assistant").is_hidden() and await star.get_attribute("aria-expanded") == "false" and await page.evaluate("document.activeElement.classList.contains('as-nav')"), "plim: it closes the panel and keeps the focus")
+    await star.click(); ok(await page.locator("#assistant").is_visible() and await page.locator(".as-q").count() == 2, "plim: and opens it again, conversation and all")
+    # Looking it up: the fill never passes the load line (49% down the mark), at any moment.
+    held = []; await page.route("**/assist/ask", lambda r: held.append(r)); await page.fill(".as-foot input", "Where is there room?"); await page.keyboard.press("Enter"); await page.wait_for_selector(".plim-think")
+    tops = await page.evaluate("""() => { const f = document.querySelectorAll(".plim-think .plim-mark")[1], a = f.getAnimations()[0]; a.pause();
+      return [...Array(25).keys()].map(i => { a.currentTime = i * 100; return parseFloat(getComputedStyle(f).clipPath.slice(6)); }); }""")
+    ok(min(tops) == 49 and max(tops) == 97, f"plim: while it looks it fills, and stops at the line ({min(tops)}..{max(tops)}% from the top)")
+    await page.emulate_media(reduced_motion="reduce"); ok(await page.evaluate("document.querySelectorAll('.plim-think .plim-mark')[1].getAnimations().length") == 0, "plim: still, for people who ask for less motion")
+    await page.emulate_media(reduced_motion="no-preference"); await held[0].fulfill(json={"conversation": "c1", "text": "ok"}); await page.locator(".plim-think").wait_for(state="detached"); await page.unroute("**/assist/ask")
 
     # What an answer contains is text, whatever it looks like.
     await page.goto(BASE + say(say="<img src=x onerror=alert(1)> **HL-CRT-0002** <a href=//evil>go</a>")); await page.goto(BASE + "#overview"); await page.wait_for_selector(".as-entry")
@@ -103,7 +115,7 @@ async def assistant_suite(b, p):
 
     # The search bar: questions go to the Assistant, names still find things.
     await page.keyboard.press("Control+k"); await page.locator(".pal-item").first.wait_for(); await page.fill("#pal-q", "HL-CRT"); ok("HL-CRT-0002" in await page.locator(".pal-item").first.inner_text(), "assistant: a code in the search bar still finds the item first")
-    await page.fill("#pal-q", "Where is there room?"); ok("Ask the assistant" in await page.locator(".pal-item").first.inner_text(), "assistant: a question in the search bar offers the assistant first")
+    await page.fill("#pal-q", "Where is there room?"); ok("Ask Plim" in await page.locator(".pal-item").first.inner_text(), "assistant: a question in the search bar offers the assistant first")
     await page.goto(BASE + say(say=None)); await page.goto(BASE + "#overview"); await page.wait_for_selector(".as-entry"); await page.keyboard.press("Control+k"); await page.fill("#pal-q", "Where is there room?"); await page.keyboard.press("Enter")
     await page.wait_for_selector("#assistant .as-src"); ok("Bulk storage" in await page.inner_text("#assistant .as-t"), "assistant: and Enter asks it")
     await ctx.close()
@@ -119,6 +131,7 @@ async def assistant_suite(b, p):
     await page.goto(BASE + say(off=True)); await ctx.close()
     ctx, page = await fresh("assistant-off", allow=("status of 502",), ready=False); await page.wait_for_timeout(300)
     ok("Suggestions" in await page.inner_text(".suggest h2") and await page.locator(".as-entry").count() == 0 and "Find a SKU, location" in await page.inner_text(".find-bar"), "assistant: without the service, every page is as it was before it")
+    ok(await page.locator(".as-nav").is_hidden() and await page.locator(".plim-mark:visible").count() == 0 and "#i-sparkle" in await page.inner_html(".find-bar"), "plim: no star anywhere when there is no assistant")
     await page.keyboard.press("Control+k"); await page.locator(".pal-item").first.wait_for(); await page.fill("#pal-q", "where is the carton"); ok(await page.locator(".pal-item").count() == 0, "assistant: and the search bar offers no assistant")
     await page.goto(BASE + "__reset"); await ctx.close()
 
@@ -130,6 +143,10 @@ async def assistant_suite(b, p):
         ok(await overflow(page) <= 0 and (box["width"] == vw if tag == "phone" else box["width"] < vw), f"assistant {tag}: fits ({box['width']:.0f} of {vw}px)")
         small = await page.evaluate("[...document.querySelectorAll('#assistant button')].filter(e=>e.getBoundingClientRect().height<36&&!e.matches('.as-more')).length"); ok(small == 0, f"assistant {tag}: buttons are big enough to tap")
         ok(await page.evaluate("document.activeElement.tagName") != "INPUT", f"assistant {tag}: the keyboard does not cover the answer")
+        head = await page.evaluate("""() => { const r = s => document.querySelector("#assistant " + s).getBoundingClientRect(), n = r(".plim-lock"), w = r(".plim-word"), a = r(".plim-name > span:last-child"), k = r(".as-head button");
+          return { gap: Math.round(k.left - n.right), word: Math.round(w.width), apart: Math.round(a.left - w.right) }; }""")
+        ok(head["gap"] >= 8 and head["word"] > 40 and head["apart"] > 2, f"plim {tag}: the whole name fits beside the buttons ({head})")
+        ok(await page.locator(".as-nav").is_visible() == (tag == "ipad"), f"plim {tag}: the star is in the rail on a tablet, not in the phone's bar")
         await snap(page, f"assistant-{tag}"); await page.locator("[data-as-do=close]").tap(); ok(await page.locator("#assistant").is_hidden(), f"assistant {tag}: closes")
         await ctx.close()
 
@@ -938,7 +955,7 @@ async def main():
                 if r in ("overview","stock","outbound","inbound"): await snap(page, f"{name}-{r}", full_page=(name=="tablet"))
             if name=="phone":
                 nav = await page.evaluate("getComputedStyle(document.querySelector('.sidebar')).position"); ok(nav=="fixed","phone: nav is a fixed bottom bar")
-                h = await page.evaluate("Math.min(...[...document.querySelectorAll('.nav-btn')].map(e=>e.getBoundingClientRect().height))"); ok(h>=44, f"phone: nav targets >= 44px ({h:.0f})")
+                h = await page.evaluate("Math.min(...[...document.querySelectorAll('.nav-btn')].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect().height))"); ok(h>=44, f"phone: nav targets >= 44px ({h:.0f})")
                 await page.goto(BASE+"#stock"); await page.wait_for_selector('[data-action="move"]')
                 await page.evaluate("localStorage.setItem('plimsoll.operator','Ramsin')"); await page.reload(); await page.wait_for_selector('[data-action="move"]')
                 await page.locator('[data-action="move"]').first.click(); await page.wait_for_selector("dialog#modal[open]"); await page.wait_for_timeout(300)

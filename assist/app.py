@@ -102,7 +102,7 @@ def _uuid(value):
 @app.errorhandler(psycopg.Error)
 def _database(e):
     log.error("assistant database: %s", e.__class__.__name__)
-    return jsonify(error="The assistant is not available right now. The rest of Plimsoll works as usual."), 503
+    return jsonify(error="Plim is not available right now. The rest of Plimsoll works as usual."), 503
 
 
 @app.route("/health")
@@ -139,7 +139,7 @@ def ask():
     if conversation is not None and not (conversation := _uuid(conversation)):
         return jsonify(error="no such conversation"), 404
     if provider is None:
-        return jsonify(error="The assistant is switched off."), 503
+        return jsonify(error="Plim is switched off."), 503
 
     try:
         conversation, done = store.begin(owner, top, turn, conversation, question, MAX_QUESTIONS, MAX_USD)
@@ -164,10 +164,10 @@ def ask():
         ACCOUNT.set(0)
     except AccountProblem:
         ACCOUNT.set(1)
-        shown, outcome, code = {"text": "The assistant's AI account needs attention: its credit or its key. Tell whoever looks after Plimsoll. "
+        shown, outcome, code = {"text": "Plim's AI account needs attention: its credit or its key. Tell whoever looks after Plimsoll. "
                                         "Everything else works as usual."}, "failed", 503
     except ProviderDown:
-        shown, outcome, code = {"text": "The assistant could not be reached. Try again in a minute. The rest of Plimsoll works as usual."}, "failed", 503
+        shown, outcome, code = {"text": "Plim could not be reached. Try again in a minute. The rest of Plimsoll works as usual."}, "failed", 503
     except Exception:
         log.exception("question failed")
         shown, outcome, code = {"text": "Something went wrong with that question. Try again."}, "failed", 500

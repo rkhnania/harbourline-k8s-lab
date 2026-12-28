@@ -111,4 +111,4 @@ class DemoProvider:
         for words, name, _ in self.RULES:
             if name in offered and any(w in asked for w in words):
                 return Reply([{"type": "tool_use", "id": f"demo_{len(messages)}", "name": name, "input": {}}], "tool_use", {})
-        return Reply([{"type": "text", "text": "The demo assistant only knows a few questions. Try: What is running low?"}], "end_turn", {})
+        return Reply([{"type": "text", "text": "In test mode Plim only knows a few questions. Try: What is running low?"}], "end_turn", {})

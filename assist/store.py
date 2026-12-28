@@ -101,7 +101,7 @@ class Store:
             if spent["mine"] >= max_questions:
                 raise LimitReached(f"You have asked {max_questions} questions today, which is the limit. It starts again tomorrow.")
             if spent["usd"] >= max_usd:
-                raise LimitReached("The assistant has reached today's spending limit. It starts again tomorrow. The rest of Plimsoll works as usual.")
+                raise LimitReached("Plim has reached today's spending limit. It starts again tomorrow. The rest of Plimsoll works as usual.")
             if not conversation_id:
                 conversation_id = uuid.uuid4()
                 title = question if len(question) <= 60 else question[:57].rstrip() + "..."

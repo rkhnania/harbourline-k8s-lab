@@ -44,7 +44,7 @@ const finder = {
     const none = !this.shown.length;
     if (assistant.ready && q && (words.length > 2 || q.endsWith("?") || (none && this.items.length))) {
       const typed = $("#pal-q").value.trim();
-      this.shown.unshift({ kind: "Assistant", icon: "sparkle", tone: "teal", id: typed, label: "Ask the assistant", meta: "", go: () => assistant.ask(typed) });
+      this.shown.unshift({ kind: "Plim Assistant", mark: true, tone: "slate", id: typed, label: "Ask Plim", meta: "", go: () => assistant.ask(typed) });
       this.active = Math.min(this.active, this.shown.length - 1);
     }
     if (!this.items.length && !this.shown.length) { list.innerHTML = `<li class="pal-empty">Loading…</li>`; return; }
@@ -54,7 +54,7 @@ const finder = {
     list.innerHTML = empty + this.shown.map((it, i) => {
       const head = it.kind !== last ? `<li class="pal-group" role="presentation">${esc(it.kind)}</li>` : ""; last = it.kind;
       return `${head}<li class="pal-item" role="option" id="pal-${i}" data-i="${i}" aria-selected="${i === this.active}">
-        <span class="p-ico t-${it.tone}">${ic(it.icon)}</span>
+        <span class="p-ico t-${it.tone}">${it.mark ? assistant.mark("s") : ic(it.icon)}</span>
         <span class="p-main"><span class="p-id">${esc(it.id)}</span><span class="p-label" style="display:block">${esc(it.label)}</span></span>
         <span class="p-meta">${esc(it.meta)}</span></li>`;
     }).join("");

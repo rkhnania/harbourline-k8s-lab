@@ -1,8 +1,9 @@
-# The Assistant
+# Plim, the Assistant
 
 Questions about the warehouse, asked in plain words and answered from Plimsoll's
 own records. Service: `assist/` ("Plimsoll Assist"). Screen: the box on the
 Overview, the search bar, and the panel (`web/js/assistant.js`). VM cluster only.
+Its name, mark and colours: [assistant-brand.md](assistant-brand.md).
 
 **Phase 1 is read only.** It answers. It cannot move, receive, pick, dispatch or
 adjust anything. Proposing a move for a supervisor to approve is Phase 3.

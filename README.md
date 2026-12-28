@@ -22,7 +22,7 @@ The Plimsoll line is the mark on a ship's hull for its maximum safe load.
   stock from it.
 - **[Portal](docs/portal.md)** for the desk, **[Floor](docs/floor-app.md)** for
   phones and scanners, and a [3D map](docs/warehouse-map.md) of every bay.
-- **[The Assistant](docs/assistant.md)** answers questions from Plimsoll's own
+- **[Plim, the Assistant](docs/assistant.md)** answers questions from Plimsoll's own
   records. It can read, never change.
 - **[Two live copies of the database](docs/database-ha.md)**: a failover under
   load took 1.8 seconds and lost nothing.

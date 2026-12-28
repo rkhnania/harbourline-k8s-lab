@@ -1,5 +1,5 @@
 "use strict";
-/* Plimsoll Portal - the Assistant
+/* Plimsoll Portal - Plim, the Assistant
    The question box on the Overview, and the panel with the conversation.
 
    Optional by design: start() asks /assist/status once after sign-in, and until
@@ -24,24 +24,33 @@ const assistant = {
       if (!s || !s.available) return;
       Object.assign(this, { ready: true, demo: s.demo, prompts: s.prompts || [], max: s.max_question || 500 });
     } catch { return; }                            // not there, or not for this role
-    $(".find-bar span").textContent = "Find a SKU, or ask a question";
-    $("#pal-q").placeholder = "Find a SKU, or ask a question";
+    $(".find-bar span").textContent = "Find a SKU, or ask Plim";
+    $(".find-bar .ic").outerHTML = this.mark("s");
+    $("#pal-q").placeholder = "Find a SKU, or ask Plim";
+    $(".as-nav").hidden = false;
     // The Overview may have been painted before this answered.
     const box = $(".suggest");
     if (box && !$(".as-entry", box)) {
-      box.setAttribute("aria-label", "Assistant");
-      $("h2", box).innerHTML = `${ic("sparkle")}Assistant`;
+      box.setAttribute("aria-label", "Plim Assistant");
+      $("h2", box).innerHTML = this.lockup();
       box.insertAdjacentHTML("beforeend", this.entry());
     }
   },
 
+  // --------------------------------------------------------------- the brand
+  // docs/assistant-brand.md. "s" is the heavier cut, for 28 px and under.
+  mark: cut => `<svg class="plim-mark" aria-hidden="true"><use href="#plim${cut ? `-${cut}` : ""}"></use></svg>`,
+  lockup: () => `<span class="plim-lock">${assistant.mark()}<span class="plim-name"><svg class="plim-word" aria-hidden="true"><use href="#plim-word"></use></svg><span class="sr-only">Plim </span><span>Assistant</span></span></span>`,
+  // Thinking: it fills, and stops at the line.
+  wait: text => `<div class="as-wait" role="status"><span class="plim-think" aria-hidden="true">${["rim", "fill", "top"].map(p => assistant.mark(p)).join("")}</span>${text}</div>`,
+
   // --------------------------------------------------------------- pieces
   form: (placeholder, value = "") => `<form class="as-ask" data-as-ask autocomplete="off">
-      <input name="q" aria-label="Ask the assistant" placeholder="${esc(placeholder)}" maxlength="${assistant.max}" value="${esc(value)}" enterkeyhint="send">
+      <input name="q" aria-label="Ask Plim" placeholder="${esc(placeholder)}" maxlength="${assistant.max}" value="${esc(value)}" enterkeyhint="send">
       <button class="as-send" type="submit" aria-label="Ask">${ic("arrow")}</button></form>`,
   chips: list => list.length ? `<div class="as-prompts">${list.map(p => `<button type="button" data-as-q="${esc(p)}">${esc(p)}</button>`).join("")}</div>` : "",
   entry() {
-    return this.ready ? `<div class="as-entry">${this.form("Ask about stock, orders or loads", this.draft)}${this.chips(this.prompts)}</div>` : "";
+    return this.ready ? `<div class="as-entry">${this.form("Ask Plim about stock or orders", this.draft)}${this.chips(this.prompts)}</div>` : "";
   },
   prose: text => String(text || "").split(/\n{2,}/).map(p => `<p>${esc(p).replace(AS_CODE, c => `<b>${c}</b>`)}</p>`).join(""),
 
@@ -89,12 +98,12 @@ const assistant = {
   },
   turn(t, i) {
     const a = t.answer;
-    return `<div class="as-q">${esc(t.question)}</div>` + (!a ? `<div class="as-wait" role="status"><i></i>Looking it up</div>`
+    return `<div class="as-q">${esc(t.question)}</div>` + (!a ? this.wait("Plim is looking it up")
       : `<div class="as-a">${this.prose(a.text)}${this.tables(a.tables || [], i)}${this.source(a)}
          ${a.again ? `<button type="button" class="as-more" data-as-again="${i}">Try again</button>` : ""}</div>`);
   },
   history() {
-    if (this.past === "loading") return `<div class="as-wait" role="status"><i></i>Opening earlier conversations</div>`;
+    if (this.past === "loading") return this.wait("Opening earlier conversations");
     if (!Array.isArray(this.past)) return `<p class="as-note">${esc(this.past)}</p>`;
     return this.past.length ? `<ul class="as-conv">${this.past.map(c => `<li><button type="button" class="open" data-as-open="${esc(c.id)}">${esc(c.title)}<span>${esc(relTime(c.updated_at))}</span></button>
         ${this.sure === c.id ? `<button type="button" class="as-sure" data-as-forget="${esc(c.id)}">Delete</button>`
@@ -108,13 +117,13 @@ const assistant = {
     const asked = new Set(this.turns.map(t => t.question));
     const next = last && last.answer ? (last.answer.follow_ups || []).concat(this.prompts).filter(p => !asked.has(p)).slice(0, 2) : [];
     const old = $(".as-foot input", el), typed = old ? old.value : "", had = old && document.activeElement === old;
-    $("#as-body").innerHTML = `<header class="as-head"><h2>${ic("sparkle")}Assistant</h2>
+    $("#as-body").innerHTML = `<header class="as-head"><h2>${this.lockup()}</h2>
         <button type="button" class="as-ib" data-as-do="past" aria-label="Earlier conversations" title="Earlier conversations" aria-pressed="${this.past !== null}">${ic("clock")}</button>
         <button type="button" class="as-ib" data-as-do="new" aria-label="New conversation" title="New conversation">${ic("adjust")}</button>
-        <button type="button" class="as-ib" data-as-do="close" aria-label="Close the assistant" title="Close">${ic("x")}</button></header>
+        <button type="button" class="as-ib" data-as-do="close" aria-label="Close Plim" title="Close">${ic("x")}</button></header>
       <div class="as-log" tabindex="-1">${this.past !== null ? this.history()
-        : this.turns.map((t, i) => this.turn(t, i)).join("") || `<div class="as-hello"><p>Ask about stock, locations, orders or loads. Answers come from what Plimsoll has recorded. The assistant can't change anything.</p>${this.chips(this.prompts)}</div>`}</div>
-      <footer class="as-foot">${this.past === null ? this.chips(next) : ""}${this.form(this.turns.length ? "Ask a follow-up" : "Ask a question")}
+        : this.turns.map((t, i) => this.turn(t, i)).join("") || `<div class="as-hello"><p>Ask about stock, locations, orders or loads. Answers come from what Plimsoll has recorded. Plim can't change anything.</p>${this.chips(this.prompts)}</div>`}</div>
+      <footer class="as-foot">${this.past === null ? this.chips(next) : ""}${this.form(this.turns.length ? "Ask Plim a follow-up" : "Ask Plim a question")}
         ${this.demo ? `<p class="as-note">Test mode: real figures, but no AI is connected yet, so it only knows a few questions.</p>` : ""}</footer>`;
     const input = $(".as-foot input", el);
     input.value = typed; $(".as-foot .as-send", el).disabled = this.waiting;
@@ -126,6 +135,7 @@ const assistant = {
   show() {
     const el = $("#assistant");
     if (!el.open) { if (matchMedia("(max-width:719px)").matches) el.showModal(); else el.show(); }
+    $(".as-nav").setAttribute("aria-expanded", "true");
     this.paint();
   },
   close() { $("#assistant").close(); const f = $(".as-entry input") || $(".find-bar"); if (f && f.offsetParent) f.focus({ preventScroll: true }); },
@@ -157,7 +167,7 @@ const assistant = {
       // question that did get through is answered - and paid for - once.
       const same = e.status === 0 || e.status === 409 || e.status === 502 || e.status === 504;
       if (!same) t.id = crypto.randomUUID ? crypto.randomUUID() : asUuid();
-      answer = { text: b.text || b.error || "The assistant didn't answer. The rest of Plimsoll works as usual.", again: e.status !== 429 && e.status !== 400 };
+      answer = { text: b.text || b.error || "Plim didn't answer. The rest of Plimsoll works as usual.", again: e.status !== 429 && e.status !== 400 };
     }
     if (seq !== this.seq) return;                  // a new conversation was started meanwhile
     t.answer = answer; this.waiting = false;
@@ -209,6 +219,10 @@ document.addEventListener("click", e => {
   const d = b.dataset;
   if (d.asQ) return void assistant.ask(d.asQ);
   if (d.asDo === "close") return void assistant.close();
+  if (d.asDo === "toggle") {                       // the star in the rail: open, and closed again
+    if ($("#assistant").open) { assistant.close(); return void b.focus({ preventScroll: true }); }
+    assistant.show(); return void $(matchMedia("(pointer:coarse)").matches ? "#assistant .as-log" : "#assistant .as-foot input").focus({ preventScroll: true });
+  }
   if (d.asDo === "new") return void assistant.fresh();
   if (d.asDo === "past") return void assistant.showPast();
   if (d.asOpen) return void assistant.openPast(d.asOpen);
@@ -218,6 +232,7 @@ document.addEventListener("click", e => {
     const log = $("#assistant .as-log"), y = log.scrollTop; assistant.open_.add(d.asMore); assistant.paint(); $("#assistant .as-log").scrollTop = y;
   }
 });
+$("#assistant").addEventListener("close", () => $(".as-nav").setAttribute("aria-expanded", "false"));
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && $("#assistant").open && !$("dialog[open]:not(#assistant)")) { e.preventDefault(); assistant.close(); }
 });

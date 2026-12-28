@@ -1,5 +1,10 @@
 # Plimsoll design system — v3 (17 Dec 2026)
 
+## Plim (28 Dec 2026)
+
+The Assistant has its own mark, name and colours: [assistant-brand.md](assistant-brand.md).
+The star is only ever the Assistant. The plain sparkle stays for everything else.
+
 ## v3.1 (17 Dec 2026, later): real screens, real codes, and Floor
 
 - **The page uses the whole window.** v2 capped `.view` at 1380 px, so on a
