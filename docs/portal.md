@@ -30,7 +30,10 @@ under that same policy.
   day by day** (7/14/30 days, hover or arrow keys to read a day, a table view)
   rebuilt from the movement ledger by Insight's `/reports/daily`.
 - **Search anywhere** (`Ctrl K` or `/`): SKUs, locations, orders and receipts,
-  straight to the document.
+  straight to the document. A question goes to Plim.
+- **[Plim, the Assistant](assistant.md)** answers questions in plain words from
+  Plimsoll's own records, from the star in the side menu, the box on the Overview
+  or search. It can read, never change. VM cluster only.
 - **A panel per SKU**: every location it is in, its own 30-day history and its
   latest movements, one click from any stock line.
 - **Pick lists**: each open order line says which locations to pick from, by

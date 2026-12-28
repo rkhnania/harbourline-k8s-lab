@@ -45,8 +45,8 @@ references' ideas; v3 takes their look as well:
 | Phone: two cards a row, floating nav with a lighter pill for the current page | Same |
 | Blurred blue-grey photo ground | A soft blue-grey gradient ground (no image to download) |
 
-Not taken: the weather, the football score, the avatar photo, and an AI chat
-(Plimsoll has none; nothing on the page pretends otherwise).
+Not taken: the weather, the football score and the avatar photo. The AI chat was
+left out too, until Plimsoll had a real one: [Plim](assistant.md), 26 Dec 2026.
 
 Light mode still works; the drum cards stay dark graphite in it, because the
 drums are drawn for a dark card.

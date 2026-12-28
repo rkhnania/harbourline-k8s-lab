@@ -19,6 +19,7 @@
       <h2>Empty bays</h2>${[...empty("BULK"), ...empty("PICK")].map(bay).join("")}
       <h2>Dangerous goods bays</h2>${locs.filter(l => l.dg_class).map(bay).join("")}
       <h2>Items</h2>${skus.map(s => label(s.sku, s.sku, s.description + (s.hazard_class ? ` · ${s.hazard_class}` : ""), "sku")).join("")}`;
+    for (const s of box.querySelectorAll(".lb-bc svg")) s.style.width = `${s.viewBox.baseVal.width * 2}px`;
   } catch (e) {
     box.innerHTML = `<p>Could not load the codes: ${esc(e.message)}. Sign in to the Portal or Floor in this browser first.</p>`;
   }

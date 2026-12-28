@@ -9,7 +9,31 @@ is the company; Plimsoll is the product.
 > insuring the crew. A system whose entire job is knowing how much can safely
 > be held and moved is named after the mark that says so.
 
-![How one pick moves through the tiers](images/diagram-plimsoll.png)
+```mermaid
+flowchart TB
+  B["Portal in a browser"]
+  P["Floor app on a phone"]
+  R["RF scanner"]
+  W["<b>web</b><br/>serves the Portal and Floor,<br/>passes on /api, /reports and /assist"]
+  D["<b>deck</b><br/>scanner gateway"]
+  A["<b>assist</b>: Plim<br/>reads only, VM cluster only"]
+  C["<b>api</b>: Core<br/>receive, put away, pick, dispatch"]
+  I["<b>reports</b>: Insight<br/>figures and the audit"]
+  DB[("<b>PostgreSQL</b><br/>stock and ledger, one transaction.<br/>The rules are enforced here")]
+  AI["Claude API"]
+  B -->|HTTPS| W
+  P -->|HTTPS| W
+  R -->|TCP| D
+  W --> C
+  W --> I
+  W --> A
+  D --> C
+  A -->|reads| C
+  A -->|reads| I
+  A -->|"question and facts"| AI
+  C -->|writes| DB
+  I -->|"SELECT only"| DB
+```
 
 Warehouse systems have a shape. This document takes a conventional tier-3 WMS
 architecture — the Blue Yonder/MOCA pattern: a Portal tier, a middleware tier,
@@ -27,7 +51,9 @@ plainly is more valuable than a diagram where everything fits.
 | **Plimsoll Portal** | `harbourline-web` — the browser front end | Portal tier |
 | **Plimsoll Core** | `harbourline-api` — shipment operations | MOCA middleware |
 | **Plimsoll Insight** | `harbourline-reports` — aggregation | reporting tier |
-| **Plimsoll Deck** | planned — RF gun gateway | StayLinked |
+| **Plimsoll Deck** | `harbourline-deck` — RF gun gateway | StayLinked |
+| **Plimsoll Floor** | the operator app for phones, served by `harbourline-web` ([how it works](floor-app.md)) | RF screens |
+| **Plim** | `harbourline-assist` — questions answered from the records, read only ([how it works](assistant.md)) | none |
 
 **The Kubernetes objects keep their `harbourline-` names on purpose.** Renaming
 them would mean a new namespace, and every SealedSecret in this repository is

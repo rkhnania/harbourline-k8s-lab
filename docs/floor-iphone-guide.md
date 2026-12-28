@@ -2,8 +2,9 @@
 
 How to put the Floor app (the operator app, [`docs/floor-app.md`](floor-app.md))
 on a phone and try every part of it. Written from the first real run on
-12 Dec 2026, mistakes included; screens updated 17 Dec 2026 for the new design
-(round controls, state-coloured cards, and the load line drawn as a drum).
+12 Dec 2026, mistakes included. **Checked step by step on 28 Dec 2026** against
+the demo's own code: every screen, number and message below is what it shows,
+including the dangerous goods rules (test 5).
 
 It runs as a **public demo on Cloudflare Workers**: the real Floor app, with
 lab data in memory instead of the real database. No sign-in, nothing at home
@@ -76,8 +77,10 @@ cd /mnt/c/Users/Ramsin/Claude/harbourline-k8s-lab && git pull --rebase && make f
 On the phone, close the app fully (swipe it away) and open it again to pick
 up the new version.
 
-> **After the 17 Dec redesign, run this once** — until you do, the public demo
-> still shows the old look.
+> **The demo does not update itself.** A push updates the clusters; the demo
+> waits for the command above. Quick check that it is current: the
+> [label sheet](https://plimsoll-floor.harbourline-lab.workers.dev/floor/labels.html)
+> has a **Dangerous goods bays** section.
 
 ---
 
@@ -111,23 +114,46 @@ Bay labels carry the bay's **full layout code** (`WH01-…`), as the label on th
 steel would; the app knows the short code from it. Every label below was
 checked by decoding it back with the same reader the iPhone uses.
 
-### Bays in use
+Too small to read? Zoom the page in. Don't zoom out: the bars become thinner
+than the screen can draw.
 
-| | |
-|---|---|
-| <img src="images/floor-labels/RECV-01.png" width="380"> | <img src="images/floor-labels/RECV-02.png" width="380"> |
-| <img src="images/floor-labels/A-01-01.png" width="380"> | <img src="images/floor-labels/A-01-02.png" width="380"> |
-| <img src="images/floor-labels/A-02-01.png" width="380"> | <img src="images/floor-labels/B-01-01.png" width="380"> |
-| <img src="images/floor-labels/B-01-02.png" width="380"> | <img src="images/floor-labels/B-02-01.png" width="380"> |
-| <img src="images/floor-labels/DISP-01.png" width="380"> | <img src="images/floor-labels/A01-R01-B01-L03.png" width="380"> |
+### Bays
+
+<img src="images/floor-labels/RECV-01.png" width="600" alt="RECV-01">
+
+<img src="images/floor-labels/RECV-02.png" width="600" alt="RECV-02">
+
+<img src="images/floor-labels/A-01-01.png" width="600" alt="A-01-01">
+
+<img src="images/floor-labels/A-01-02.png" width="600" alt="A-01-02">
+
+<img src="images/floor-labels/A-02-01.png" width="600" alt="A-02-01">
+
+<img src="images/floor-labels/B-01-01.png" width="600" alt="B-01-01">
+
+<img src="images/floor-labels/B-01-02.png" width="600" alt="B-01-02">
+
+<img src="images/floor-labels/B-02-01.png" width="600" alt="B-02-01">
+
+<img src="images/floor-labels/DISP-01.png" width="600" alt="DISP-01">
+
+<img src="images/floor-labels/A01-R01-B01-L03.png" width="600" alt="A01-R01-B01-L03">
+
+<img src="images/floor-labels/DG-01.png" width="600" alt="DG-01">
+
+<img src="images/floor-labels/DG-02.png" width="600" alt="DG-02">
 
 ### Items
 
-| | |
-|---|---|
-| <img src="images/floor-labels/HL-PAL-0001.png" width="380"> | <img src="images/floor-labels/HL-CRT-0002.png" width="380"> |
-| <img src="images/floor-labels/HL-BAT-0003.png" width="380"> | <img src="images/floor-labels/HL-FLU-0004.png" width="380"> |
-| <img src="images/floor-labels/HL-STR-0005.png" width="380"> | |
+<img src="images/floor-labels/HL-PAL-0001.png" width="600" alt="HL-PAL-0001">
+
+<img src="images/floor-labels/HL-CRT-0002.png" width="600" alt="HL-CRT-0002">
+
+<img src="images/floor-labels/HL-BAT-0003.png" width="600" alt="HL-BAT-0003">
+
+<img src="images/floor-labels/HL-FLU-0004.png" width="600" alt="HL-FLU-0004">
+
+<img src="images/floor-labels/HL-STR-0005.png" width="600" alt="HL-STR-0005">
 
 **No camera handy?** Every scan box takes typing: tap it, type the code (the
 short code works, e.g. `RECV-01`), and tap the green **Enter** button that
@@ -144,7 +170,7 @@ This morning's delivery is waiting on the dock: strapping and cartons in
 |---|---|---|
 | 1 | Home → **Put away** → tap **HL-STR-0005** (60) | Step 1 of 4: *Go to this bay and scan its label* — **RECV-01** |
 | 2 | Tap the **camera** button, allow the camera, scan **RECV-01** | Step 2: *Scan the HL-STR-0005 label* |
-| 3 | Scan **HL-STR-0005** | Step 3: quantity **60**; suggestions **B-02-01** (pick face, room 152) then an empty bay |
+| 3 | Scan **HL-STR-0005** | Step 3: quantity **60**; suggestions **B-02-01** (pick face, room 152), then **A-02-01** (empty bay, room 800) |
 | 4 | Scan **B-02-01** — or tap its box | Step 4: the **load line** as a drum — green **48** there now, striped teal **+60** from you, **92** room left; **108 of 200** |
 | 5 | Tap **Move 60 to B-02-01** | A green tick, **Moved 60 to B-02-01**, and the ledger line with your name |
 
@@ -164,7 +190,8 @@ adding, and the white chip is how full the bay will be.
 **Why the suggestions are in that order:** the pick face that already holds
 strapping comes first (pickers take it from there); then bulk that holds it;
 then the **smallest empty bay it fits** — best fit, so big floor bays stay
-free for big loads. Dangerous goods are only ever suggested empty bays.
+free for big loads. Dangerous goods skip all of that: they are only ever
+suggested a bay for their class.
 
 ## Part F — test 2: the wrong bay and the wrong item
 
@@ -202,6 +229,28 @@ Home → **Replenish** → the task **B-01-01 at 18%, refill from A-01-01**. Sca
 face (164); scan **B-01-01**; the drum fills exactly to the load line,
 **200 of 200**, 0 room left; move it.
 
+## Part I — test 5: dangerous goods
+
+The lithium cells live in **WH01-DG-01**, the bay for class 9. Try to put them
+somewhere else:
+
+1. Home → **Move** → scan **DG-01** (or type `WH01-DG-01`). It holds one item,
+   **HL-BAT-0003**, marked *Dangerous goods UN3480, class 9*, so the app goes
+   straight to *how many*. It suggests no bay, because the only one for class 9
+   is the one you are standing at.
+2. Scan **A-02-01**, an ordinary bay with plenty of room.
+
+You should see **Wrong bay for dangerous goods** — *HL-BAT-0003 is UN3480,
+class 9. A-02-01 is an ordinary bay. Take it to WH01-DG-01. Nothing has moved.*
+There is no Move button, only **Choose another bay**.
+
+<img src="images/floor-guide/11-dangerous-goods.png" width="240" alt="Wrong bay for dangerous goods">
+
+It works the other way too: take cartons from **A-01-02** and scan **DG-01**.
+*WH01-DG-01 is for dangerous goods. It takes class 9 dangerous goods only, and
+HL-CRT-0002 is ordinary stock.* The rules are in
+[dangerous-goods.md](dangerous-goods.md).
+
 ---
 
 ## Troubleshooting
@@ -209,7 +258,7 @@ face (164); scan **B-01-01**; the drum fills exactly to the load line,
 | What happens | Why | Fix |
 |---|---|---|
 | The link does not load right after the first deploy | A new workers.dev subdomain takes a few minutes | Wait 2–3 minutes, reload |
-| Still the old look after a redeploy | The installed app kept the old files | Close it fully (swipe it away) and reopen; still old: Safari **Settings → Safari → Clear History and Website Data**, then reinstall |
+| Still the old version after a redeploy | The installed app kept the old files | Close it fully (swipe it away) and reopen; still old: Safari **Settings → Safari → Clear History and Website Data**, then reinstall |
 | Typed a code and nothing happens | Typed codes need submitting | Tap the green **Enter** button (or the keyboard's blue key) |
 | *Camera not available here* | Opened over plain HTTP, or another browser's restriction | Use the `https://…workers.dev` link in **Safari** |
 | *Camera access was refused* | You tapped *Don't Allow* once | iPhone **Settings → Safari → Camera → Allow**, or long-press the app → reinstall |
@@ -228,7 +277,7 @@ demo completely:
 cd /mnt/c/Users/Ramsin/Claude/harbourline-k8s-lab/cloudflare/floor-demo && npx -y wrangler@4 delete plimsoll-floor
 ```
 
-## What this shows (for an interview)
+## How it is built
 
 - **A real delivery path for a front end:** the same files serve two
   Kubernetes clusters through nginx and a public edge demo through Workers —
@@ -241,8 +290,8 @@ cd /mnt/c/Users/Ramsin/Claude/harbourline-k8s-lab/cloudflare/floor-demo && npx -
   CSP; the camera is allowed for this site only (`camera=(self)`).
 - **Screens that cannot go stale:** every picture in this guide is generated
   from the app itself (`make docs-images`, headless Chromium against the same
-  stand-in backend the tests use), so a redesign updates the guide by rerunning
-  one command.
+  stand-in backend the tests use), and the tests fail if the app has changed
+  since the pictures were made.
 - **Found by testing on a real phone:** there was no visible button to submit
   a typed code — the keyboard key is easy to miss. Fixed the same day (the
   **Enter** button), with a test so it cannot come back.

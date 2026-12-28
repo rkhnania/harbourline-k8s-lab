@@ -13,6 +13,7 @@ import asyncio, os, subprocess, sys, time
 from pathlib import Path
 from playwright.async_api import async_playwright
 from PIL import Image
+from made_from import STAMP, made_from
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent
@@ -21,6 +22,9 @@ PORT = int(os.environ.get("PORT", "8098"))
 BASE = f"http://127.0.0.1:{PORT}/"
 BG = (16, 22, 27)
 
+
+LABELS = {"RECV-01", "RECV-02", "A-01-01", "A-01-02", "A-02-01", "B-01-01", "B-01-02", "B-02-01", "DISP-01", "A01-R01-B01-L03", "DG-01", "DG-02",
+          "HL-PAL-0001", "HL-CRT-0002", "HL-BAT-0003", "HL-FLU-0004", "HL-STR-0005"}   # shown in docs/floor-iphone-guide.md
 
 def shrink(path):
     """Smaller files for the repo when libimagequant is installed (pip install
@@ -104,13 +108,13 @@ async def floor(b, p):
     ctx = await b.new_context(**p.devices["iPhone 13"])
     pg = await ctx.new_page()
     async def shot(name):              # iPhone 13 is 3x; 2x is sharp in the guide and half the size
-        await pg.wait_for_timeout(350); await pg.screenshot(path=G / f"{name}.png")
+        await pg.wait_for_timeout(700); await pg.screenshot(path=G / f"{name}.png")
         im = Image.open(G / f"{name}.png"); im.resize((780, round(im.height * 780 / im.width)), Image.LANCZOS).save(G / f"{name}.png")
     async def scan(code): await pg.fill("#scan-in", code); await pg.press("#scan-in", "Enter"); await pg.wait_for_timeout(250)
 
     # This morning's delivery is on the dock, as in the guide.
     await pg.goto(BASE + "__reset")
-    for line, qty in ((1, 300), (2, 60)):
+    for line, qty in ((1, 120), (2, 60)):   # what the public demo starts with
         await pg.request.post(BASE + "api/receipts/RCV-5001/receive", data={"line_no": line, "qty": qty, "actor": "seed"})
     await pg.goto(BASE + "floor/"); await pg.wait_for_selector("#name-in")
     await shot("1-name")
@@ -125,6 +129,18 @@ async def floor(b, p):
     await pg.click('[data-act="commit"]'); await pg.wait_for_selector(".f-done"); await shot("9-done")
     await pg.click('[data-act="home"]'); await scan("A-01-02")
     await pg.fill("#qty-in", "100"); await pg.click(".f-chip >> text=B-01-02"); await shot("10-refused")
+    await pg.goto(BASE + "floor/"); await pg.click('[data-act="mode-move"]')
+    await scan("WH01-DG-01"); await scan("A-02-01"); await shot("11-dangerous-goods")
+    await ctx.close()
+
+    # The test labels, off the app's own label sheet: one picture each.
+    L = OUT / "floor-labels"; L.mkdir(exist_ok=True)
+    ctx = await b.new_context(viewport={"width": 1280, "height": 900}, device_scale_factor=2)
+    pg = await ctx.new_page(); await pg.goto(BASE + "floor/labels.html"); await pg.wait_for_selector(".lb"); await pg.evaluate("document.fonts.ready")
+    for fig in await pg.locator(".lb").all():
+        name = await fig.locator("b").inner_text()
+        if name in LABELS: await fig.screenshot(path=L / f"{name}.png", omit_background=True); LABELS.discard(name)
+    if LABELS: sys.exit(f"the label sheet has no {sorted(LABELS)}: docs/floor-iphone-guide.md shows them")
     await ctx.close()
 
 
@@ -144,8 +160,9 @@ async def main():
     G = OUT / "floor-guide"
     strip([Image.open(G / f"{n}.png").convert("RGB") for n in ("2-home", "8-load-line", "10-refused")], height=1100) \
         .save(OUT / "floor-strip.png")
-    for f in [OUT / "floor-strip.png"] + list(OUT.glob("portal-*.png")) + list((OUT / "floor-guide").glob("[0-9]*.png")):
+    for f in [OUT / "floor-strip.png"] + list(OUT.glob("portal-*.png")) + list((OUT / "floor-guide").glob("[0-9]*.png")) + list((OUT / "floor-labels").glob("*.png")):
         shrink(f)
+    STAMP.write_text(made_from())
     print(f"docs/images updated from {WEB}")
 
 asyncio.run(main())

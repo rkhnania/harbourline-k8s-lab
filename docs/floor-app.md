@@ -10,7 +10,7 @@ It is the Portal's code under a second entry: `web/floor/`, served at `/floor/`.
 | On kind | `http://harbourline.localtest.me/floor/` |
 | Public demo | Cloudflare Workers, lab data in memory — see [Demo on Workers](#demo-on-cloudflare-workers) |
 | Test labels | `/floor/labels.html` — real Code 128 labels to scan from a screen |
-| **Step-by-step** | [Deploy and test on an iPhone](floor-iphone-guide.md) — setup, the demo link and QR code, four tests, the labels, troubleshooting |
+| **Step-by-step** | [Deploy and test on an iPhone](floor-iphone-guide.md) — setup, the demo link and QR code, five tests, the labels, troubleshooting |
 
 ## Slice 1 (12 Dec 2026): Replenish, Put away, Move
 
@@ -107,11 +107,12 @@ Open `labels.html` on the PC and scan the labels off the screen.
 
 ## Tests
 
-`web/tests/test_portal.py` → `floor_suite`: 31 checks under the production CSP
+`web/tests/test_portal.py` → `floor_suite`: checks under the production CSP
 on an iPhone 13 profile — the replenish task end to end into Core's ledger,
 wrong bay and wrong item refused, the load line, Move N instead, a race where
 another scanner fills the bay first (Core's 409 with today's numbers), the
-pick-face rule, target sizes, the manifest, and every label decoding.
+pick-face rule, target sizes, the manifest, and every label decoding,
+drawn wide enough for an ordinary monitor.
 
 ## Next
 

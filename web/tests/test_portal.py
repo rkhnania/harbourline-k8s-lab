@@ -773,6 +773,9 @@ async def floor_suite(b, p):
       return out; }""")
     bad = [r for r in res if r[0] != r[1]]
     ok(len(res) >= 19 and not bad, f"floor labels: all {len(res)} barcodes decode to their code with zxing ({bad[:3]})")
+    # The check above draws them large itself. On the page they were 1.1 px to a bar (28 Dec).
+    bar = await page.evaluate("[...document.querySelectorAll('.lb-bc svg')].map(s => { const b = s.getBoundingClientRect(), c = s.closest('.lb').getBoundingClientRect(); return b.right <= c.right ? b.width / s.viewBox.baseVal.width : 0; })")
+    ok(min(bar) == max(bar) == 2, f"floor labels: the narrowest bar is two whole pixels on an ordinary monitor ({min(bar):.2f}..{max(bar):.2f})")
     await snap(page, "floor-labels", full_page=True)
     await ctx.close()
 
@@ -974,6 +977,9 @@ async def main():
         await stock_views_suite(b)
         await assistant_suite(b, p)
         await b.close()
+    # The guides show this version of the app, not an earlier one.
+    from made_from import STAMP, made_from
+    ok(STAMP.exists() and STAMP.read_text().split() == made_from().split(), "docs: the pictures in docs/images are of this version (if not: make docs-images, and read the guides that use them)")
     print("\n".join(log)); print("\n".join(problems) if problems else "\nNO PROBLEMS")
     print(f"\n{len(log)} passed, {len(problems)} failed")
 
