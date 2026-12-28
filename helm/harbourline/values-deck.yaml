@@ -9,7 +9,7 @@ replicaCount: 2
 
 image:
   repository: ghcr.io/rkhnania/harbourline-deck
-  tag: "32c511e"
+  tag: "5c79a7f"
 
 containerPort: 5555
 

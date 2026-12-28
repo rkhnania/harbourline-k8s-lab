@@ -4,7 +4,7 @@ replicaCount: 2
 
 image:
   repository: ghcr.io/rkhnania/harbourline-reports
-  tag: "32c511e"
+  tag: "5c79a7f"
 
 strategy:
   type: RollingUpdate
