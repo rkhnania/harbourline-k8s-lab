@@ -103,6 +103,9 @@ tokens and cost. In the `assist` database. A person sees and deletes only their 
 
 ## Tested
 
+- 30 Dec 2026, after dates, products and cancelling were added: 26 questions, 9 US
+  cents, every answer read and right. The test itself failed one of them, for
+  saying "nothing has been moved"; it now knows the difference.
 - 26 Dec 2026, the real AI (Claude Sonnet 5.6) on 22 questions with known
   answers: 22 right, 7 US cents. The first run, with 20 of 21, had found four
   faults that are now part of the test.
