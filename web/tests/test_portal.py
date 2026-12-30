@@ -363,7 +363,12 @@ async def products_suite(b):
     sent.clear(); await page.fill(F % "description", "Lithium cells"); await page.click("#modal-ok"); await page.wait_for_selector(".toast >> text=HL-BAT-0003 saved")
     ok(sent[0][0] == "skus/HL-BAT-0003" and sent[0][2]["hazard_class"] == "UN3480" and "Lithium cells" in await row(page, "HL-BAT-0003").inner_text(), "products: a new name is saved, and the marking kept")
 
-    # Cancel an order nobody has started.
+    # Cancel an order nobody has started. It has to look like a button: as plain text it was not found (30 Dec).
+    for theme in ("dark", "light"):
+        await page.evaluate("t => { if (t === 'light') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }", theme); await page.goto(BASE + "#outbound"); await page.wait_for_selector(".doc-cancel"); await page.wait_for_timeout(300)
+        edge = await page.evaluate("(() => { const s = getComputedStyle(document.querySelector('.doc-cancel')); return [parseFloat(s.borderTopWidth), Number((s.borderTopColor.match(/[\\d.]+/g) || [])[3] ?? 1)]; })()")
+        ok(edge[0] >= 1 and edge[1] >= .3, f"cancel: the button has an outline you can see, {theme} {edge}")
+    await page.evaluate("() => { delete document.documentElement.dataset.theme; }")
     await page.goto(BASE + "#outbound"); await page.wait_for_selector("[data-cancel-doc=order]"); sent.clear()
     await page.click("[data-cancel-doc=order]"); await page.wait_for_selector("#modal[open]")
     ok([(await x.inner_text()).strip() for x in await page.locator("#modal footer .btn").all()] == ["Keep order", "Cancel order"], "cancel: the two buttons cannot be mistaken for each other")

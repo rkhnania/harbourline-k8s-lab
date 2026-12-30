@@ -98,7 +98,7 @@ const cancelledCard = (o, who, qty) => `<article class="card shipped doc-v3 doc-
     <div><div class="doc-title"><span class="id">${esc(o.id)}</span>${pill(ORDER_STATUS.CANCELLED)}</div>
     <div class="doc-meta">${esc(who)} · cancelled ${timeTag(o.cancelled_at)} by ${esc(parseActor(o.cancelled_by).who)}${o.cancel_why ? ` · ${esc(o.cancel_why)}` : ""}</div></div></div></div>
   <div class="lines-chips">${o.lines.map(l => `<span class="lchip"><b>${fmt(l[qty])}</b>× ${esc(l.sku)}</span>`).join("")}</div></article>`;
-const cancelButton = (kind, id) => mayCreate() ? `<button type="button" class="btn btn-ghost doc-cancel" data-cancel-doc="${kind}" data-id="${esc(id)}">${ic("x")}Cancel ${kind}</button>` : "";
+const cancelButton = (kind, id) => mayCreate() ? `<button type="button" class="btn btn-secondary doc-cancel" data-cancel-doc="${kind}" data-id="${esc(id)}">${ic("x")}Cancel ${kind}</button>` : "";
 
 document.addEventListener("click", e => {
   const p = e.target.closest("[data-product]"); if (p) return void productForm(p.dataset.product);

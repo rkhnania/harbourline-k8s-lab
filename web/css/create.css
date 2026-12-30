@@ -53,9 +53,17 @@ dialog#modal.product{width:620px}
 .pr-what{display:grid;gap:4px;font-size:16px}.pr-what b{font-weight:600}.pr-what span{color:var(--ink-2)}
 .create .modal-card .m-ico.t-bad{color:var(--st-over)}
 .btn-danger{background:#c8371b;color:#fff}.btn-danger:hover{background:#b02e14}.btn-danger:focus-visible{outline:none;box-shadow:var(--ring)}
-.docs-v3 .doc-foot .doc-cancel{margin-left:auto;color:var(--ink-2)}.docs-v3 .doc-foot .doc-cancel:hover{color:var(--ink)}
+/* outlined: as plain text beside a greyed-out Dispatch it was not seen (30 Dec) */
+.docs-v3 .doc-foot .doc-cancel{margin-left:auto;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.34);color:var(--ink)}
+.docs-v3 .doc-foot .doc-cancel:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.55)}
+:root[data-theme="light"] .docs-v3 .doc-foot .doc-cancel{background:#fff;border-color:rgba(18,50,74,.42)}
+:root[data-theme="light"] .docs-v3 .doc-foot .doc-cancel:hover{background:#eef3f6;border-color:#12324a}
 .docs-v3 .doc-off{background:var(--panel);--ink:var(--ink-2)}
 :root[data-theme="light"] .docs-v3 .doc-tabs .seg button[aria-selected="true"] .n{background:rgba(255,255,255,.18);color:#e3edf4}
 .docs-v3 .stock-v3 .toolbar+#rows{padding-top:14px}
 @media (max-width:719px){.pr-list td.num{text-align:left}}
 :root[data-theme="light"] .stock-v3 .tbl-wrap{background:rgba(18,50,74,.035)}
+/* Light mode: the dark theme's black washes turned these cards grey. */
+:root[data-theme="light"] .docs-v3 .doc-v3 .tbl-wrap{background:rgba(255,255,255,.62)}
+:root[data-theme="light"] .docs-v3 .doc-v3.st-empty{--st-card:#a9bac5}
+:root[data-theme="light"] .docs-v3 .qty-ctl .input{background:#fff;border-color:rgba(18,50,74,.24)}
