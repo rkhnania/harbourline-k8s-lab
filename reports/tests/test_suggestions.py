@@ -59,9 +59,19 @@ def test_orders_and_loads():
              {"id": "R2", "carrier": "T", "expected": 40, "received": 15}]
     assert run(orders=orders, receipts=loads) == [
         {"kind": "dispatch", "order": "O1", "customer": "C"},
-        {"kind": "pick", "order": "O0", "customer": "C", "qty": 10},
+        {"kind": "pick", "order": "O4", "customer": "C", "qty": 10},      # rows come newest first; the oldest leads
         {"kind": "pick", "order": "O3", "customer": "C", "qty": 6},
         {"kind": "receive", "receipt": "R2", "carrier": "T", "qty": 25}]
+
+
+def test_the_soonest_date_leads():
+    def order(i, due): return {"id": f"O{i}", "customer": "C", "status": "NEW", "ordered": 10, "picked": 0, "due_on": due}
+    def load(i, on): return {"id": f"R{i}", "carrier": "T", "expected": 9, "received": 0, "expected_on": on}
+    found = run(orders=[order(4, None), order(3, "2027-01-09"), order(2, "2027-01-06"), order(1, None)],
+                receipts=[load(1, None), load(2, "2027-01-08"), load(3, "2027-01-07")])
+    assert [(x.get("order") or x["receipt"], x.get("due_on") or x.get("expected_on")) for x in found] == [
+        ("O2", "2027-01-06"), ("O3", "2027-01-09"), ("R3", "2027-01-07"), ("R2", "2027-01-08")]
+    assert [x["order"] for x in run(orders=[order(4, None), order(1, None)])] == ["O1", "O4"]
 
 
 def test_the_route_answers_from_the_database(client, warehouse):

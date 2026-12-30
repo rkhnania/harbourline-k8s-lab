@@ -77,6 +77,25 @@ def mv(sku,frm,to,q,reason,actor):
     S["moves"].append(dict(id=len(S["moves"])+1,occurred_at=ts(0),sku=sku,from_location=frm,to_location=to,qty=q,reason=reason,actor=actor))
 def add(sku,loc,q): S["stock"][(sku,loc)] = S["stock"].get((sku,loc),0)+q
 CAP = {l["code"]:l["capacity"] for l in LOCS}
+# New order, New delivery (30 Dec): Core's own checks (api/plimsoll/documents.py), its answers, and its keys.
+def _documents():
+    import importlib.util
+    f=pathlib.Path(__file__).resolve().parents[2]/"api"/"plimsoll"/"documents.py"; spec=importlib.util.spec_from_file_location("core_documents",f); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+DOCS=_documents(); KEYS={}
+class _Skus:
+    def execute(s,sql,args): s.rows=[{"sku":x["sku"]} for x in SKUS if x["sku"] in args[0]]
+    def fetchall(s): return s.rows
+def create(p,b,key,actor):
+    if key and key in KEYS: return KEYS[key]
+    order=p.endswith("orders"); box,who,when,pre,col=(S["orders"],"customer","due_on","ORD-","qty") if order else (S["receipts"],"carrier","expected_on","RCV-","qty_expected")
+    try: name,day,lines=DOCS.name(b,who,f"The {who}'s name"),DOCS.day(b,when),DOCS.lines(b,_Skus())
+    except DOCS.Refused as no: return no.body,400
+    i=pre+str(max(int(x[4:]) for x in box)+1); rows=[{"line_no":n,"sku":sku,"qty":q} for n,(sku,q) in enumerate(lines,1)]
+    doc={"id":i,who:name,"status":"NEW" if order else "EXPECTED",when:day and day.isoformat(),"created_by":actor,**({"created_at":ts(0)} if order else {"arrived_at":None}),
+         "lines":[{"line_no":r["line_no"],"sku":r["sku"],col:r["qty"],("qty_picked" if order else "qty_received"):0} for r in rows]}
+    if order: S["orders"]={i:doc,**box}
+    else: box[i]=doc
+    KEYS[key]=({"id":i,who:name,when:doc[when],"created_by":actor,"lines":rows},201); return KEYS[key]
 def full(loc,q):
     """Core's location_capacity refusal (migration 003), body and all - or None."""
     held=sum(v for (_,l),v in S["stock"].items() if l==loc)
@@ -177,10 +196,10 @@ class H(SimpleHTTPRequestHandler):
                  and (not q.get("since") or parsedate_to_datetime(m["occurred_at"])>=day(q["since"]))
                  and (not q.get("until") or parsedate_to_datetime(m["occurred_at"])<day(q["until"],True))]
             off=int(q.get("offset",0)); return s.j(out[off:off+int(q.get("limit",50))])
-        if p=="/api/receipts": return s.j([{"id":r["id"],"carrier":r["carrier"],"status":r["status"],"arrived_at":r["arrived_at"],
+        if p=="/api/receipts": return s.j([{"id":r["id"],"carrier":r["carrier"],"status":r["status"],"arrived_at":r["arrived_at"],"expected_on":r.get("expected_on"),
              "expected":sum(l["qty_expected"] for l in r["lines"]),"received":sum(l["qty_received"] for l in r["lines"])} for r in S["receipts"].values()])
         if p.startswith("/api/receipts/"): r=S["receipts"].get(p.split("/")[3]); return s.j(r) if r else s.j({"error":"no such receipt"},404)
-        if p=="/api/orders": return s.j([{"id":o["id"],"customer":o["customer"],"status":o["status"],"created_at":o["created_at"],
+        if p=="/api/orders": return s.j([{"id":o["id"],"customer":o["customer"],"status":o["status"],"created_at":o["created_at"],"due_on":o.get("due_on"),
              "ordered":sum(l["qty"] for l in o["lines"]),"picked":sum(l["qty_picked"] for l in o["lines"])} for o in S["orders"].values()])
         if p.startswith("/api/orders/"): o=S["orders"].get(p.split("/")[3]); return s.j(o) if o else s.j({"error":"no such order"},404)
         if p=="/api/shipments": return s.j({k:{"origin":"-","destination":"-","status":v} for k,v in S["shipments"].items()})
@@ -199,8 +218,8 @@ class H(SimpleHTTPRequestHandler):
         # Insight's real rules, not a copy of them (reports/suggestions.py).
         if p=="/reports/suggestions":
             return s.j({"suggestions":suggest(stock=stock_lines(None,None)["lines"],skus=SKUS,locations=LOCS,
-                orders=[{"id":o["id"],"customer":o["customer"],"status":o["status"],"ordered":sum(l["qty"] for l in o["lines"]),"picked":sum(l["qty_picked"] for l in o["lines"])} for o in S["orders"].values()],
-                receipts=[{"id":r["id"],"carrier":r["carrier"],"expected":sum(l["qty_expected"] for l in r["lines"]),"received":sum(l["qty_received"] for l in r["lines"])} for r in S["receipts"].values()])})
+                orders=[{"id":o["id"],"customer":o["customer"],"status":o["status"],"due_on":o.get("due_on"),"ordered":sum(l["qty"] for l in o["lines"]),"picked":sum(l["qty_picked"] for l in o["lines"])} for o in S["orders"].values()],
+                receipts=[{"id":r["id"],"carrier":r["carrier"],"expected_on":r.get("expected_on"),"expected":sum(l["qty_expected"] for l in r["lines"]),"received":sum(l["qty_received"] for l in r["lines"])} for r in S["receipts"].values()])})
         if p=="/reports/daily":
             n=int(q.get("days","14")) if q.get("days","14").isdigit() else 0
             if not 1<=n<=90: return s.j({"error":"days must be a whole number from 1 to 90"},400)
@@ -225,6 +244,7 @@ class H(SimpleHTTPRequestHandler):
     def do_POST(s):
         n=int(s.headers.get("Content-Length",0)); b=json.loads(s.rfile.read(n) or b"{}"); p=urlparse(s.path).path; actor=b.get("actor","x")
         if p=="/assist/ask": return s.j(*assist_ask(b,s.server.server_port))
+        if p in("/api/orders","/api/receipts"): return s.j(*create(p,b,s.headers.get("Idempotency-Key"),actor))
         if p.endswith("/receive"):
             r=S["receipts"].get(p.split("/")[3]); l=next((x for x in r["lines"] if x["line_no"]==b["line_no"]),None)
             if l["qty_received"]+b["qty"]>l["qty_expected"]: return s.j({"error":"rejected by database constraint","constraint":"no_silent_over_receipt"},409)

@@ -66,9 +66,12 @@ views.inbound = {
                 data-qty="${x.qty}" data-to="${esc(first.loc)}" data-default="${first.qty}">${ic("move")}Put away</button>` : ""}</div>
           </li>`; }).join("")}</ul>
       </section>` : "";
-    if (!d.details.length) return `<div class="stack docs-v3">` + waiting + `<section class="card">${emptyState("inbound", "info", "No inbound loads",
-      "When a carrier books a delivery it appears here, ready to receive line by line.")}</section></div>`;
-    return `<div class="stack docs-v3">${ART_DEFS}${waiting}${d.details.map(r => {
+    if (!d.details.length) return `<div class="stack docs-v3"><div class="doc-tabs"><span></span>${createButton("delivery")}</div>` + waiting + `<section class="card">${emptyState("inbound", "info", "No inbound loads",
+      "New delivery adds what a carrier is bringing. It appears here, ready to receive line by line.")}</section></div>`;
+    // What is still to come first, soonest on top; finished deliveries below.
+    const left = r => r.lines.some(l => l.qty_received < l.qty_expected) ? 0 : 1;
+    const inOrder = [...d.details].sort((a, b) => left(a) - left(b) || (a.expected_on || "9999").localeCompare(b.expected_on || "9999"));
+    return `<div class="stack docs-v3">${ART_DEFS}<div class="doc-tabs"><span></span>${createButton("delivery")}</div>${waiting}${inOrder.map(r => {
       const exp = r.lines.reduce((n, l) => n + l.qty_expected, 0);
       const got = r.lines.reduce((n, l) => n + l.qty_received, 0);
       const p = pct(got, exp), st = got >= exp ? "ok" : got > 0 ? "low" : "empty";
@@ -76,7 +79,7 @@ views.inbound = {
         <div class="doc-head">
           <div class="doc-id"><div class="doc-ico t-info">${ic("inbound")}</div>
             <div><div class="doc-title"><span class="id">${esc(r.id)}</span>${pill(RECEIPT_STATUS[r.status], r.status)}</div>
-            <div class="doc-meta">${esc(r.carrier)} · ${r.arrived_at ? `arrived ${timeTag(r.arrived_at)}` : "not yet arrived"}</div></div></div>
+            <div class="doc-meta">${esc(r.carrier)} · ${r.arrived_at ? `arrived ${timeTag(r.arrived_at)}` : "not yet arrived"}${dueTag(r.expected_on, "expected", "Overdue", got > 0)}</div></div></div>
           <div class="doc-progress"><div class="dp-art art box" role="progressbar" aria-label="${esc(r.id)} received" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100">${containerSvg(p / 100, st)}<span class="pct">${pctText(p)}</span></div>
             <div class="dp-top"><span>Received</span><b>${fmt(got)} of ${fmt(exp)}</b></div></div>
         </div>

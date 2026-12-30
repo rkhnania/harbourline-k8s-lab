@@ -34,6 +34,12 @@ under that same policy.
 - **[Plim, the Assistant](assistant.md)** answers questions in plain words from
   Plimsoll's own records, from the star in the side menu, the box on the Overview
   or search. It can read, never change. VM cluster only.
+- **New order, New delivery** (30 Dec 2026), on Outbound and Inbound, for
+  supervisors and above. Plimsoll gives the number. The order form says how much
+  of each product is free and warns when it is not enough, but never refuses;
+  the delivery form says which bay dangerous goods will go to. "Send by" and
+  "Expected on" are optional: with a date, the work is sorted by it and shown as
+  late once it has passed. Sending the same form twice makes one order.
 - **A panel per SKU**: every location it is in, its own 30-day history and its
   latest movements, one click from any stock line.
 - **Pick lists**: each open order line says which locations to pick from, by
@@ -60,6 +66,8 @@ under that same policy.
 
 ![Light mode on a laptop, and an iPad](images/portal-dark-and-tablet.png)
 ![Phone: the Overview, the pick faces, and Stock](images/portal-phone.png)
+
+![New order, on Outbound](images/portal-new-order.png)
 
 ## Plimsoll Floor — the operator app for phones
 

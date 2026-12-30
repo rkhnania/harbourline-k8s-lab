@@ -31,6 +31,9 @@ LEGACY = {
     ("/orders/<order_id>", ("GET",)),
     ("/orders/<order_id>/pick", ("POST",)),
     ("/orders/<order_id>/dispatch", ("POST",)),
+    # 30 Dec 2026: creating work, not only doing it.
+    ("/orders", ("POST",)),
+    ("/receipts", ("POST",)),
 }
 
 # R0.3 (2 Dec 2026): the same handlers mounted again under /v1, plus the spec.

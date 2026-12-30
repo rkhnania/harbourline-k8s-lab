@@ -65,7 +65,7 @@ async def assistant_suite(b, p):
     await page.keyboard.type("Which orders are late?"); await page.keyboard.press("Enter"); await page.locator("#assistant .as-src").nth(1).wait_for()
     asked = (await (await ctx.request.get(BASE + "__assist")).json())["asked"]
     ok(asked[1]["conversation"] == "c1" and asked[0]["id"] != asked[1]["id"], "assistant: a follow-up belongs to the same conversation")
-    ok("no due date" in await text(page, ".as-a p"), "assistant: what is not recorded is said, not guessed")
+    ok("no send-by date: 1" in await text(page, ".as-a p") and "Send by" in await text(page, "#assistant .as-t thead"), "assistant: an order without a date is said to have none, not called late or on time")
 
     # Plim (28 Dec): the star in the rail opens and closes the panel, and says which it is.
     star = page.locator(".as-nav"); ok(await star.get_attribute("aria-expanded") == "true" and (await star.inner_text()).strip() == "Plim Assistant", "plim: the star in the rail has a name, and says the panel is open")
@@ -250,6 +250,84 @@ async def uplift_suite(b):
 
 
 # ------------------------------------------- slice 2 (5 Dec): SKU panel, pick plans, ledger
+# ------------------------------------------- New order, New delivery (30 Dec): work gets in through the Portal
+async def create_suite(b):
+    """Orders and deliveries made on the screen, not by a seed file. The mock
+    answers with Core's own checks (api/plimsoll/documents.py)."""
+    from datetime import date, timedelta
+    day = lambda n: (date.today() + timedelta(days=n)).isoformat()
+    async def fresh(tag, url, allow=(), theme="dark", **opts):
+        ctx = await b.new_context(**{"viewport": {"width": 1440, "height": 900}, **opts})   # NOT bypass_csp: the real policy
+        await ctx.add_init_script("try { localStorage.setItem('plimsoll.operator', 'Ramsin'); localStorage.setItem('plimsoll.theme', '%s') } catch (e) {}" % theme)
+        page = await ctx.new_page(); await watch(page, tag, allow)
+        await page.goto(BASE + "__reset"); await page.goto(BASE + "__realistic"); await page.goto(BASE + url); await page.wait_for_selector("[data-create]"); return ctx, page
+    async def line(page, n, sku, qty):
+        at = page.locator(".cr-line").nth(n); await at.locator("select").select_option(sku); await at.locator("input").fill(str(qty)); return at.locator(".cr-hint")
+    orders = lambda page: page.evaluate("fetch('/api/orders').then(r => r.json()).then(l => l.map(o => o.id))")
+
+    # A delivery: who, when, what.
+    ctx, page = await fresh("create", "#inbound"); sent = []
+    page.on("request", lambda r: r.method == "POST" and sent.append((r.url, r.headers.get("idempotency-key"), r.post_data_json)))
+    await page.click("[data-create=delivery]"); await page.wait_for_selector("#modal.create[open]")
+    ok(await page.evaluate("document.activeElement.name") == "who" and await page.locator(".cr-x").is_hidden(), "create: the cursor waits at the carrier, and the only line cannot be removed")
+    await page.click("#modal-ok"); ok(await page.locator("#modal").is_visible() and not sent, "create: an empty form is not sent")
+    await page.fill("[name=who]", "Toll"); await page.fill("[name=when]", day(0)); hint = await line(page, 0, "HL-BAT-0003", 40)
+    ok("class 9 bay" in await hint.inner_text(), "create: dangerous goods say which bay they go to")
+    await page.click("[data-cr=add]"); ok(await page.evaluate("document.activeElement.name") == "sku", "create: a new line takes the cursor")
+    dup = await line(page, 1, "HL-BAT-0003", 5); await page.click("#modal-ok")
+    ok("already on the list" in await dup.inner_text() and not sent, "create: the same product twice is stopped in the form")
+    await line(page, 1, "HL-CRT-0002", 60); ok(await page.inner_text("#cr-total") == "2 products, 100 units", "create: the form keeps the total")
+    await page.click("[data-cr=add]"); await line(page, 2, "HL-STR-0005", 7); await page.locator(".cr-x").nth(2).click()
+    ok(await page.locator(".cr-line").count() == 2 and await page.evaluate("!!document.activeElement.closest('.cr-line')") and await page.inner_text("#cr-total") == "2 products, 100 units", "create: a removed line is gone from the total, and the cursor stays in the list")
+    await page.click("#modal-ok"); await page.wait_for_selector(".toast")
+    ok(sent[0][2]["expected_on"] == day(0) and [(x["sku"], x["qty"]) for x in sent[0][2]["lines"]] == [("HL-BAT-0003", 40), ("HL-CRT-0002", 60)] and sent[0][1], "create: what was typed is what is sent, with a key")
+    ok("RCV-5003 created" in await page.inner_text(".toast"), "create: Plimsoll gives the delivery its number")
+    await page.wait_for_function("document.querySelector('#view')?.innerText.includes('RCV-5003')"); view = await page.inner_text("#view")
+    ok(view.index("RCV-5003") < view.index("RCV-5001") and "expected " in view, "create: the delivery is on Inbound at once, the one due first on top")
+
+    # An order: a shortage is said, not refused.
+    await page.goto(BASE + "#outbound"); await page.click("[data-create=order]"); await page.wait_for_selector("#modal.create[open]")
+    free = await line(page, 0, "HL-CRT-0002", 1); n = int((await free.inner_text()).split()[0].replace(",", "")); await page.locator(".cr-qty input").fill(str(n + 25))
+    ok("25 will wait for stock" in await free.inner_text() and await free.evaluate("e => e.classList.contains('warn')"), "create: more than is free is a warning with the difference")
+    await page.fill("[name=who]", "Blue Gum Hardware"); await page.fill("[name=when]", day(-2))
+    await page.press("[name=who]", "Enter"); await page.wait_for_selector(".toast >> text=ORD-7002 created")
+    ok("ORD-7002" in await orders(page), "create: Enter sends the form, and the order is made anyway")
+    await page.wait_for_selector(".due-late"); ok((await page.inner_text(".due-late")).startswith("Late, send by "), "create: past its send-by date it says so, in words and in red")
+    await page.goto(BASE + "#overview"); await page.wait_for_selector(".suggest .sg"); await page.wait_for_function("document.querySelector('#view').innerText.includes('ORD-7002')")
+    ok("late, send by" in (await page.inner_text("#view")).lower(), "create: Overview puts the late order in the work to do")
+
+    # One form is one order, whatever the network or the finger does.
+    await page.goto(BASE + "#outbound"); await page.click("[data-create=order]"); await page.wait_for_selector("#modal.create[open]"); await page.fill("[name=who]", "Once Only"); await line(page, 0, "HL-STR-0005", 3)
+    before = len(await orders(page)); sent.clear()
+    await page.evaluate("() => { const b = document.querySelector('#modal-ok'); b.click(); b.click(); }"); await page.wait_for_selector("#modal:not([open])", state="attached"); await page.wait_for_timeout(300)
+    ok(len(await orders(page)) == before + 1, f"create: a double press makes one order ({len(sent)} sent)")
+    await ctx.close()
+    ctx, page = await fresh("create-lost", "#outbound", allow=("ERR_", "Failed to load")); keys = []
+    await page.click("[data-create=order]"); await page.wait_for_selector("#modal.create[open]"); await page.fill("[name=who]", "Lost Line"); await line(page, 0, "HL-STR-0005", 3)
+    async def lose(route):   # Core made it; the answer never came back
+        if route.request.method != "POST": return await route.fallback()
+        keys.append(route.request.headers["idempotency-key"]); await route.fetch(); await route.abort()
+    await page.route("**/api/orders", lose); before = len(await orders(page)); await page.click("#modal-ok"); await page.wait_for_selector(".modal-error:not([hidden])")
+    ok(await page.input_value("[name=who]") == "Lost Line" and await page.is_enabled("#modal-ok"), "create: a lost connection is said in the form, and nothing typed is lost")
+    await page.unroute("**/api/orders"); page.on("request", lambda r: r.method == "POST" and keys.append(r.headers["idempotency-key"])); await page.click("#modal-ok"); await page.wait_for_selector(".toast")
+    ok(len(set(keys)) == 1 and len(keys) == 2 and len(await orders(page)) == before + 1, "create: sent again after that, it is still one order")
+    await ctx.close()
+
+    # Who may: supervisors and above. Core refuses the rest; the button is not offered.
+    for role, may in (("operator", False), ("supervisor", True), ("admin", True)):
+        ctx = await b.new_context(viewport={"width": 1440, "height": 900}); page = await ctx.new_page(); await watch(page, f"create-{role}"); await page.goto(BASE + "#outbound"); await page.wait_for_selector("[data-create]")
+        await page.evaluate("r => { auth.user = () => ({ name: 'sam', role: r }); renderView({ quiet: true }); }", role); await page.wait_for_timeout(500)
+        ok((await page.locator("[data-create]").count() > 0) == may, f"create: {role} {'sees' if may else 'does not see'} New order"); await ctx.close()
+
+    # Every screen he has, both themes, a full form.
+    for w, h, scheme in ((2560, 1300, "light"), (1440, 900, "dark"), (834, 1112, "light"), (390, 740, "dark"), (390, 740, "light")):
+        ctx, page = await fresh(f"create-{w}-{scheme}", "#outbound", viewport={"width": w, "height": h}, theme=scheme)
+        await page.click("[data-create=order]"); await page.wait_for_selector("#modal.create[open]"); await line(page, 0, "HL-BAT-0003", 99999)
+        for i in (1, 2): await page.click("[data-cr=add]"); await line(page, i, ("HL-PAL-0001", "HL-CRT-0002")[i - 1], 10)
+        await page.locator("#modal-ok").scroll_into_view_if_needed(); box = await page.locator("#modal-ok").bounding_box(); wide = await page.evaluate("(() => { const m = document.querySelector('#modal'); return m.scrollWidth - m.clientWidth; })()")
+        ok(await overflow(page) <= 0 and wide <= 0 and box["y"] + box["height"] <= h and box["x"] >= 0 and box["x"] + box["width"] <= w, f"create: the form fits {w}x{h} {scheme}, its button in reach"); await snap(page, f"create-{w}-{scheme}"); await ctx.close()
+
+
 async def slice2_suite(b):
     ctx = await b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900}, accept_downloads=True)
     await ctx.add_init_script("localStorage.setItem('plimsoll.operator', 'Ramsin')")
@@ -983,6 +1061,7 @@ async def main():
             await ctx.close()
         await csp_suite(b)
         await uplift_suite(b)
+        await create_suite(b)
         await slice2_suite(b)
         await capacity_suite(b)
         await putaway_suite(b)

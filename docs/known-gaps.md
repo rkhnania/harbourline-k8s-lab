@@ -49,9 +49,11 @@ operated.
   start until the previous one is Healthy. The cost: if Plimsoll cannot get
   healthy on a rebuild, monitoring and logging do not arrive either — debug
   with `kubectl`, not Grafana.
-- **`docs/wms-architecture.md` predates the 28 Nov rebuild** of the WMS
-  itself — nine tables, the ledger and the reconciliation report are not in it
-  yet.
+- **`docs/wms-architecture.md` covers the tiers, not the tables**: the ledger,
+  its rules and the reconciliation report are described only in the code
+  (`k8s/base/sql/`, `api/`, `reports/`).
+- **An order or a delivery cannot be changed or cancelled** once created; there
+  is no screen for new products either. Both are on the roadmap.
 - **Headlamp's ServiceAccount is bound to `cluster-admin`** — the only
   non-built-in subject there. Not yet a decision; currently a default.
 - **The Proxmox Terraform provider logs into the hypervisor as `root`.** The

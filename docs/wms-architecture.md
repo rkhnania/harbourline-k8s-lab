@@ -71,10 +71,10 @@ the name it was born with, and the mapping lives in a document like this one.
 | MOCA middleware, non-sticky | stateless Deployments, round-robin | **built** |
 | Two sites, active/active | topology spread constraints | partial |
 | Oracle RAC | — | **does not translate** |
-| Data Guard | async replica in another failure domain | not built |
+| Data Guard | a second live copy on another node (CloudNativePG) | built on the VM cluster; a copy in another building is not |
 | Archive | separate retention store | not built |
-| RF guns via StayLinked | long-lived TCP, not L7 | not built |
-| EMS | Prometheus + Alertmanager | built, **alerts nothing** |
+| RF guns via StayLinked | long-lived TCP, not L7 | gateway built (`deck`), used by test sessions; no real guns |
+| EMS | Prometheus + Alertmanager | **built**: warnings and critical alerts go to the phone (VM cluster) |
 
 ---
 
@@ -186,29 +186,26 @@ The honest options:
   HA with automated failover — **not** RAC. Different failure modes, different
   RPO and RTO.
 
-What this lab has: a single Postgres StatefulSet with one replica. No HA at
-all, and calling it anything else would be dishonest. See *Not built* below.
+What this lab has: on the VM cluster, two copies on two nodes, run by
+CloudNativePG ([database-ha.md](database-ha.md)). All of it on one PC, so it
+covers a lost node, not a lost building. kind still runs a single copy.
 
 ---
 
 ## Not built yet
 
-**Data Guard → a read replica.** Streaming replication into a different
-failure domain, and a documented, *performed* failover drill. By this project's
-standard an untested restore is not a backup, and an untested failover is not
-HA.
+**A copy in another building.** The two copies share one PC. What leaves it is
+the backup in S3. Losing a node on purpose, and timing it, is still to do: by
+this project's standard an untested failover is not HA.
 
 **Archive.** A separate retention store. The WMS pattern splits it because
 operational queries and historical ones have different access patterns and
 different retention rules.
 
-**RF guns and StayLinked.** The most interesting remaining piece. Terminal
+**Real RF guns.** The gateway (`deck`) is there and speaks plain TCP; no real
+gun has used it, and the phone app has taken over most of the need. Terminal
 emulation holds a long-lived TCP session — not HTTP, so an L7 Ingress is the
 wrong tool entirely. This needs a `LoadBalancer` Service, a NodePort, or TCP
 passthrough, and the stickiness has to survive a pod restart or the operator
 loses their scan mid-pick. It is the case where Kubernetes' assumptions about
 disposable pods meet a protocol that assumes the opposite.
-
-**Alerting.** Alertmanager is deployed and routes nothing. The EMS box in a WMS
-diagram is not decoration — it is the thing that wakes someone when the
-overnight wave does not run.

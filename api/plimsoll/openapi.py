@@ -49,6 +49,17 @@ def _obj(required, **props):
 
 _INT = {"type": "integer", "minimum": 1}
 _STR = {"type": "string"}
+_DAY = {"type": ["string", "null"], "format": "date"}
+_LINES = {"type": "array", "minItems": 1, "maxItems": 50, "description": "Each product once",
+          "items": _obj(("sku", "qty"), sku=_STR, qty={**_INT, "maximum": 100000})}
+
+
+def _create(summary, tag, body):
+    """A document, not a movement: 201 with its number, and stock untouched."""
+    op = _verb(summary, tag, body)["post"]
+    op["responses"]["201"]["description"] = "Created, with the number the database gave it. No stock moved."
+    del op["responses"]["404"]
+    return op
 
 SPEC = {
     "openapi": "3.1.0",
@@ -85,7 +96,9 @@ SPEC = {
         "/putaway": _verb("Move stock between locations", "inventory", _obj(
             ("sku", "from", "to", "qty"), sku=_STR, **{"from": _STR, "to": _STR}, qty=_INT,
             actor=_STR)),
-        "/receipts": _get("Inbound receipts with expected and received totals", "receiving", _PAGE),
+        "/receipts": _get("Inbound receipts with expected and received totals", "receiving", _PAGE) | {
+            "post": _create("Create an expected delivery. Needs the role `supervisor`", "receiving",
+                            _obj(("carrier", "lines"), carrier=_STR, expected_on=_DAY, lines=_LINES))},
         "/receipts/{receipt_id}": _get("One receipt with its lines", "receiving",
                                        [_path_param("receipt_id")], {"404": _ERR}),
         "/receipts/{receipt_id}/receive": _verb(
@@ -94,7 +107,9 @@ SPEC = {
             [_path_param("receipt_id")]),
         "/orders": _get("Outbound orders, newest first", "orders", [
             {"name": "status", "in": "query",
-             "schema": {"enum": ["NEW", "PICKING", "PICKED", "DISPATCHED"]}}, *_PAGE]),
+             "schema": {"enum": ["NEW", "PICKING", "PICKED", "DISPATCHED"]}}, *_PAGE]) | {
+            "post": _create("Create a customer order. Needs the role `supervisor`", "orders",
+                            _obj(("customer", "lines"), customer=_STR, due_on=_DAY, lines=_LINES))},
         "/orders/{order_id}": _get("One order with its lines", "orders",
                                    [_path_param("order_id")], {"404": _ERR}),
         "/orders/{order_id}/pick": _verb(
@@ -111,7 +126,8 @@ SPEC = {
             "keycloak": {
                 "type": "http", "scheme": "bearer", "bearerFormat": "JWT",
                 "description": ("Access token from Keycloak, realm plimsoll, audience plimsoll-api. "
-                                "Verbs need the realm role `operator` (or a role that includes it). "
+                                "Stock movements need the realm role `operator` (or a role that includes it); "
+                                "creating an order or a delivery needs `supervisor`. "
                                 "Required (AUTH_MODE=enforce, since R0.4d): a missing or invalid token is "
                                 "401, a missing role 403. /health and /v1/openapi.json stay public."),
             },

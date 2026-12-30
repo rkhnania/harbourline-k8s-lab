@@ -161,6 +161,25 @@ want=$(awk -F, 'NR > 1 { sub(/\r$/, "", $8); if ($8 != "") print $1 "=" $8 }' "$
 have=$(q -c "SELECT code || '=' || dg_class FROM locations WHERE dg_class IS NOT NULL ORDER BY code;" | tr '\n' ' ')
 [ -n "$want" ] && [ "$want" = "$have" ] && ok "layout file and database agree on dangerous goods bays ($have)" || bad "layout file says '$want', database '$have'"
 
+# 6h. Migration 007: the database numbers orders and deliveries. On a new
+#     cluster it runs before the seed, on the live ones long after; neither may
+#     ever hand out a number that is taken.
+next_id() { q -c "INSERT INTO $1 ($2) VALUES ('Test') RETURNING id;" | head -1; }
+fresh
+sh "$here/migrate.sh" "$mig" >/dev/null; q -f "$here/seed.sql" >/dev/null
+[ "$(next_id orders customer) $(next_id receipts carrier)" = "ORD-7002 RCV-5002" ] && ok "a new cluster: first created are ORD-7002 and RCV-5002" || bad "first numbers after the seed are wrong"
+q -f "$here/seed.sql" >/dev/null
+[ "$(q -c "SELECT count(*) FROM orders;")" = "2" ] && ok "a second seed adds no order" || bad "the seed changed the orders"
+fresh
+old=$(mktemp -d); cp "$mig"/00[1-6]_*.sql "$old"/
+sh "$here/migrate.sh" "$old" >/dev/null; q -f "$here/seed.sql" >/dev/null
+q -c "INSERT INTO orders (id, customer) VALUES ('ORD-9120', 'Typed in by hand'), ('ORD-OLD', 'No number'); INSERT INTO receipts (id, carrier) VALUES ('RCV-5050', 'x');"
+rm -rf "$old"
+sh "$here/migrate.sh" "$mig" >/dev/null && ok "007 applies to an operated warehouse" || bad "007 failed on an operated warehouse"
+[ "$(next_id orders customer) $(next_id receipts carrier)" = "ORD-9121 RCV-5051" ] && ok "numbers continue after the highest in use" || bad "numbers do not continue"
+[ "$(q -c "SELECT count(*) FROM receipts WHERE id = 'RCV-5001' AND created_at IS NULL AND created_by IS NULL;")" = "1" ] && ok "older deliveries keep an empty created date, not today's" || bad "an older delivery was given a made-up date"
+q -c "INSERT INTO orders (customer, due_on) VALUES ('x', '0202-01-06');" >/dev/null 2>&1 && bad "a year 202 was accepted" || ok "refused: a send-by date in the year 202"
+
 # 7. Every migration is shipped to the cluster.
 for f in "$mig"/*.sql; do
   b=$(basename "$f")

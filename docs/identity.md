@@ -20,7 +20,8 @@ Keycloak 26 runs in its own namespace, `identity`, with its own PostgreSQL
 
 **Roles** are realm roles, composite downwards: `admin` ⊃ `manager` ⊃
 `supervisor` ⊃ `operator`. The four warehouse verbs (receive, putaway, pick,
-dispatch) need `operator`. `integration` is deliberately not composite: a
+dispatch) need `operator`. Creating an order or a delivery (`POST /orders`,
+`POST /receipts`) needs `supervisor`. `integration` is deliberately not composite: a
 machine gets exactly what it is granted, never a human role.
 
 **Reading by role** (since 24 Dec 2026). Everyone signed in can read stock,
@@ -51,7 +52,7 @@ invalid`. Core's access log records it too (`auth=`).
 `AUTH_MODE` on Core (`helm/harbourline/values-api.yaml`) and Insight
 (`values-reports.yaml`):
 
-| Mode | Missing / bad token | Verb without `operator` |
+| Mode | Missing / bad token | Verb without its role |
 |---|---|---|
 | `off` | ignored | allowed |
 | `observe` | served, logged | served, logged as "would be refused" |

@@ -75,13 +75,20 @@ def _refills(stock, skus, locations):
 def suggest(stock, skus, locations, orders, receipts):
     """The list, most important first. Rows are as Core's API returns them:
     stock by sku then location, locations by code, orders newest first,
-    receipts by id. Equal cases keep that order."""
+    receipts by id. Equal cases keep that order.
+
+    Orders to pick: the one to send first leads, then those with no date, oldest
+    first. Deliveries: the one expected first leads, then those with no date."""
     skus = {s["sku"]: s for s in skus}
     out = list(_misplaced(stock, skus, locations)) + _refills(stock, skus, locations)
     out += [{"kind": "dispatch", "order": o["id"], "customer": o["customer"]}
             for o in orders if o["status"] == "PICKED"]
-    out += [{"kind": "pick", "order": o["id"], "customer": o["customer"], "qty": o["ordered"] - o["picked"]}
-            for o in orders if o["status"] not in ("PICKED", "DISPATCHED")][:2]
-    out += [{"kind": "receive", "receipt": r["id"], "carrier": r["carrier"], "qty": r["expected"] - r["received"]}
-            for r in receipts if r["expected"] > r["received"]][:2]
+    to_pick = [o for o in reversed(orders) if o["status"] not in ("PICKED", "DISPATCHED")]
+    out += [{"kind": "pick", "order": o["id"], "customer": o["customer"], "qty": o["ordered"] - o["picked"],
+             **({"due_on": o["due_on"]} if o.get("due_on") else {})}
+            for o in sorted(to_pick, key=lambda o: o.get("due_on") or "9999")][:2]
+    to_receive = [r for r in receipts if r["expected"] > r["received"]]
+    out += [{"kind": "receive", "receipt": r["id"], "carrier": r["carrier"], "qty": r["expected"] - r["received"],
+             **({"expected_on": r["expected_on"]} if r.get("expected_on") else {})}
+            for r in sorted(to_receive, key=lambda r: r.get("expected_on") or "9999")][:2]
     return out

@@ -99,3 +99,33 @@ def test_an_order_id_cannot_reach_another_address():
     r = Warehouse()
     facts("order", r, order_id="../skus?x=1")
     assert r.asked == ["/orders/..%2Fskus%3Fx%3D1"]
+
+
+def test_dates_are_days_at_the_warehouse_and_late_is_worked_out_here():
+    w = Warehouse()
+    f = facts("open_orders", w)
+    assert (f["late_count"], f["no_send_by_date_count"], f["open_orders"][0]["send_by"], f["open_orders"][0]["late"]) == (0, 1, "no date was entered", False)
+    w.due_on, w.expected_on = "2026-12-22", "2026-12-29"
+    late, load = facts("open_orders", w), facts("loads", w)["loads_not_fully_received"][0]
+    assert (late["late_count"], late["open_orders"][0]["send_by"]) == (1, "Tuesday 22 December 2026, 2 days ago")
+    assert facts("order", w, order_id="ORD-7001")["late"] is True
+    assert (load["expected_on"], load["overdue"]) == ("Tuesday 29 December 2026, in 5 days", False)
+
+
+@pytest.mark.parametrize("due_on, late", [("2026-12-23", True), ("2026-12-24", False), ("2026-12-26", False)])
+def test_late_means_the_day_is_over(due_on, late):
+    w = Warehouse()
+    w.due_on = w.expected_on = due_on
+    assert facts("open_orders", w)["open_orders"][0]["late"] is late
+    assert facts("order", w, order_id="ORD-7001")["late"] is late
+    assert facts("loads", w)["loads_not_fully_received"][0]["overdue"] is False   # part received: it has arrived
+    core = w.core
+    w.core = lambda path, **q: [{**x, "received": 0} for x in core(path, **q)] if path == "/receipts" else core(path, **q)
+    assert facts("loads", w)["loads_not_fully_received"][0]["overdue"] is late
+
+
+@pytest.mark.parametrize("iso, said", [("2026-12-24", "today"), ("2026-12-25", "tomorrow"), ("2026-12-23", "1 day ago")])
+def test_the_day_turns_over_at_midnight_in_sydney(iso, said):
+    from datetime import datetime, timezone
+    just_after = datetime(2026, 12, 23, 13, 30, tzinfo=timezone.utc)   # 00:30 on the 24th in Sydney
+    assert lookups._day(iso, just_after)[0].endswith(said)

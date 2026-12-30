@@ -18,10 +18,10 @@ const SUGGESTION = {
     text: `<b class="mono">${esc(s.order)}</b> for ${esc(s.customer)} is fully picked and waiting in despatch.`,
     btn: `<a class="sg-go" href="#outbound"><span class="ring">${ic("arrow")}</span>Dispatch ${esc(s.order)}</a>` }),
   pick: s => ({
-    text: `<b class="mono">${esc(s.order)}</b> for ${esc(s.customer)} has ${plural(s.qty, "unit")} to pick.`,
+    text: `<b class="mono">${esc(s.order)}</b> for ${esc(s.customer)} has ${plural(s.qty, "unit")} to pick${s.due_on ? `, ${isPast(s.due_on) ? "and is late: it was to go" : "to go"} by ${esc(dayText(s.due_on))}` : ""}.`,
     btn: `<a class="sg-go" href="#outbound"><span class="ring">${ic("arrow")}</span>Pick ${esc(s.order)}</a>` }),
   receive: s => ({
-    text: `<b class="mono">${esc(s.receipt)}</b> from ${esc(s.carrier)} is due: ${plural(s.qty, "unit")} to receive.`,
+    text: `<b class="mono">${esc(s.receipt)}</b> from ${esc(s.carrier)} is due${s.expected_on ? ` ${esc(dayText(s.expected_on))}` : ""}: ${plural(s.qty, "unit")} to receive.`,
     btn: `<a class="sg-go" href="#inbound"><span class="ring">${ic("arrow")}</span>Receive ${esc(s.receipt)}</a>` }),
 };
 const suggestionView = s => Object.hasOwn(SUGGESTION, s.kind) ? SUGGESTION[s.kind](s) : null;
@@ -82,10 +82,12 @@ views.overview = {
         meta: `${skusHere.map(x => x.sku).join(" + ")} · a pick face holds one SKU - move ${skusHere.slice(1).map(x => x.sku).join(", ")} out` }); });
     d.orders.filter(o => o.status === "PICKED").forEach(o => queue.push({ href: "#outbound", icon: "send", tone: "warn",
       title: `Dispatch ${o.id}`, meta: `${o.customer} · fully picked, ready to ship` }));
-    open.filter(o => o.status !== "PICKED").forEach(o => queue.push({ href: "#outbound", icon: "pick", tone: "teal",
-      title: `Pick ${o.id}`, meta: `${o.customer} · ${plural(o.ordered - o.picked, "unit")} to pick` }));
-    due.forEach(r => queue.push({ href: "#inbound", icon: "inbound", tone: "info",
-      title: `Receive ${r.id}`, meta: `${r.carrier} · ${plural(r.expected - r.received, "unit")} outstanding` }));
+    // The one to send first leads; a late one is urgent. No date: oldest first.
+    const byDate = k => (a, b) => (a[k] || "9999").localeCompare(b[k] || "9999");
+    open.filter(o => o.status !== "PICKED").reverse().sort(byDate("due_on")).forEach(o => queue.push({ href: "#outbound", icon: "pick", tone: isPast(o.due_on) ? "bad" : "teal",
+      title: `Pick ${o.id}`, meta: `${o.customer} · ${plural(o.ordered - o.picked, "unit")} to pick${o.due_on ? ` · ${isPast(o.due_on) ? "late, send" : "send"} by ${dayText(o.due_on)}` : ""}` }));
+    [...due].sort(byDate("expected_on")).forEach(r => queue.push({ href: "#inbound", icon: "inbound", tone: "info",
+      title: `Receive ${r.id}`, meta: `${r.carrier} · ${plural(r.expected - r.received, "unit")} outstanding${r.expected_on ? ` · expected ${dayText(r.expected_on)}` : ""}` }));
     d.stock.lines.filter(l => l.zone === "PICK" && l.qty <= 0.1 * (capOf[l.location] || 0)).forEach(l =>
       queue.push({ href: "#stock", icon: "layers", tone: "violet",
         title: `Replenish ${l.location}`, meta: `${l.sku} · ${l.qty ? `only ${fmt(l.qty)} left` : "empty"} on the pick face` }));

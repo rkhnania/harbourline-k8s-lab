@@ -26,6 +26,7 @@ class Warehouse(lookups.Reader):
         self.manager, self.asked = manager, []
         self.customer = "Austral Distribution"
         self.extra = []  # more stock lines, for a question that needs them
+        self.due_on = self.expected_on = None  # ORD-7001 to go by, RCV-5001 to arrive on
 
     def core(self, path, **params):
         self.asked.append(path)
@@ -41,13 +42,13 @@ class Warehouse(lookups.Reader):
                     (("A-01-01", "BULK", 800), ("A-01-02", "BULK", 800), ("B-01-01", "PICK", 200), ("B-01-02", "PICK", 200),
                      ("B-01-03", "PICK", 200), ("B-02-01", "PICK", 200), ("B-02-02", "PICK", 200), ("RECV-01", "RECV", 2000))]
         if path == "/orders":
-            return [{"id": "ORD-7001", "customer": self.customer, "status": "NEW", "created_at": "Thu, 24 Dec 2026 01:00:00 GMT", "ordered": 128, "picked": 0},
+            return [{"id": "ORD-7001", "customer": self.customer, "status": "NEW", "created_at": "Thu, 24 Dec 2026 01:00:00 GMT", "due_on": self.due_on, "ordered": 128, "picked": 0},
                     {"id": "ORD-6990", "customer": "Old", "status": "DISPATCHED", "created_at": "Wed, 23 Dec 2026 01:00:00 GMT", "ordered": 12, "picked": 12}]
         if path == "/orders/ORD-7001":
-            return {"id": "ORD-7001", "customer": self.customer, "status": "NEW", "created_at": "Thu, 24 Dec 2026 01:00:00 GMT",
+            return {"id": "ORD-7001", "customer": self.customer, "status": "NEW", "created_at": "Thu, 24 Dec 2026 01:00:00 GMT", "due_on": self.due_on,
                     "lines": [{"line_no": 1, "sku": "HL-PAL-0001", "qty": 48, "qty_picked": 0}, {"line_no": 2, "sku": "HL-CRT-0002", "qty": 80, "qty_picked": 0}]}
         if path == "/receipts":
-            return [{"id": "RCV-5001", "carrier": "Harbourline Freight", "status": "EXPECTED", "arrived_at": None, "expected": 360, "received": 100},
+            return [{"id": "RCV-5001", "carrier": "Harbourline Freight", "status": "EXPECTED", "arrived_at": None, "expected_on": self.expected_on, "expected": 360, "received": 100},
                     {"id": "RCV-5000", "carrier": "Toll", "status": "CLOSED", "arrived_at": None, "expected": 40, "received": 40}]
         if path == "/movements":
             return [{"id": 31, "occurred_at": "Thu, 24 Dec 2026 03:00:00 GMT", "reason": "PUTAWAY", "sku": "HL-CRT-0002", "qty": 10,

@@ -36,6 +36,11 @@ adjust anything. Proposing a move for a supervisor to approve is Phase 3.
 **What it cannot catch:** a true figure in a wrong sentence. That is what the
 table and the question test are for.
 
+**Late orders** (since 30 Dec 2026). An order can carry a "send by" date and a
+delivery an "expected on" date. Whether one is late is worked out in
+`lookups.py`, by the warehouse's own day in Sydney. Where nobody entered a date,
+Plim says so instead of guessing.
+
 ## What leaves the building
 
 In test mode (`ASSIST_PROVIDER: demo`), nothing.
@@ -51,7 +56,7 @@ before the answer is shown, unless someone types a name in their question.
    checks it for free and seals it. It also adds the one door to the internet,
    to Anthropic's published addresses (`k8s/vm-apps/assist/ai-egress.yaml`).
    Nobody gets the real AI yet.
-2. **Test.** `make assist-question-test` puts 23 questions with known answers to
+2. **Test.** `make assist-question-test` puts 25 questions with known answers to
    the real AI, including ones it must refuse and an order whose customer name
    tries to give it instructions. It prints every answer and what it cost.
    Run it again after a change of model or of the instructions in `engine.py`.

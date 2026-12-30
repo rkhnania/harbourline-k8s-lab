@@ -24,8 +24,8 @@ function busy(btn, on) { if (!btn) return; btn.disabled = on; btn.classList.togg
 
 // One dialog element, filled per use. Native <dialog> gives a real focus trap,
 // Escape to close and an inert background without a library.
-function modal({ title, sub, icon = "sparkle", tone = "teal", body, confirm = "Confirm", confirmClass = "btn-primary", onSubmit }) {
-  const dlg = $("#modal");
+function modal({ title, sub, icon = "sparkle", tone = "teal", body, confirm = "Confirm", confirmClass = "btn-primary", cls = "", onSubmit }) {
+  const dlg = $("#modal"); dlg.className = cls;
   dlg.innerHTML = `<form method="dialog" class="modal-card" novalidate>
       <header>
         <div class="m-ico t-${tone}">${ic(icon)}</div>
@@ -33,7 +33,7 @@ function modal({ title, sub, icon = "sparkle", tone = "teal", body, confirm = "C
       </header>
       <div class="modal-body">${body}<div class="callout bad modal-error" role="alert" hidden></div></div>
       <footer>
-        <button type="submit" value="cancel" class="btn btn-ghost" formnovalidate>Cancel</button>
+        <button type="button" class="btn btn-ghost" data-cancel>Cancel</button>
         <button type="submit" value="ok" class="btn ${confirmClass}" id="modal-ok">${esc(confirm)}</button>
       </footer>
     </form>`;
@@ -41,7 +41,6 @@ function modal({ title, sub, icon = "sparkle", tone = "teal", body, confirm = "C
     const form = dlg.querySelector("form");
     const err = dlg.querySelector(".modal-error");
     form.addEventListener("submit", async e => {
-      if (!e.submitter || e.submitter.value !== "ok") return;     // Cancel closes the dialog
       e.preventDefault();
       if (!form.reportValidity()) return;
       const ok = $("#modal-ok"); busy(ok, true); err.hidden = true;
@@ -52,6 +51,9 @@ function modal({ title, sub, icon = "sparkle", tone = "teal", body, confirm = "C
         err.innerHTML = `${ic("alert")}<span>${esc(ex.message)}</span>`; err.hidden = false; busy(ok, false);
       }
     });
+    // A plain button: as a submit button it was the first one, so Enter in any
+    // field pressed Cancel and threw away what was typed.
+    dlg.querySelector("[data-cancel]").addEventListener("click", () => dlg.close());
     dlg.addEventListener("close", () => resolve(null), { once: true });
     dlg.showModal();
     const first = dlg.querySelector("select, input:not([type=hidden])");

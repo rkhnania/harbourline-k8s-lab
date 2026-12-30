@@ -275,14 +275,14 @@ def suggestions():
                     skus=rows("SELECT s.sku, s.hazard_class, u.dg_class FROM skus s "
                               "LEFT JOIN un_numbers u ON u.un = s.hazard_class ORDER BY s.sku"),
                     locations=rows("SELECT code, zone, capacity, dg_class FROM locations ORDER BY code"),
-                    orders=rows("SELECT o.id, o.customer, o.status, "
+                    orders=rows("SELECT o.id, o.customer, o.status, o.due_on::text AS due_on, "
                                 "coalesce(sum(ol.qty), 0)::int AS ordered, coalesce(sum(ol.qty_picked), 0)::int AS picked "
                                 "FROM orders o LEFT JOIN order_lines ol ON ol.order_id = o.id "
-                                "GROUP BY o.id, o.customer, o.status, o.created_at ORDER BY o.created_at DESC, o.id"),
-                    receipts=rows("SELECT r.id, r.carrier, "
+                                "GROUP BY o.id ORDER BY o.created_at DESC, o.id"),
+                    receipts=rows("SELECT r.id, r.carrier, r.expected_on::text AS expected_on, "
                                   "coalesce(sum(rl.qty_expected), 0)::int AS expected, coalesce(sum(rl.qty_received), 0)::int AS received "
                                   "FROM receipts r LEFT JOIN receipt_lines rl ON rl.receipt_id = r.id "
-                                  "GROUP BY r.id, r.carrier ORDER BY r.id"))
+                                  "GROUP BY r.id ORDER BY r.id"))
         return jsonify(host=socket.gethostname(), suggestions=found)
     except Exception as e:
         return jsonify(error=str(e)), 500

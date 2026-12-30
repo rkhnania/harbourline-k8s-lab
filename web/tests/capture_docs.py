@@ -79,6 +79,16 @@ async def portal(b):
     await pg.set_viewport_size({"width": 1440, "height": 944}); await pg.wait_for_timeout(300)
     await pg.screenshot(path=OUT / "portal-audit-out-of-balance.png"); await ctx.close()
 
+    # New order, one line short of stock.
+    ctx, pg = await page_at(1440, 900)
+    await open_(pg, "outbound", "__realistic"); await pg.click("[data-create=order]"); await pg.wait_for_selector("#modal.create[open]")
+    await pg.fill("[name=who]", "Blue Gum Hardware"); await pg.fill("[name=when]", "2027-01-15")
+    for i, (sku, qty) in enumerate((("HL-PAL-0001", 20), ("HL-STR-0005", 120))):
+        if i: await pg.click("[data-cr=add]")
+        await pg.locator(".cr-line select").nth(i).select_option(sku); await pg.locator(".cr-line input").nth(i).fill(str(qty))
+    await pg.evaluate("document.activeElement.blur()"); await pg.wait_for_timeout(300)
+    await pg.screenshot(path=OUT / "portal-new-order.png"); await ctx.close()
+
     # Light mode on a laptop, and an iPad in portrait.
     ctx, pg = await page_at(1440, 900, light=True)
     await open_(pg, "overview", "__realistic")
@@ -150,7 +160,7 @@ async def main():
     try:
         time.sleep(1.2)
         async with async_playwright() as p:
-            b = await p.chromium.launch()
+            b = await p.chromium.launch(env={**os.environ, "LANGUAGE": "en_AU", "LANG": "en_AU.UTF-8"})
             await portal(b)
             await floor(b, p)
             await b.close()

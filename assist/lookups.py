@@ -12,8 +12,9 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from email.utils import parsedate_to_datetime
+from zoneinfo import ZoneInfo
 
 MAX_ROWS = 40
 
@@ -79,6 +80,21 @@ def _ago(rfc1123, now):
             n = minutes // size
             return f"{n} {unit}{'' if n == 1 else 's'} ago"
     return "just now"
+
+
+SITE = ZoneInfo("Australia/Sydney")  # a date on an order is a day at the warehouse
+
+
+def _day(iso, now):
+    """A send-by or expected date in words, and how many days past it we are.
+    (None, None) when nobody entered one."""
+    if not iso:
+        return None, None
+    day = date.fromisoformat(iso)
+    past = (now.astimezone(SITE).date() - day).days
+    n = abs(past)
+    when = "today" if not past else ("tomorrow" if past == -1 else f"in {n} days") if past < 0 else f"{n} day{'' if n == 1 else 's'} ago"
+    return f"{day:%A} {day.day} {day:%B %Y}, {when}", past
 
 
 def _held(lines):
@@ -199,15 +215,19 @@ def space(r, zone=None):
 
 
 def open_orders(r):
-    rows = [{"order": o["id"], "customer": o["customer"], "status": o["status"], "units_ordered": o["ordered"],
-             "units_still_to_pick": o["ordered"] - o["picked"], "created": _ago(o["created_at"], r.now)}
-            for o in sorted(_open_orders(r), key=lambda o: parsedate_to_datetime(o["created_at"]))]
+    rows = []
+    for o in sorted(_open_orders(r), key=lambda o: (o.get("due_on") or "9999", parsedate_to_datetime(o["created_at"]))):
+        send_by, past = _day(o.get("due_on"), r.now)
+        rows.append({"order": o["id"], "customer": o["customer"], "status": o["status"], "units_ordered": o["ordered"],
+                     "units_still_to_pick": o["ordered"] - o["picked"], "created": _ago(o["created_at"], r.now),
+                     "send_by": send_by or "no date was entered", "late": bool(past and past > 0)})
     shown, more = _capped(rows)
     return ({"open_orders": shown, "open_count": len(rows),
              "units_still_to_pick_total": sum(x["units_still_to_pick"] for x in rows),
-             "picked_waiting_for_dispatch_count": sum(x["status"] == "PICKED" for x in rows), **more},
-            _table(["Order", "Customer", "Status", "Still to pick"],
-                   [[x["order"], x["customer"], x["status"], x["units_still_to_pick"]] for x in shown]))
+             "picked_waiting_for_dispatch_count": sum(x["status"] == "PICKED" for x in rows),
+             "late_count": sum(x["late"] for x in rows), "no_send_by_date_count": sum(x["send_by"] == "no date was entered" for x in rows), **more},
+            _table(["Order", "Customer", "Status", "Send by", "Still to pick"],
+                   [[x["order"], x["customer"], x["status"], x["send_by"].split(",")[0] if x["send_by"][0].isupper() else "", x["units_still_to_pick"]] for x in shown]))
 
 
 def order(r, order_id):
@@ -222,7 +242,9 @@ def order(r, order_id):
         rows.append({"sku": x["sku"], "ordered": x["qty"], "picked": x["qty_picked"], "still_to_pick": left,
                      "on_pick_faces": on_faces, "pickable_stock": pickable,
                      "short_on_pick_faces_by": max(0, left - on_faces), "short_in_total_by": max(0, left - pickable)})
+    send_by, past = _day(o.get("due_on"), r.now)
     return ({"found": True, "order": o["id"], "customer": o["customer"], "status": o["status"],
+             "send_by": send_by or "no date was entered", "late": bool(past and past > 0 and o["status"] != "DISPATCHED"),
              "created": _ago(o["created_at"], r.now), "lines": rows, "line_count": len(rows),
              "units_still_to_pick_total": sum(x["still_to_pick"] for x in rows)},
             _table(["Item", "Still to pick", "On pick faces", "In all"],
@@ -230,14 +252,17 @@ def order(r, order_id):
 
 
 def loads(r):
-    rows = [{"load": x["id"], "carrier": x["carrier"], "status": x["status"], "units_expected": x["expected"],
-             "units_received": x["received"], "units_outstanding": x["expected"] - x["received"]}
-            for x in r.core("/receipts")]
+    rows = []
+    for x in sorted(r.core("/receipts"), key=lambda x: x.get("expected_on") or "9999"):
+        expected_on, past = _day(x.get("expected_on"), r.now)
+        rows.append({"load": x["id"], "carrier": x["carrier"], "status": x["status"], "units_expected": x["expected"],
+                     "units_received": x["received"], "units_outstanding": x["expected"] - x["received"],
+                     "expected_on": expected_on or "no date was entered", "overdue": bool(past and past > 0 and not x["received"])})
     due, more = _capped([x for x in rows if x["units_outstanding"] > 0])
     return ({"loads_not_fully_received": due, "due_count": more["rows_total"], "all_loads_count": len(rows),
              "units_outstanding_total": sum(x["units_outstanding"] for x in rows if x["units_outstanding"] > 0), **more},
-            _table(["Load", "Carrier", "Expected", "Received", "Outstanding"],
-                   [[x["load"], x["carrier"], x["units_expected"], x["units_received"], x["units_outstanding"]] for x in due]))
+            _table(["Load", "Carrier", "Expected on", "Units", "Outstanding"],
+                   [[x["load"], x["carrier"], x["expected_on"].split(",")[0] if x["expected_on"][0].isupper() else "", x["units_expected"], x["units_outstanding"]] for x in due]))
 
 
 def what_next(r):
@@ -302,10 +327,10 @@ LOOKUPS = {
                    _params(), []),
     "space": (space, "stock and locations", "operator", "How full each zone is, how many locations are empty or full, and part-used locations with the most room.",
               _params(zone=_ZONE), []),
-    "open_orders": (open_orders, "open orders", "operator", "Every order not yet dispatched, oldest first: status, units still to pick, how long ago each was created.", _params(), []),
+    "open_orders": (open_orders, "open orders", "operator", "Every order not yet dispatched, the one to send first on top: status, units still to pick, the send-by date if one was entered and whether it is late, how long ago each was created.", _params(), []),
     "order": (order, "orders and stock", "operator", "One order's lines, and whether pick faces and bulk can cover them.",
               _params(order_id={"type": "string", "description": "Such as ORD-7001"}), ["order_id"]),
-    "loads": (loads, "inbound loads", "operator", "Inbound loads not fully received, with units expected, received and outstanding.", _params(), []),
+    "loads": (loads, "inbound loads", "operator", "Inbound loads not fully received, the one expected first on top: units expected, received and outstanding, and the expected date if one was entered.", _params(), []),
     "what_next": (what_next, "Plimsoll's suggestions", "operator", "Plimsoll's own list of what to do next, most important first.", _params(), []),
     "movements": (movements, "the ledger", "operator", "The newest stock movements, optionally for one item, location or type.",
                   _params(sku=_SKU, location=_LOC, reason={"type": "string", "enum": ["RECEIPT", "PUTAWAY", "PICK", "DISPATCH", "ADJUST"]}), []),

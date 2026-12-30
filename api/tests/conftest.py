@@ -174,3 +174,7 @@ def wms(shipments_table):
             )
         conn.commit()
     yield
+    # A dispatch leaves a shipment behind; the session's three rows stay.
+    with psycopg.connect(conninfo) as conn, conn.cursor() as cur:
+        cur.execute("DELETE FROM shipments WHERE id LIKE 'SHP-%'")
+        conn.commit()

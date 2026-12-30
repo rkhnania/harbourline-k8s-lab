@@ -1,0 +1,45 @@
+/* Plimsoll Portal - New order, New delivery (30 Dec 2026). v3 tokens only. */
+.cr-new{height:46px;border-radius:999px;padding:0 22px 0 18px;font:600 15.5px var(--font)}
+.docs-v3 .doc-tabs{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+dialog#modal.create{width:720px}
+.create .modal-card{border-radius:32px;background:#151c21;border-color:rgba(255,255,255,.1);display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:calc(100dvh - 32px)}
+.create .modal-card header{padding:26px 30px 6px;align-items:center}
+.create .m-ico{border-radius:50%}
+.create .modal-card h2{font:500 26px/1.15 var(--font)}
+.create .modal-body{padding:20px 30px 22px;gap:20px;overflow:auto;align-content:start}
+.create .modal-card footer{background:none;padding:18px 30px 26px;margin:0;border-top:1px solid var(--glass-line)}
+.create footer .btn{height:48px;border-radius:999px;padding:0 24px;font:600 16px var(--font)}
+.create .input{height:50px;border-radius:999px;padding:0 20px;background-color:rgba(0,0,0,.28);border-color:rgba(255,255,255,.16);font:500 16px var(--font);color-scheme:dark}
+.create select.input{padding-right:44px;text-overflow:ellipsis}
+.create .field>span{font-weight:500;font-size:15px}.create .field i{font-style:normal;color:var(--muted);font-weight:400}
+.cr-top{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:16px}
+.cr-lines{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.cr-line{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:8px 12px;align-items:end;padding:16px 16px 14px 18px;border-radius:26px;background:rgba(255,255,255,.035);border:1px solid var(--glass-line)}
+.cr-qty .input::-webkit-inner-spin-button{display:none}
+.cr-qty .input{appearance:textfield;text-align:center;font-variant-numeric:tabular-nums}
+.cr-x{width:44px;height:44px;margin-bottom:3px;border-radius:50%;border:1px solid var(--glass-line);background:none;color:var(--ink-2);display:grid;place-items:center;cursor:pointer}
+.cr-x[hidden]{display:grid;visibility:hidden}
+.cr-x:hover{color:var(--ink);border-color:var(--line-strong)}.cr-x:focus-visible{outline:none;box-shadow:var(--ring)}.cr-x .ic{width:18px;height:18px}
+.cr-hint{grid-column:1/-1;margin:0 2px 0 4px;font-size:14.5px;color:var(--muted)}.cr-hint:empty{display:none}
+.cr-hint.warn{color:#ffb38a}
+.cr-add{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.cr-add .btn{height:44px;border-radius:999px;background:rgba(255,255,255,.06);border-color:var(--glass-line)}
+.cr-add b{font:500 16px var(--font);color:var(--ink-2);font-variant-numeric:tabular-nums}
+:root[data-theme="light"] .create .modal-card{background:#fff;border-color:rgba(18,50,74,.14)}
+:root[data-theme="light"] .create .input{background-color:#fff;border-color:rgba(18,50,74,.24);color-scheme:light}
+:root[data-theme="light"] .cr-line{background:rgba(18,50,74,.035)}
+:root[data-theme="light"] .cr-add .btn{background:rgba(18,50,74,.05)}
+:root[data-theme="light"] .cr-hint.warn{color:#a8430f}
+@media (max-width:719px){
+  .cr-new{width:100%;justify-content:center}
+  dialog#modal.create{height:100dvh;max-height:none;margin:0}
+  .create .modal-card{border-radius:0;border:0;height:100dvh;max-height:none}
+  .create .modal-card header{padding:calc(18px + env(safe-area-inset-top,0px)) 18px 4px}
+  .create .modal-body{padding:14px 16px 18px}
+  .cr-top{grid-template-columns:minmax(0,1fr)}
+  .cr-line{grid-template-columns:minmax(0,1fr) 44px;padding:14px}.cr-sku{grid-column:1/-1}
+  .create .modal-card footer{padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+  .create footer .btn{flex:1;padding:0 12px}
+}
+.due-late{color:var(--st-over);font-weight:600}
+:root[data-theme="light"] .due-late{color:var(--bad)}

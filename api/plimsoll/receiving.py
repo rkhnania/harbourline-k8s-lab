@@ -1,8 +1,8 @@
-"""Inbound: expected receipts and the receive verb."""
+"""Inbound: expected deliveries, creating one, and the receive verb."""
 
 from flask import Blueprint, jsonify
 
-from . import db
+from . import db, documents
 from .conventions import page, paginate
 from .auth import requires
 from .idempotency import idempotent
@@ -15,11 +15,11 @@ def receipts():
     """Inbound loads. The portal needs a list; a detail route is not enough."""
     with db.connect() as conn, conn.cursor() as cur:
         sql, params = paginate(
-            "SELECT r.id, r.carrier, r.status, r.arrived_at, "
+            "SELECT r.id, r.carrier, r.status, r.arrived_at, r.expected_on::text AS expected_on, "
             "       coalesce(sum(rl.qty_expected), 0) AS expected, "
             "       coalesce(sum(rl.qty_received), 0) AS received "
             "FROM receipts r LEFT JOIN receipt_lines rl ON rl.receipt_id = r.id "
-            "GROUP BY r.id, r.carrier, r.status, r.arrived_at ORDER BY r.id", [], *page())
+            "GROUP BY r.id ORDER BY r.id", [], *page())
         cur.execute(sql, params)
         return jsonify(cur.fetchall())
 
@@ -27,7 +27,8 @@ def receipts():
 @bp.route("/receipts/<receipt_id>")
 def receipt(receipt_id):
     with db.connect() as conn, conn.cursor() as cur:
-        cur.execute("SELECT * FROM receipts WHERE id = %s;", (receipt_id,))
+        cur.execute("SELECT id, carrier, status, arrived_at, expected_on::text AS expected_on, created_by, created_at "
+                    "FROM receipts WHERE id = %s;", (receipt_id,))
         head = cur.fetchone()
         if head is None:
             return jsonify(error="no such receipt"), 404
@@ -36,6 +37,29 @@ def receipt(receipt_id):
                     (receipt_id,))
         head["lines"] = cur.fetchall()
     return jsonify(head)
+
+
+@bp.route("/receipts", methods=["POST"])
+@requires("supervisor")
+@idempotent
+def create_receipt():
+    """A delivery someone is expecting. Nothing is in the building until each
+    line is received; this only says what should come."""
+    body, actor = db.body(), db.actor()
+    with db.connect() as conn, conn.cursor() as cur:
+        try:
+            carrier = documents.name(body, "carrier", "The carrier's name")
+            expected_on, lines = documents.day(body, "expected_on"), documents.lines(body, cur)
+        except documents.Refused as no:
+            return jsonify(no.body), 400
+        cur.execute("INSERT INTO receipts (carrier, expected_on, created_by) VALUES (%s, %s, %s) RETURNING id;",
+                    (carrier, expected_on, actor))
+        receipt_id = cur.fetchone()["id"]
+        cur.executemany("INSERT INTO receipt_lines (receipt_id, line_no, sku, qty_expected) VALUES (%s, %s, %s, %s);",
+                        [(receipt_id, n, sku, qty) for n, (sku, qty) in enumerate(lines, 1)])
+        conn.commit()
+    return jsonify(id=receipt_id, carrier=carrier, status="EXPECTED", expected_on=expected_on and expected_on.isoformat(),
+                   created_by=actor, lines=[{"line_no": n, "sku": sku, "qty": qty} for n, (sku, qty) in enumerate(lines, 1)]), 201
 
 
 @bp.route("/receipts/<receipt_id>/receive", methods=["POST"])

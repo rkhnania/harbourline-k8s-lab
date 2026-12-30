@@ -16,13 +16,14 @@ views.outbound = {
     const plan = this.plan(open, d.stock);
     const shipped = d.details.filter(o => o.status === "DISPATCHED");
     const tab = (k, label, n) => `<button type="button" role="tab" data-outtab="${k}" aria-selected="${ui.outTab === k}">${label}<span class="n">${fmt(n)}</span></button>`;
-    const list = ui.outTab === "open" ? open : shipped;
+    // The one to send first on top; no date, as Core lists them (newest first).
+    const list = ui.outTab === "open" ? [...open].sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999")) : shipped;
     const body = list.length
       ? `<div class="stack">${ART_DEFS}${list.map(o => ui.outTab === "open" ? this.openCard(o, d.skus, plan) : this.shippedCard(o, d.skus)).join("")}</div>`
       : `<section class="card">${ui.outTab === "open"
-          ? emptyState("check", "ok", "No open orders", "Every order has been picked and dispatched.")
+          ? emptyState("check", "ok", "No open orders", "Every order has been picked and dispatched. New order adds the next one.")
           : emptyState("outbound", "slate", "Nothing shipped yet", "Dispatched orders appear here with their shipment reference.")}</section>`;
-    return `<div class="docs-v3"><div class="doc-tabs"><div class="seg" role="tablist" aria-label="Order status">${tab("open", "Open", open.length)}${tab("shipped", "Shipped", shipped.length)}</div></div>${body}</div>`;
+    return `<div class="docs-v3"><div class="doc-tabs"><div class="seg" role="tablist" aria-label="Order status">${tab("open", "Open", open.length)}${tab("shipped", "Shipped", shipped.length)}</div>${createButton("order")}</div>${body}</div>`;
   },
   // Where each outstanding line will come from, by Core's own rule (the pick
   // face first, then the smallest bulk holding - fulfilment.py), allocated
@@ -53,7 +54,7 @@ views.outbound = {
       <div class="doc-head">
         <div class="doc-id"><div class="doc-ico t-warn">${ic("outbound")}</div>
           <div><div class="doc-title"><span class="id">${esc(o.id)}</span>${pill(ORDER_STATUS[o.status], o.status)}</div>
-          <div class="doc-meta">${esc(o.customer)} · created ${timeTag(o.created_at)}</div></div></div>
+          <div class="doc-meta">${esc(o.customer)} · created ${timeTag(o.created_at)}${dueTag(o.due_on, "send by", "Late", ready)}</div></div></div>
         <div class="doc-progress"><div class="dp-art art box" role="progressbar" aria-label="${esc(o.id)} picked" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100">${containerSvg(p / 100, st)}<span class="pct">${pctText(p)}</span></div>
           <div class="dp-top"><span>Picked</span><b>${fmt(pk)} of ${fmt(ord)}</b></div></div>
       </div>

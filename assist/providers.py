@@ -88,7 +88,7 @@ class DemoProvider:
         (("low", "refill", "pick face"), "pick_faces",
          "{quarter_full_or_less_count} of {face_count} pick faces are a quarter full or less. {of_those_refillable_from_bulk_count} of those can be refilled from bulk."),
         (("late", "overdue", "delayed"), "open_orders",
-         "Orders in Plimsoll have no due date yet, so it isn't possible to say which are late. Orders open now: {open_count}. Units still to pick: {units_still_to_pick_total}."),
+         "Orders past their send-by date: {late_count} of {open_count} open. Orders with no send-by date: {no_send_by_date_count}."),
         (("order", "pick", "dispatch"), "open_orders", "Open orders: {open_count}. Units still to pick: {units_still_to_pick_total}."),
         (("load", "inbound", "receive", "arriv"), "loads", "Loads not fully received: {due_count}. Units outstanding: {units_outstanding_total}."),
         (("room", "space", "empty", "full"), "space", "This is how full each zone is."),
