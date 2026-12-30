@@ -56,8 +56,8 @@ async function refreshMeta() {
     get("/api/orders"), get("/api/receipts"), get("/reports/reconciliation"), get("/api/health")]);
   const setCount = (r, n) => { const el = $(`.nav-btn[data-route="${r}"] .count`); el.textContent = n; el.hidden = !n;
     el.setAttribute("aria-label", `${n} pending`); };
-  if (orders.status === "fulfilled") setCount("outbound", orders.value.filter(o => o.status !== "DISPATCHED").length);
-  if (receipts.status === "fulfilled") setCount("inbound", receipts.value.filter(r => r.expected > r.received).length);
+  if (orders.status === "fulfilled") setCount("outbound", orders.value.filter(o => o.status !== "DISPATCHED" && o.status !== "CANCELLED").length);
+  if (receipts.status === "fulfilled") setCount("inbound", receipts.value.filter(r => r.status !== "CANCELLED" && r.expected > r.received).length);
 
   const pillEl = $("#integrity"), dot = $('.nav-btn[data-route="audit"] .dot');
   if (rec.status === "fulfilled") {

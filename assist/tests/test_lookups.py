@@ -109,6 +109,7 @@ def test_dates_are_days_at_the_warehouse_and_late_is_worked_out_here():
     late, load = facts("open_orders", w), facts("loads", w)["loads_not_fully_received"][0]
     assert (late["late_count"], late["open_orders"][0]["send_by"]) == (1, "Tuesday 22 December 2026, 2 days ago")
     assert facts("order", w, order_id="ORD-7001")["late"] is True
+    assert lookups.run("open_orders", {}, w, MANAGER)["table"]["rows"][0][3] == "Tue 22 Dec"
     assert (load["expected_on"], load["overdue"]) == ("Tuesday 29 December 2026, in 5 days", False)
 
 
@@ -129,3 +130,12 @@ def test_the_day_turns_over_at_midnight_in_sydney(iso, said):
     from datetime import datetime, timezone
     just_after = datetime(2026, 12, 23, 13, 30, tzinfo=timezone.utc)   # 00:30 on the 24th in Sydney
     assert lookups._day(iso, just_after)[0].endswith(said)
+
+
+def test_a_cancelled_order_or_delivery_is_not_work():
+    # ORD-7003 (500 units, long past its date) and RCV-5003 (900) were cancelled.
+    assert facts("open_orders")["open_count"] == 1 and facts("open_orders")["late_count"] == 0
+    assert facts("loads")["units_outstanding_total"] == 260
+    assert facts("item_stock", sku="HL-CRT-0002")["needed_by_open_orders"] == 80
+    o = facts("order", order_id="ORD-7003")
+    assert (o["status"], o["late"], o["units_still_to_pick_total"]) == ("CANCELLED", False, 0)

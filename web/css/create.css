@@ -43,3 +43,19 @@ dialog#modal.create{width:720px}
 }
 .due-late{color:var(--st-over);font-weight:600}
 :root[data-theme="light"] .due-late{color:var(--bad)}
+
+/* Products, and taking back an order or delivery (30 Dec 2026) */
+dialog#modal.product{width:620px}
+.product .cr-top>.cr-hint{margin-top:-8px}
+.pr-code{text-transform:uppercase}.pr-code::placeholder{text-transform:none}
+.create .input[readonly],.create .input:disabled{color:var(--muted);background-color:transparent;border-style:dashed;opacity:1;cursor:default}
+.pr-dg{grid-template-columns:minmax(0,1fr)}
+.pr-what{display:grid;gap:4px;font-size:16px}.pr-what b{font-weight:600}.pr-what span{color:var(--ink-2)}
+.create .modal-card .m-ico.t-bad{color:var(--st-over)}
+.btn-danger{background:#c8371b;color:#fff}.btn-danger:hover{background:#b02e14}.btn-danger:focus-visible{outline:none;box-shadow:var(--ring)}
+.docs-v3 .doc-foot .doc-cancel{margin-left:auto;color:var(--ink-2)}.docs-v3 .doc-foot .doc-cancel:hover{color:var(--ink)}
+.docs-v3 .doc-off{background:var(--panel);--ink:var(--ink-2)}
+:root[data-theme="light"] .docs-v3 .doc-tabs .seg button[aria-selected="true"] .n{background:rgba(255,255,255,.18);color:#e3edf4}
+.docs-v3 .stock-v3 .toolbar+#rows{padding-top:14px}
+@media (max-width:719px){.pr-list td.num{text-align:left}}
+:root[data-theme="light"] .stock-v3 .tbl-wrap{background:rgba(18,50,74,.035)}

@@ -1,8 +1,8 @@
-"""Outbound orders: reads, and creating one. Import and cancelling come later."""
+"""Outbound orders: reads, creating one, cancelling one. Import comes later."""
 
 from flask import Blueprint, jsonify, request
 
-from . import db, documents
+from . import cancelling, db, documents
 from .auth import requires
 from .conventions import page, paginate
 from .idempotency import idempotent
@@ -32,7 +32,7 @@ def orders():
 @bp.route("/orders/<order_id>")
 def order(order_id):
     with db.connect() as conn, conn.cursor() as cur:
-        cur.execute("SELECT id, customer, status, created_at, due_on::text AS due_on, created_by "
+        cur.execute("SELECT id, customer, status, created_at, due_on::text AS due_on, created_by, cancelled_at, cancelled_by, cancel_why "
                     "FROM orders WHERE id = %s;", (order_id,))
         head = cur.fetchone()
         if head is None:
@@ -64,3 +64,10 @@ def create_order():
         conn.commit()
     return jsonify(id=order_id, customer=customer, status="NEW", due_on=due_on and due_on.isoformat(), created_by=actor,
                    lines=[{"line_no": n, "sku": sku, "qty": qty} for n, (sku, qty) in enumerate(lines, 1)]), 201
+
+
+@bp.route("/orders/<order_id>/cancel", methods=["POST"])
+@requires("supervisor")
+@idempotent
+def cancel_order(order_id):
+    return cancelling.cancel("order", order_id)

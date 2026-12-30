@@ -41,10 +41,10 @@ views.overview = {
     return { stock, orders, receipts, moves, rec, locs, daily, suggestions, skus: await skuMap() };
   },
   paint(d) {
-    const open = d.orders.filter(o => o.status !== "DISPATCHED");
+    const open = d.orders.filter(o => o.status !== "DISPATCHED" && o.status !== "CANCELLED");
     const toPick = open.reduce((n, o) => n + Math.max(0, o.ordered - o.picked), 0);
     const ready = open.filter(o => o.status === "PICKED").length;
-    const due = d.receipts.filter(r => r.expected > r.received);
+    const due = d.receipts.filter(r => r.status !== "CANCELLED" && r.expected > r.received);
     const dueUnits = due.reduce((n, r) => n + (r.expected - r.received), 0);
     const lines = d.stock.lines.filter(l => l.qty > 0);
     const skuCount = new Set(lines.map(l => l.sku)).size;

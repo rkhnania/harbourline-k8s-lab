@@ -83,11 +83,11 @@ def suggest(stock, skus, locations, orders, receipts):
     out = list(_misplaced(stock, skus, locations)) + _refills(stock, skus, locations)
     out += [{"kind": "dispatch", "order": o["id"], "customer": o["customer"]}
             for o in orders if o["status"] == "PICKED"]
-    to_pick = [o for o in reversed(orders) if o["status"] not in ("PICKED", "DISPATCHED")]
+    to_pick = [o for o in reversed(orders) if o["status"] not in ("PICKED", "DISPATCHED", "CANCELLED")]
     out += [{"kind": "pick", "order": o["id"], "customer": o["customer"], "qty": o["ordered"] - o["picked"],
              **({"due_on": o["due_on"]} if o.get("due_on") else {})}
             for o in sorted(to_pick, key=lambda o: o.get("due_on") or "9999")][:2]
-    to_receive = [r for r in receipts if r["expected"] > r["received"]]
+    to_receive = [r for r in receipts if r["expected"] > r["received"] and r.get("status") != "CANCELLED"]
     out += [{"kind": "receive", "receipt": r["id"], "carrier": r["carrier"], "qty": r["expected"] - r["received"],
              **({"expected_on": r["expected_on"]} if r.get("expected_on") else {})}
             for r in sorted(to_receive, key=lambda r: r.get("expected_on") or "9999")][:2]

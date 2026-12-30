@@ -66,8 +66,8 @@ const creating = {
   },
   async open(kind) {
     if (!(await ensureOperator())) return;
-    const c = CREATE[kind]; let skus, stock, orders;
-    try { [skus, stock, orders] = await Promise.all([skuMap(), get("/api/stock"), kind === "order" ? get("/api/orders").then(l => Promise.all(l.filter(o => o.status !== "DISPATCHED").map(o => get(`/api/orders/${encodeURIComponent(o.id)}`)))) : []]); }
+    const c = CREATE[kind]; let skus, stock, orders; delete cache.skus;
+    try { [skus, stock, orders] = await Promise.all([skuMap(), get("/api/stock"), kind === "order" ? get("/api/orders").then(l => Promise.all(l.filter(o => o.status !== "DISPATCHED" && o.status !== "CANCELLED").map(o => get(`/api/orders/${encodeURIComponent(o.id)}`)))) : []]); }
     catch (e) { return toast("error", "Couldn't open the form", e.message); }
     // Free = on a pick face or in bulk, less what open orders still need.
     const free = {};
@@ -101,4 +101,4 @@ document.addEventListener("click", e => {
   else { const li = b.closest(".cr-line"), next = li.nextElementSibling || li.previousElementSibling; li.remove(); $("select", next).focus(); }
   creating.tell();
 });
-document.addEventListener("input", e => { if (e.target.closest("#modal .cr-line")) creating.tell(); });
+document.addEventListener("input", e => { if (e.target.closest("#modal .cr-lines")) creating.tell(); });

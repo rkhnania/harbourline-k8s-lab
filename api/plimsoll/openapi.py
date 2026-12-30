@@ -54,12 +54,24 @@ _LINES = {"type": "array", "minItems": 1, "maxItems": 50, "description": "Each p
           "items": _obj(("sku", "qty"), sku=_STR, qty={**_INT, "maximum": 100000})}
 
 
-def _create(summary, tag, body):
+_WHY = {"type": ["string", "null"], "maxLength": 120}
+_PRODUCT = {"description": {**_STR, "maxLength": 80}, "uom": {**_STR, "pattern": "^[A-Z]{1,6}$"},
+            "hazard_class": {"type": ["string", "null"], "description": "UN number from /un-numbers, or null"}}
+
+
+def _create(summary, tag, body, done="Created, with the number the database gave it. No stock moved."):
     """A document, not a movement: 201 with its number, and stock untouched."""
     op = _verb(summary, tag, body)["post"]
-    op["responses"]["201"]["description"] = "Created, with the number the database gave it. No stock moved."
+    op["responses"]["201"]["description"] = done
     del op["responses"]["404"]
     return op
+
+
+def _change(summary, tag, body, params, done):
+    """Changes a record; the ledger is not involved."""
+    path = _verb(summary, tag, body, params)
+    path["post"]["responses"]["201"]["description"] = done
+    return path
 
 SPEC = {
     "openapi": "3.1.0",
@@ -83,7 +95,14 @@ SPEC = {
         "/stock": _get("Stock on hand with a total", "inventory", [
             {"name": "sku", "in": "query", "schema": _STR},
             {"name": "location", "in": "query", "schema": _STR}]),
-        "/skus": _get("SKU master data, with UN number and dangerous goods class", "inventory", _PAGE),
+        "/skus": _get("SKU master data, with UN number and dangerous goods class", "inventory", _PAGE) | {
+            "post": _create("Add a product. Needs the role `supervisor`", "inventory",
+                            _obj(("sku", "description", "uom"), sku={**_STR, "pattern": "^[A-Z0-9][A-Z0-9-]{1,28}[A-Z0-9]$"}, **_PRODUCT),
+                            "Added, with no stock")},
+        "/skus/{sku}": _change("Change a product's name, unit or dangerous goods marking. Needs the role `supervisor`", "inventory",
+                               _obj(("description", "uom"), **_PRODUCT), [_path_param("sku")],
+                               "Saved. The marking is refused (409) while any of it is in the warehouse"),
+        "/un-numbers": _get("Dangerous goods UN numbers with class and the bays that accept them", "inventory"),
         "/locations": _get("Locations with zone, capacity and the dangerous goods class accepted", "inventory", _PAGE),
         "/movements": _get("The ledger, newest first (default 50). since/until: ISO date "
                            "(a warehouse day, Australia/Sydney) or date-time", "inventory", _PAGE + [
@@ -101,17 +120,21 @@ SPEC = {
                             _obj(("carrier", "lines"), carrier=_STR, expected_on=_DAY, lines=_LINES))},
         "/receipts/{receipt_id}": _get("One receipt with its lines", "receiving",
                                        [_path_param("receipt_id")], {"404": _ERR}),
+        "/receipts/{receipt_id}/cancel": _change("Cancel a delivery nothing has been received from. Needs the role `supervisor`", "receiving",
+                                                 _obj((), why=_WHY), [_path_param("receipt_id")], "Cancelled, and kept on record. Final"),
         "/receipts/{receipt_id}/receive": _verb(
             "Receive against an expected line, into the receiving location", "receiving",
             _obj(("line_no", "qty"), line_no=_INT, qty=_INT, actor=_STR),
             [_path_param("receipt_id")]),
         "/orders": _get("Outbound orders, newest first", "orders", [
             {"name": "status", "in": "query",
-             "schema": {"enum": ["NEW", "PICKING", "PICKED", "DISPATCHED"]}}, *_PAGE]) | {
+             "schema": {"enum": ["NEW", "PICKING", "PICKED", "DISPATCHED", "CANCELLED"]}}, *_PAGE]) | {
             "post": _create("Create a customer order. Needs the role `supervisor`", "orders",
                             _obj(("customer", "lines"), customer=_STR, due_on=_DAY, lines=_LINES))},
         "/orders/{order_id}": _get("One order with its lines", "orders",
                                    [_path_param("order_id")], {"404": _ERR}),
+        "/orders/{order_id}/cancel": _change("Cancel an order nothing has been picked for. Needs the role `supervisor`", "orders",
+                                             _obj((), why=_WHY), [_path_param("order_id")], "Cancelled, and kept on record. Final"),
         "/orders/{order_id}/pick": _verb(
             "Pick a line: pick face first, then bulk, into the despatch lane", "fulfilment",
             _obj(("line_no",), line_no=_INT, qty=_INT, actor=_STR), [_path_param("order_id")]),
@@ -127,7 +150,7 @@ SPEC = {
                 "type": "http", "scheme": "bearer", "bearerFormat": "JWT",
                 "description": ("Access token from Keycloak, realm plimsoll, audience plimsoll-api. "
                                 "Stock movements need the realm role `operator` (or a role that includes it); "
-                                "creating an order or a delivery needs `supervisor`. "
+                                "creating or cancelling an order or a delivery, and changing products, need `supervisor`. "
                                 "Required (AUTH_MODE=enforce, since R0.4d): a missing or invalid token is "
                                 "401, a missing role 403. /health and /v1/openapi.json stay public."),
             },

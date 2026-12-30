@@ -74,6 +74,12 @@ def test_the_soonest_date_leads():
     assert [x["order"] for x in run(orders=[order(4, None), order(1, None)])] == ["O1", "O4"]
 
 
+def test_cancelled_work_is_never_suggested():
+    order = {"id": "ORD-1", "customer": "A", "status": "CANCELLED", "ordered": 5, "picked": 0, "due_on": "2026-01-01"}
+    load = {"id": "RCV-1", "carrier": "T", "status": "CANCELLED", "expected": 5, "received": 0, "expected_on": "2026-01-01"}
+    assert run(orders=[order], receipts=[load]) == []
+
+
 def test_the_route_answers_from_the_database(client, warehouse):
     """The fixture: TEST-A has 100 in bulk and 20 on a 500-unit face."""
     r = client.get("/reports/suggestions")

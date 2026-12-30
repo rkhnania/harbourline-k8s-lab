@@ -73,7 +73,7 @@ const assistant = {
     const num = i => i !== holds && t.rows.every(r => typeof r[i] === "number");
     const td = (r, { name, i }) => {
       if (i === holds && cap > -1) return `<td><span class="as-lv"><i style="--w:${pct(r[i], r[cap])}%;--c:${r[i] > r[cap] ? "var(--st-over)" : "var(--st-ok)"}"></i>${fmt(r[i])} of ${fmt(r[cap])}</span></td>`;
-      return `<td class="${num(i) ? "n" : "code"}">${this.cell(name, r[i])}${i === 0 && under > -1 ? `<small>${esc(r[under])}</small>` : ""}</td>`;
+      return `<td class="${num(i) ? "n" : /^(Order|Load|Send by|Expected on)$/.test(name) ? "one" : "code"}">${this.cell(name, r[i])}${i === 0 && under > -1 ? `<small>${esc(r[under])}</small>` : ""}</td>`;
     };
     const cut = t.total > t.rows.length;
     return `<table class="as-t"><thead><tr>${cols.map(x => `<th scope="col"${num(x.i) ? ` class="n"` : ""}>${esc(x.name)}</th>`).join("")}</tr></thead>

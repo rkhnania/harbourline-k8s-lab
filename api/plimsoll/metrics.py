@@ -6,7 +6,7 @@ this morning or which endpoint got slow. These do:
 
     plimsoll_http_requests_total{method, route, status, auth}
     plimsoll_http_request_duration_seconds{method, route}      (histogram)
-    plimsoll_operations_total{verb, outcome}                     receive/putaway/pick/dispatch/create_*
+    plimsoll_operations_total{verb, outcome}                     receive/putaway/pick/dispatch/create_*/edit_product/cancel_*
                                                                  x ok/refused/rejected/error
     plimsoll_refusals_total{reason}                              why a 409 said no
 
@@ -50,6 +50,10 @@ VERBS = {
     "/putaway": "putaway",
     "/orders": "create_order",
     "/receipts": "create_delivery",
+    "/skus": "create_product",
+    "/skus/<sku>": "edit_product",
+    "/orders/<order_id>/cancel": "cancel_order",
+    "/receipts/<receipt_id>/cancel": "cancel_delivery",
     "/orders/<order_id>/pick": "pick",
     "/orders/<order_id>/dispatch": "dispatch",
 }

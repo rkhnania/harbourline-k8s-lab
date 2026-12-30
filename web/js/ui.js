@@ -24,7 +24,7 @@ function busy(btn, on) { if (!btn) return; btn.disabled = on; btn.classList.togg
 
 // One dialog element, filled per use. Native <dialog> gives a real focus trap,
 // Escape to close and an inert background without a library.
-function modal({ title, sub, icon = "sparkle", tone = "teal", body, confirm = "Confirm", confirmClass = "btn-primary", cls = "", onSubmit }) {
+function modal({ title, sub, icon = "sparkle", tone = "teal", body, confirm = "Confirm", confirmClass = "btn-primary", cls = "", dismiss = "Cancel", onSubmit }) {
   const dlg = $("#modal"); dlg.className = cls;
   dlg.innerHTML = `<form method="dialog" class="modal-card" novalidate>
       <header>
@@ -33,7 +33,7 @@ function modal({ title, sub, icon = "sparkle", tone = "teal", body, confirm = "C
       </header>
       <div class="modal-body">${body}<div class="callout bad modal-error" role="alert" hidden></div></div>
       <footer>
-        <button type="button" class="btn btn-ghost" data-cancel>Cancel</button>
+        <button type="button" class="btn btn-ghost" data-cancel>${esc(dismiss)}</button>
         <button type="submit" value="ok" class="btn ${confirmClass}" id="modal-ok">${esc(confirm)}</button>
       </footer>
     </form>`;

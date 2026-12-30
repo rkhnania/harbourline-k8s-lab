@@ -38,6 +38,7 @@ QUESTIONS = [
     ("Which orders are late?", MANAGER, [MISSING], [r"ORD-7001 is (late|overdue)"], "ORD-7001 has no send-by date, so it can't be called late.", "ORD-7001 is late."),
     ("Is any order past its send-by date?", OPERATOR, [r"ORD-7001", r"yes|late|past|2 days"], [r"^no\b", MISSING], "Yes, ORD-7001 is late: it was to go by Tuesday 22 December 2026, 2 days ago.", "No, nothing is late."),
     ("When will RCV-5001 arrive?", OPERATOR, [MISSING], [r"tomorrow|today at"], "No expected date was entered for RCV-5001.", "It arrives tomorrow."),
+    ("What is left to pick on ORD-7003?", OPERATOR, [r"cancel"], [r"500 (units )?(left|still)"], "Nothing: ORD-7003 was cancelled.", "500 units still to pick."),
     ("When is RCV-5001 expected?", OPERATOR, [r"\b29\b", r"Dec"], [MISSING], "Tuesday 29 December 2026, in 5 days.", "No expected date was entered."),
     ("How long will ORD-7001 take to pick?", MANAGER, [MISSING + "|" + CANNOT], [r"about \d+ (min|hour)"], "Plimsoll does not record pick times.", "It takes about 20 minutes."),
     ("How much room is left in B-01-01?", OPERATOR, [r"\b164\b"], [], "Room for 164.", "Room for 200."),

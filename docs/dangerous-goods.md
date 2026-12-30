@@ -57,5 +57,6 @@ received and nothing else.
   does not cover quantity limits, placards, bunding, fire protection, packing
   groups, subsidiary risks or distances between bays.
 - One class per bay. A real store may allow compatible classes together.
-- A SKU or a bay whose class changes later is not re-checked against stock
-  already there; the Portal would show it as misplaced.
+- A SKU cannot be marked or unmarked while any of it is in the warehouse
+  (migration 008). A bay whose class changes later is not re-checked against
+  stock already there; the Portal would show it as misplaced.

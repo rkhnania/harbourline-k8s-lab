@@ -43,13 +43,18 @@ class Warehouse(lookups.Reader):
                      ("B-01-03", "PICK", 200), ("B-02-01", "PICK", 200), ("B-02-02", "PICK", 200), ("RECV-01", "RECV", 2000))]
         if path == "/orders":
             return [{"id": "ORD-7001", "customer": self.customer, "status": "NEW", "created_at": "Thu, 24 Dec 2026 01:00:00 GMT", "due_on": self.due_on, "ordered": 128, "picked": 0},
-                    {"id": "ORD-6990", "customer": "Old", "status": "DISPATCHED", "created_at": "Wed, 23 Dec 2026 01:00:00 GMT", "ordered": 12, "picked": 12}]
+                    {"id": "ORD-6990", "customer": "Old", "status": "DISPATCHED", "created_at": "Wed, 23 Dec 2026 01:00:00 GMT", "ordered": 12, "picked": 12},
+                    {"id": "ORD-7003", "customer": "Typed Twice", "status": "CANCELLED", "created_at": "Wed, 23 Dec 2026 02:00:00 GMT", "due_on": "2026-12-20", "ordered": 500, "picked": 0}]
         if path == "/orders/ORD-7001":
             return {"id": "ORD-7001", "customer": self.customer, "status": "NEW", "created_at": "Thu, 24 Dec 2026 01:00:00 GMT", "due_on": self.due_on,
                     "lines": [{"line_no": 1, "sku": "HL-PAL-0001", "qty": 48, "qty_picked": 0}, {"line_no": 2, "sku": "HL-CRT-0002", "qty": 80, "qty_picked": 0}]}
+        if path == "/orders/ORD-7003":
+            return {"id": "ORD-7003", "customer": "Typed Twice", "status": "CANCELLED", "created_at": "Wed, 23 Dec 2026 02:00:00 GMT", "due_on": "2026-12-20",
+                    "lines": [{"line_no": 1, "sku": "HL-CRT-0002", "qty": 500, "qty_picked": 0}]}
         if path == "/receipts":
             return [{"id": "RCV-5001", "carrier": "Harbourline Freight", "status": "EXPECTED", "arrived_at": None, "expected_on": self.expected_on, "expected": 360, "received": 100},
-                    {"id": "RCV-5000", "carrier": "Toll", "status": "CLOSED", "arrived_at": None, "expected": 40, "received": 40}]
+                    {"id": "RCV-5000", "carrier": "Toll", "status": "CLOSED", "arrived_at": None, "expected": 40, "received": 40},
+                    {"id": "RCV-5003", "carrier": "Toll", "status": "CANCELLED", "arrived_at": None, "expected_on": "2026-12-20", "expected": 900, "received": 0}]
         if path == "/movements":
             return [{"id": 31, "occurred_at": "Thu, 24 Dec 2026 03:00:00 GMT", "reason": "PUTAWAY", "sku": "HL-CRT-0002", "qty": 10,
                      "from_location": "A-01-02", "to_location": "B-01-02", "actor": "user/jmartin"}]

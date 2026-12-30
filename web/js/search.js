@@ -17,7 +17,7 @@ const finder = {
       const [skus, locs, orders, receipts] = await Promise.all([skuMap(), locList(), get("/api/orders"), get("/api/receipts")]);
       this.items = [
         ...orders.map(o => ({ kind: "Orders", icon: "outbound", tone: "warn", id: o.id, label: o.customer,
-          meta: (ORDER_STATUS[o.status] || { label: o.status }).label, go: () => openDoc("outbound", o.id, o.status === "DISPATCHED" ? "shipped" : "open") })),
+          meta: (ORDER_STATUS[o.status] || { label: o.status }).label, go: () => openDoc("outbound", o.id, o.status === "DISPATCHED" ? "shipped" : o.status === "CANCELLED" ? "cancelled" : "open") })),
         ...receipts.map(r => ({ kind: "Receipts", icon: "inbound", tone: "info", id: r.id, label: r.carrier,
           meta: (RECEIPT_STATUS[r.status] || { label: r.status }).label, go: () => openDoc("inbound", r.id) })),
         ...Object.values(skus).map(s => ({ kind: "SKUs", icon: "stock", tone: "teal", id: s.sku, label: s.description,

@@ -6,6 +6,14 @@ from flask import jsonify
 from psycopg import errors as pgerrors
 
 
+# Rules whose name alone would not tell a person what to do (migration 008).
+SENTENCES = {
+    "dangerous_goods_in_stock": "dangerous goods can be changed only when none of this product is in the warehouse",
+    "cancelled_is_final": "it was cancelled, and that is final",
+    "cancel_only_unstarted": "work on it has started, so it can't be cancelled",
+}
+
+
 def _constraint(exc):
     return getattr(getattr(exc, "diag", None), "constraint_name", None) or "unknown"
 
@@ -47,7 +55,7 @@ def check_violation(exc):
             facts = {}
         return jsonify(error=facts.get("message") or "dangerous goods rule", constraint=name, **{
             k: facts[k] for k in ("location", "sku", "un", "sku_class", "bay_class", "accepts") if k in facts}), 409
-    return jsonify(error="rejected by database constraint", constraint=name), 409
+    return jsonify(error=SENTENCES.get(name, "rejected by database constraint"), constraint=name), 409
 
 
 def fk_violation(exc):

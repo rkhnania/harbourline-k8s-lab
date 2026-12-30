@@ -1,5 +1,6 @@
-"""What New order and New delivery share: reading the request, and saying what
-is wrong with it in words a person at a form can act on.
+"""What New order and New delivery share, and the reason given for cancelling:
+reading the request, and saying what is wrong with it in words a person at a
+form can act on. No imports of our own: the Portal's tests load this file alone.
 
 The database still has the last word (quantities above zero, products that
 exist, dates that are dates). These checks buy a sentence instead of a
@@ -61,3 +62,12 @@ def lines(body, cur):
     if unknown:
         raise Refused(f"no such product: {', '.join(unknown)}", field="lines", unknown=unknown)
     return out
+
+
+def optional_text(body, field, longest):
+    value = body.get(field)
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or len(value.strip()) > longest or not value.strip().isprintable():
+        raise Refused(f"{field} must be plain text, up to {longest} characters", field=field)
+    return value.strip() or None

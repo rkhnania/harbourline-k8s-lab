@@ -12,18 +12,19 @@ views.outbound = {
     return { list, details, skus, stock };
   },
   paint(d) {
-    const open = d.details.filter(o => o.status !== "DISPATCHED");
+    const open = d.details.filter(o => o.status !== "DISPATCHED" && o.status !== "CANCELLED"), off = d.details.filter(o => o.status === "CANCELLED");
+    if (ui.outTab === "cancelled" && !off.length) ui.outTab = "open";
     const plan = this.plan(open, d.stock);
     const shipped = d.details.filter(o => o.status === "DISPATCHED");
     const tab = (k, label, n) => `<button type="button" role="tab" data-outtab="${k}" aria-selected="${ui.outTab === k}">${label}<span class="n">${fmt(n)}</span></button>`;
     // The one to send first on top; no date, as Core lists them (newest first).
-    const list = ui.outTab === "open" ? [...open].sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999")) : shipped;
+    const list = ui.outTab === "open" ? [...open].sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999")) : ui.outTab === "cancelled" ? off : shipped;
     const body = list.length
-      ? `<div class="stack">${ART_DEFS}${list.map(o => ui.outTab === "open" ? this.openCard(o, d.skus, plan) : this.shippedCard(o, d.skus)).join("")}</div>`
+      ? `<div class="stack">${ART_DEFS}${list.map(o => ui.outTab === "open" ? this.openCard(o, d.skus, plan) : ui.outTab === "cancelled" ? cancelledCard(o, o.customer, "qty") : this.shippedCard(o, d.skus)).join("")}</div>`
       : `<section class="card">${ui.outTab === "open"
           ? emptyState("check", "ok", "No open orders", "Every order has been picked and dispatched. New order adds the next one.")
           : emptyState("outbound", "slate", "Nothing shipped yet", "Dispatched orders appear here with their shipment reference.")}</section>`;
-    return `<div class="docs-v3"><div class="doc-tabs"><div class="seg" role="tablist" aria-label="Order status">${tab("open", "Open", open.length)}${tab("shipped", "Shipped", shipped.length)}</div>${createButton("order")}</div>${body}</div>`;
+    return `<div class="docs-v3"><div class="doc-tabs"><div class="seg" role="tablist" aria-label="Order status">${tab("open", "Open", open.length)}${tab("shipped", "Shipped", shipped.length)}${off.length ? tab("cancelled", "Cancelled", off.length) : ""}</div>${createButton("order")}</div>${body}</div>`;
   },
   // Where each outstanding line will come from, by Core's own rule (the pick
   // face first, then the smallest bulk holding - fulfilment.py), allocated
@@ -76,7 +77,7 @@ views.outbound = {
       <div class="doc-foot">
         <span class="hint">${ready ? `${ic("check")}All lines picked — stock is waiting in the despatch lane.`
                                    : `${ic("clock")}Pick every line to enable dispatch. The pick face is used before bulk.`}</span>
-        <button type="button" class="btn ${ready ? "btn-warn" : "btn-secondary"}" data-action="dispatch" data-id="${esc(o.id)}" ${ready ? "" : "disabled"}>${ic("send")}Dispatch order</button>
+        ${pk ? "" : cancelButton("order", o.id)}<button type="button" class="btn ${ready ? "btn-warn" : "btn-secondary"}" data-action="dispatch" data-id="${esc(o.id)}" ${ready ? "" : "disabled"}>${ic("send")}Dispatch order</button>
       </div>
     </article>`;
   },

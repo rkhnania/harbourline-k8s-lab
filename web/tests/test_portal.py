@@ -282,7 +282,7 @@ async def create_suite(b):
     await page.click("#modal-ok"); await page.wait_for_selector(".toast")
     ok(sent[0][2]["expected_on"] == day(0) and [(x["sku"], x["qty"]) for x in sent[0][2]["lines"]] == [("HL-BAT-0003", 40), ("HL-CRT-0002", 60)] and sent[0][1], "create: what was typed is what is sent, with a key")
     ok("RCV-5003 created" in await page.inner_text(".toast"), "create: Plimsoll gives the delivery its number")
-    await page.wait_for_function("document.querySelector('#view')?.innerText.includes('RCV-5003')"); view = await page.inner_text("#view")
+    await page.wait_for_selector("[data-doc='RCV-5003']"); view = await page.inner_text("#view")
     ok(view.index("RCV-5003") < view.index("RCV-5001") and "expected " in view, "create: the delivery is on Inbound at once, the one due first on top")
 
     # An order: a shortage is said, not refused.
@@ -293,7 +293,7 @@ async def create_suite(b):
     await page.press("[name=who]", "Enter"); await page.wait_for_selector(".toast >> text=ORD-7002 created")
     ok("ORD-7002" in await orders(page), "create: Enter sends the form, and the order is made anyway")
     await page.wait_for_selector(".due-late"); ok((await page.inner_text(".due-late")).startswith("Late, send by "), "create: past its send-by date it says so, in words and in red")
-    await page.goto(BASE + "#overview"); await page.wait_for_selector(".suggest .sg"); await page.wait_for_function("document.querySelector('#view').innerText.includes('ORD-7002')")
+    await page.goto(BASE + "#overview"); await page.wait_for_selector(".suggest .sg"); await page.locator("#view >> text=ORD-7002").first.wait_for(state="attached")
     ok("late, send by" in (await page.inner_text("#view")).lower(), "create: Overview puts the late order in the work to do")
 
     # One form is one order, whatever the network or the finger does.
@@ -326,6 +326,92 @@ async def create_suite(b):
         for i in (1, 2): await page.click("[data-cr=add]"); await line(page, i, ("HL-PAL-0001", "HL-CRT-0002")[i - 1], 10)
         await page.locator("#modal-ok").scroll_into_view_if_needed(); box = await page.locator("#modal-ok").bounding_box(); wide = await page.evaluate("(() => { const m = document.querySelector('#modal'); return m.scrollWidth - m.clientWidth; })()")
         ok(await overflow(page) <= 0 and wide <= 0 and box["y"] + box["height"] <= h and box["x"] >= 0 and box["x"] + box["width"] <= w, f"create: the form fits {w}x{h} {scheme}, its button in reach"); await snap(page, f"create-{w}-{scheme}"); await ctx.close()
+
+
+# ------------------------------------------- products, and taking work back (30 Dec)
+async def products_suite(b):
+    async def fresh(tag, url, wait, allow=(), theme="dark", **opts):
+        ctx = await b.new_context(**{"viewport": {"width": 1440, "height": 900}, **opts})
+        await ctx.add_init_script("try { localStorage.setItem('plimsoll.operator', 'Ramsin'); localStorage.setItem('plimsoll.theme', '%s') } catch (e) {}" % theme)
+        page = await ctx.new_page(); await watch(page, tag, allow)
+        await page.goto(BASE + "__reset"); await page.goto(BASE + "__realistic"); await page.goto(BASE + url); await page.wait_for_selector(wait); return ctx, page
+    F = "#modal [name=%s]"
+    row = lambda page, sku: page.locator(f"#rows tr[data-doc='{sku}']")
+
+    ctx, page = await fresh("products", "#stock", "[data-stocktab]", allow=("status of 409",)); sent = []
+    page.on("request", lambda r: r.method == "POST" and sent.append((r.url.split("/api/")[-1], r.headers.get("idempotency-key"), r.post_data_json)))
+    ok(await page.locator(".view-seg").is_visible(), "products: Stock still opens on what is on hand")
+    await page.click("[data-stocktab=products]"); ok(await page.locator("#rows tbody tr").count() == 5 and await page.evaluate("document.activeElement.dataset.stocktab") == "products", "products: the second tab lists every product, stock or not")
+    ok("Class 9 bays only" in await row(page, "HL-BAT-0003").inner_text(), "products: the list says where dangerous goods go")
+    await page.fill("#product-q", "tape"); ok("No product matches" in await page.inner_text("#rows"), "products: a search with no hits says so"); await page.fill("#product-q", "")
+
+    await page.click(".cr-new"); await page.wait_for_selector("#modal.product[open]"); await page.click("#modal-ok")
+    ok(await page.locator("#modal").is_visible() and not sent, "products: an empty form is not sent")
+    await page.fill(F % "description", "Packing tape, clear 48mm")
+    for code, says in (("hl-crt-0002", "already Carton"), ("a b", "Letters, numbers and dashes")):
+        await page.fill(F % "sku", code); await page.click("#modal-ok"); ok(says in await page.inner_text("#pr-code-hint") and not sent, f"products: {code!r} is stopped in the form, with the reason")
+    await page.fill(F % "sku", "hl-tap-0006"); await page.select_option(F % "uom", "ROLL")
+    await page.select_option(F % "hazard_class", "UN3480"); ok("Class 9" in await page.inner_text("#pr-dg-hint") and "WH01-DG-01" in await page.inner_text("#pr-dg-hint"), "products: marking dangerous goods names the bay")
+    await page.select_option(F % "hazard_class", ""); await page.press(F % "description", "Enter"); await page.wait_for_selector(".toast >> text=HL-TAP-0006 added")
+    ok(sent[0][0] == "skus" and sent[0][1] and sent[0][2]["sku"] == "HL-TAP-0006" and sent[0][2]["uom"] == "ROLL" and sent[0][2]["hazard_class"] is None, "products: the code goes in capitals, with a key")
+    await row(page, "HL-TAP-0006").wait_for(); ok("Roll" in await row(page, "HL-TAP-0006").inner_text(), "products: it is on the list at once")
+    await page.goto(BASE + "#inbound"); await page.click("[data-create=delivery]"); await page.wait_for_selector("#modal.create[open]")
+    ok(await page.locator(".cr-line option[value='HL-TAP-0006']").count() == 1, "products: and can be ordered in straight away"); await page.click("[data-cancel]")
+
+    await page.goto(BASE + "#stock"); await page.click("[data-stocktab=products]"); await row(page, "HL-BAT-0003").locator("[data-product]").click(); await page.wait_for_selector("#modal.product[open]")
+    ok(await page.locator(F % "hazard_class").is_disabled() and "90 are in the warehouse" in await page.inner_text("#pr-dg-hint") and await page.get_attribute(F % "sku", "readonly") is not None, "products: with stock, the dangerous goods marking is fixed and says why; the code always is")
+    sent.clear(); await page.fill(F % "description", "Lithium cells"); await page.click("#modal-ok"); await page.wait_for_selector(".toast >> text=HL-BAT-0003 saved")
+    ok(sent[0][0] == "skus/HL-BAT-0003" and sent[0][2]["hazard_class"] == "UN3480" and "Lithium cells" in await row(page, "HL-BAT-0003").inner_text(), "products: a new name is saved, and the marking kept")
+
+    # Cancel an order nobody has started.
+    await page.goto(BASE + "#outbound"); await page.wait_for_selector("[data-cancel-doc=order]"); sent.clear()
+    await page.click("[data-cancel-doc=order]"); await page.wait_for_selector("#modal[open]")
+    ok([(await x.inner_text()).strip() for x in await page.locator("#modal footer .btn").all()] == ["Keep order", "Cancel order"], "cancel: the two buttons cannot be mistaken for each other")
+    await page.click("#modal [data-cancel]"); ok(not sent, "cancel: Keep order changes nothing")
+    await page.click("[data-cancel-doc=order]"); await page.fill(F % "why", "Entered twice"); await page.click("#modal-ok"); await page.wait_for_selector("[data-outtab=cancelled]")
+    ok(sent[0][0] == "orders/ORD-7001/cancel" and sent[0][2]["why"] == "Entered twice" and "No open orders" in await page.inner_text("#view"), "cancel: the order leaves the work")
+    await page.click("[data-outtab=cancelled]"); card = await page.inner_text(".doc-off")
+    ok("ORD-7001" in card and "Entered twice" in card and "by Ramsin" in card, "cancel: it stays on record, with who and why")
+    ok(await page.locator('.nav-btn[data-route="outbound"] .count').first.is_hidden(), "cancel: the menu no longer counts it")
+    await page.goto(BASE + "#overview"); await page.wait_for_selector(".suggest .sg"); ok("ORD-7001" not in await page.inner_text("#view"), "cancel: nor do the Overview's tasks and suggestions")
+    await page.keyboard.press("Control+k"); await page.keyboard.type("ORD-7001"); await page.wait_for_timeout(500); await page.keyboard.press("Enter"); await page.wait_for_selector(".doc-off"); ok(True, "cancel: search still finds it, under Cancelled")
+
+    await page.goto(BASE + "__reset"); await page.goto(BASE + "#outbound"); await page.wait_for_selector("[data-cancel-doc=order]"); await page.locator("[data-action=pick]").first.click()
+    await page.wait_for_selector(".doc-v3 .pill >> text=Picking"); ok(await page.locator("[data-cancel-doc=order]").count() == 0, "cancel: not offered once something has been picked")
+
+    # A delivery: the same, until something has been received.
+    await page.goto(BASE + "#inbound"); await page.wait_for_selector("[data-cancel-doc=delivery]"); n = await page.locator("[data-cancel-doc=delivery]").count()
+    await page.locator("[data-doc='RCV-5001'] [data-action=receive]").first.click(); await page.wait_for_selector(".putaway")
+    ok(await page.locator("[data-doc='RCV-5001'] [data-cancel-doc]").count() == 0 and await page.locator("[data-cancel-doc=delivery]").count() == n - 1, "cancel: not offered once something has been received")
+    await page.click("[data-doc='RCV-5002'] [data-cancel-doc]"); await page.click("#modal-ok"); await page.wait_for_selector(".doc-off")
+    ok((await page.locator("#view article").last.get_attribute("data-doc")) == "RCV-5002", "cancel: a cancelled delivery goes to the bottom")
+    await ctx.close()
+
+    # Someone else started it a second ago: Core refuses, and the question says so.
+    ctx, page = await fresh("cancel-late", "#outbound", "[data-cancel-doc]", allow=("status of 409",)); await page.click("[data-cancel-doc=order]"); await page.wait_for_selector("#modal[open]")
+    await page.evaluate("fetch('/api/orders/ORD-7001/pick', {method: 'POST', body: JSON.stringify({line_no: 1, qty: 1, actor: 'x'})})"); await page.click("#modal-ok"); await page.wait_for_selector(".modal-error:not([hidden])")
+    ok("can't be cancelled" in await page.inner_text(".modal-error"), "cancel: picked by someone else meanwhile, it says why not"); await ctx.close()
+
+    # Who may.
+    for role, may in (("operator", False), ("supervisor", True)):
+        ctx, page = await fresh(f"products-{role}", "#stock", "[data-stocktab]"); await page.evaluate("r => { auth.user = () => ({ name: 'sam', role: r }); ui.stockTab = 'products'; renderView({ quiet: true }); }", role); await page.wait_for_timeout(500)
+        a = await page.locator("[data-product]").count() > 0; await page.evaluate("location.hash = '#outbound'"); await page.wait_for_selector(".doc-v3"); await page.evaluate("renderView({ quiet: true })"); await page.wait_for_timeout(400)
+        ok(a == may and (await page.locator("[data-cancel-doc]").count() > 0) == may, f"products: {role} {'can' if may else 'cannot'} add, edit or cancel"); await ctx.close()
+
+    # Every screen he has, both themes.
+    for w, h, theme in ((2560, 1300, "dark"), (1440, 900, "light"), (834, 1112, "dark"), (390, 740, "light"), (390, 740, "dark")):
+        ctx, page = await fresh(f"products-{w}-{theme}", "#stock", "[data-stocktab]", theme=theme, viewport={"width": w, "height": h}); bad = []
+        async def fits(name):
+            await page.wait_for_timeout(350)   # the sheet slides in; measure it at rest
+            wide = await page.evaluate("(() => { const m = document.querySelector('#modal'); return m && m.open ? m.scrollWidth - m.clientWidth : 0; })()")
+            if await overflow(page) > 0 or wide > 0: bad.append(name)
+            if await page.locator("#modal[open]").count():
+                box = await page.locator("#modal-ok").bounding_box()
+                if box["y"] + box["height"] > h or box["x"] + box["width"] > w: bad.append(name + " button")
+            await snap(page, f"products-{name}-{w}-{theme}")
+        await page.click("[data-stocktab=products]"); await fits("list"); await page.locator("[data-product='HL-BAT-0003']").click(); await page.wait_for_selector("#modal[open]"); await fits("edit"); await page.click("[data-cancel]")
+        await page.goto(BASE + "#outbound"); await page.click("[data-cancel-doc]"); await page.wait_for_selector("#modal[open]"); await fits("cancel"); await page.click("#modal-ok"); await page.click("[data-outtab=cancelled]"); await fits("cancelled")
+        ok(not bad, f"products: list, form and cancel fit {w}x{h} {theme} {bad or ''}"); await ctx.close()
 
 
 async def slice2_suite(b):
@@ -1062,6 +1148,7 @@ async def main():
         await csp_suite(b)
         await uplift_suite(b)
         await create_suite(b)
+        await products_suite(b)
         await slice2_suite(b)
         await capacity_suite(b)
         await putaway_suite(b)

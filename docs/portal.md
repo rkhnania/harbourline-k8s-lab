@@ -40,6 +40,13 @@ under that same policy.
   the delivery form says which bay dangerous goods will go to. "Send by" and
   "Expected on" are optional: with a date, the work is sorted by it and shown as
   late once it has passed. Sending the same form twice makes one order.
+- **Products** (30 Dec 2026), the second tab on Stock: what the warehouse can
+  order in, store and send. Supervisors and above add one or change its name,
+  its unit and whether it is dangerous goods. The code never changes, and the
+  dangerous goods marking is fixed while there is any in the warehouse.
+- **Cancelling.** An order nobody has picked from, or a delivery nobody has
+  received from, can be cancelled, with a reason. It stays on record under
+  Cancelled with a name and a time, and it is final.
 - **A panel per SKU**: every location it is in, its own 30-day history and its
   latest movements, one click from any stock line.
 - **Pick lists**: each open order line says which locations to pick from, by
@@ -67,7 +74,9 @@ under that same policy.
 ![Light mode on a laptop, and an iPad](images/portal-dark-and-tablet.png)
 ![Phone: the Overview, the pick faces, and Stock](images/portal-phone.png)
 
-![New order, on Outbound](images/portal-new-order.png)
+| New order, on Outbound | Products, on Stock |
+|---|---|
+| ![New order](images/portal-new-order.png) | ![Products](images/portal-products.png) |
 
 ## Plimsoll Floor — the operator app for phones
 
@@ -114,7 +123,9 @@ docker run -d --name hl-api --network harbour-net -p 8080:8080 \
 **Core** (`/api/v1/` behind the Portal, described by [`/api/v1/openapi.json`](http://harbourline.localtest.me/api/v1/openapi.json); the unversioned `/api/` paths still work for the Portal and Deck) — reads: `/stock` · `/skus` · `/locations` ·
 `/movements` · `/receipts` · `/orders` · `/shipments`; the four transactional
 verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
-`POST /orders/<id>/pick` · `POST /orders/<id>/dispatch`; plus `/health`,
+`POST /orders/<id>/pick` · `POST /orders/<id>/dispatch`; records, for
+supervisors: `POST /orders` · `POST /receipts` · `POST /orders/<id>/cancel` ·
+`POST /receipts/<id>/cancel` · `POST /skus` · `POST /skus/<sku>`; plus `/health`,
 `/config` (non-sensitive effective configuration) and `/dbcheck`.
 
 **Insight** (`/reports/`): `reconciliation` · `stock` · `throughput` · `daily` · `suggestions` ·

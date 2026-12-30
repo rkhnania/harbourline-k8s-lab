@@ -52,8 +52,11 @@ operated.
 - **`docs/wms-architecture.md` covers the tiers, not the tables**: the ledger,
   its rules and the reconciliation report are described only in the code
   (`k8s/base/sql/`, `api/`, `reports/`).
-- **An order or a delivery cannot be changed or cancelled** once created; there
-  is no screen for new products either. Both are on the roadmap.
+- **An order's or a delivery's lines cannot be changed** once created: cancel it
+  and make a new one. One that has been started cannot be cancelled either, so
+  stock already picked has to be sent. Products cannot be deleted.
+- **A new kind of dangerous goods needs a database change**: its UN number, its
+  class and a bay for it. The Portal offers only the two that have a bay.
 - **Headlamp's ServiceAccount is bound to `cluster-admin`** — the only
   non-built-in subject there. Not yet a decision; currently a default.
 - **The Proxmox Terraform provider logs into the hypervisor as `root`.** The

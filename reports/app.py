@@ -279,7 +279,7 @@ def suggestions():
                                 "coalesce(sum(ol.qty), 0)::int AS ordered, coalesce(sum(ol.qty_picked), 0)::int AS picked "
                                 "FROM orders o LEFT JOIN order_lines ol ON ol.order_id = o.id "
                                 "GROUP BY o.id ORDER BY o.created_at DESC, o.id"),
-                    receipts=rows("SELECT r.id, r.carrier, r.expected_on::text AS expected_on, "
+                    receipts=rows("SELECT r.id, r.carrier, r.status, r.expected_on::text AS expected_on, "
                                   "coalesce(sum(rl.qty_expected), 0)::int AS expected, coalesce(sum(rl.qty_received), 0)::int AS received "
                                   "FROM receipts r LEFT JOIN receipt_lines rl ON rl.receipt_id = r.id "
                                   "GROUP BY r.id ORDER BY r.id"))
@@ -297,7 +297,7 @@ def open_orders():
                 "SELECT o.id, o.customer, o.status, "
                 "       coalesce(sum(ol.qty), 0), coalesce(sum(ol.qty_picked), 0) "
                 "FROM orders o LEFT JOIN order_lines ol ON ol.order_id = o.id "
-                "WHERE o.status <> 'DISPATCHED' "
+                "WHERE o.status NOT IN ('DISPATCHED', 'CANCELLED') "
                 "GROUP BY o.id, o.customer, o.status ORDER BY o.id;")
             orders = [
                 {"id": r[0], "customer": r[1], "status": r[2],

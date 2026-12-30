@@ -45,8 +45,9 @@ def _layout_locs():
 LOCS += _layout_locs()
 ZONE = {l["code"]:l["zone"] for l in LOCS}
 S = {}
+SEEDED=[dict(x) for x in SKUS]
 def reset():
-    S["not_manager"] = False
+    S["not_manager"] = False; SKUS[:]=[dict(x) for x in SEEDED]
     S["stock"] = {("HL-PAL-0001","A-01-01"):240,("HL-PAL-0001","B-01-01"):36,("HL-CRT-0002","A-01-02"):600,
                   ("HL-CRT-0002","B-01-02"):120,("HL-BAT-0003","WH01-DG-01"):90,("HL-STR-0005","B-02-01"):48}
     S["moves"] = []
@@ -81,6 +82,7 @@ CAP = {l["code"]:l["capacity"] for l in LOCS}
 def _documents():
     import importlib.util
     f=pathlib.Path(__file__).resolve().parents[2]/"api"/"plimsoll"/"documents.py"; spec=importlib.util.spec_from_file_location("core_documents",f); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+UNS=[{"un":"UN1268","dg_class":"3","name":"Petroleum products","bays":["WH01-DG-02"]},{"un":"UN3480","dg_class":"9","name":"Lithium ion batteries","bays":["WH01-DG-01"]}]
 DOCS=_documents(); KEYS={}
 class _Skus:
     def execute(s,sql,args): s.rows=[{"sku":x["sku"]} for x in SKUS if x["sku"] in args[0]]
@@ -196,6 +198,7 @@ class H(SimpleHTTPRequestHandler):
                  and (not q.get("since") or parsedate_to_datetime(m["occurred_at"])>=day(q["since"]))
                  and (not q.get("until") or parsedate_to_datetime(m["occurred_at"])<day(q["until"],True))]
             off=int(q.get("offset",0)); return s.j(out[off:off+int(q.get("limit",50))])
+        if p=="/api/un-numbers": return s.j(UNS)
         if p=="/api/receipts": return s.j([{"id":r["id"],"carrier":r["carrier"],"status":r["status"],"arrived_at":r["arrived_at"],"expected_on":r.get("expected_on"),
              "expected":sum(l["qty_expected"] for l in r["lines"]),"received":sum(l["qty_received"] for l in r["lines"])} for r in S["receipts"].values()])
         if p.startswith("/api/receipts/"): r=S["receipts"].get(p.split("/")[3]); return s.j(r) if r else s.j({"error":"no such receipt"},404)
@@ -244,6 +247,16 @@ class H(SimpleHTTPRequestHandler):
     def do_POST(s):
         n=int(s.headers.get("Content-Length",0)); b=json.loads(s.rfile.read(n) or b"{}"); p=urlparse(s.path).path; actor=b.get("actor","x")
         if p=="/assist/ask": return s.j(*assist_ask(b,s.server.server_port))
+        if p.endswith("/cancel"):
+            o=S[p.split("/")[2]][p.split("/")[3]]; n=sum(l.get("qty_picked",l.get("qty_received",0)) for l in o["lines"])
+            if n or o["status"]=="CANCELLED": return s.j({"error":"this order has been picked from, so it can't be cancelled" if n else "this order is already cancelled"},409)
+            o.update(status="CANCELLED",cancelled_at=ts(0),cancelled_by=actor,cancel_why=b.get("why")); return s.j(o)
+        if p.startswith("/api/skus"):
+            c=b.get("sku") or p.split("/")[-1]; new=p=="/api/skus"
+            if new and any(x["sku"]==c for x in SKUS): return s.j({"error":"that code is already in use","sku":c},409)
+            row=next((x for x in SKUS if x["sku"]==c),None) or {"sku":c}; row.update(description=b["description"],uom=b["uom"],hazard_class=b["hazard_class"],dg_class=next((u["dg_class"] for u in UNS if u["un"]==b["hazard_class"]),None))
+            if row not in SKUS: SKUS.append(row); SKUS.sort(key=lambda x:x["sku"])
+            return s.j(row,201)
         if p in("/api/orders","/api/receipts"): return s.j(*create(p,b,s.headers.get("Idempotency-Key"),actor))
         if p.endswith("/receive"):
             r=S["receipts"].get(p.split("/")[3]); l=next((x for x in r["lines"] if x["line_no"]==b["line_no"]),None)

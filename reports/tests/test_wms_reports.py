@@ -148,6 +148,13 @@ def test_an_order_with_no_lines_does_not_divide_by_zero(client, warehouse, db):
     assert empty["fill_rate"] == 0.0
 
 
+def test_a_cancelled_order_is_not_open(client, warehouse, db):
+    with db.cursor() as cur:
+        cur.execute("INSERT INTO orders (id, customer, status, cancelled_at, cancelled_by) VALUES ('ORD-OFF', 'x', 'CANCELLED', now(), 'x')")
+    db.commit()
+    assert "ORD-OFF" not in [o["id"] for o in client.get("/reports/open-orders").get_json()["open_orders"]]
+
+
 def test_the_shipments_summary_is_unchanged(client, warehouse):
     """Contract the smoke test has asserted since October. Do not move it."""
     body = client.get("/reports/summary").get_json()

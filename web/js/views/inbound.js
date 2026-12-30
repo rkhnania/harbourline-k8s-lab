@@ -69,9 +69,10 @@ views.inbound = {
     if (!d.details.length) return `<div class="stack docs-v3"><div class="doc-tabs"><span></span>${createButton("delivery")}</div>` + waiting + `<section class="card">${emptyState("inbound", "info", "No inbound loads",
       "New delivery adds what a carrier is bringing. It appears here, ready to receive line by line.")}</section></div>`;
     // What is still to come first, soonest on top; finished deliveries below.
-    const left = r => r.lines.some(l => l.qty_received < l.qty_expected) ? 0 : 1;
+    const left = r => r.status === "CANCELLED" ? 2 : r.lines.some(l => l.qty_received < l.qty_expected) ? 0 : 1;
     const inOrder = [...d.details].sort((a, b) => left(a) - left(b) || (a.expected_on || "9999").localeCompare(b.expected_on || "9999"));
     return `<div class="stack docs-v3">${ART_DEFS}<div class="doc-tabs"><span></span>${createButton("delivery")}</div>${waiting}${inOrder.map(r => {
+      if (r.status === "CANCELLED") return cancelledCard(r, r.carrier, "qty_expected");
       const exp = r.lines.reduce((n, l) => n + l.qty_expected, 0);
       const got = r.lines.reduce((n, l) => n + l.qty_received, 0);
       const p = pct(got, exp), st = got >= exp ? "ok" : got > 0 ? "low" : "empty";
@@ -96,7 +97,7 @@ views.inbound = {
                    <button type="button" class="btn btn-primary btn-sm" data-action="receive" data-id="${esc(r.id)}" data-line="${l.line_no}" data-max="${left}">${ic("check")}Receive</button></span>`
                 : `<span class="done">${ic("check")}Fully received</span>`}</td>
             </tr>`; }).join("")}</tbody></table></div>
-        ${got > 0 ? `<div class="doc-foot"><span class="hint">${ic("move")}Received stock lands in <span class="loc">RECV-01</span> — see <b>Waiting to be put away</b> above.</span></div>` : ""}
+        ${got > 0 && !plan.length ? "" : got > 0 ? `<div class="doc-foot"><span class="hint">${ic("move")}Received stock lands in <span class="loc">RECV-01</span> — see <b>Waiting to be put away</b> above.</span></div>` : mayCreate() ? `<div class="doc-foot"><span class="hint">${ic("clock")}Receive each line as it comes off the truck.</span>${cancelButton("delivery", r.id)}</div>` : ""}
       </article>`; }).join("")}</div>`;
   },
 };

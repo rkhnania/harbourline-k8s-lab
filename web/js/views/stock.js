@@ -28,7 +28,8 @@ views.stock = {
     const chip = (z, label) => `<button type="button" class="chip" data-zone="${z}" aria-pressed="${ui.stockZone === z}">${esc(label)} <span class="n">${fmt(tot[z] || 0)}</span></button>`;
     const v = this.view(), lines = d.stock.lines.filter(l => l.qty > 0).length;
     const seg = (k, icon, label) => `<button type="button" role="tab" data-sview="${k}" aria-selected="${v === k}">${ic(icon)}${label}</button>`;
-    return `<section class="card panel stock-v3">
+    if (ui.stockTab === "products") return `<div class="docs-v3">${stockTabs(d)}${productsCard(d)}</div>`;
+    return `<div class="docs-v3">${stockTabs(d)}<section class="card panel stock-v3">
       <div class="card-head"><div><h2>${ic("stock")}On hand by location</h2>
           <div class="sub">${plural(lines, "line")} on hand · ${fmt(tot.ALL)} units across the building</div></div>
         <div class="seg sm view-seg" role="tablist" aria-label="Show stock as">${seg("cards", "layers", "Cards")}${seg("table", "ledger", "Table")}</div></div>
@@ -42,7 +43,7 @@ views.stock = {
         ${chip("ALL", "All zones")}${Object.keys(ZONES).map(z => chip(z, ZONES[z].name)).join("")}
       </div>
       <div id="rows">${this.rows(d)}</div>
-    </section>`;
+    </section></div>`;
   },
   rows(d) {
     const q = ui.stockQuery.trim().toLowerCase();

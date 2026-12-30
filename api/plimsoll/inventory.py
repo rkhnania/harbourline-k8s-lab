@@ -46,6 +46,16 @@ def skus():
         return jsonify(cur.fetchall())
 
 
+@bp.route("/un-numbers")
+def un_numbers():
+    """The dangerous goods Plimsoll knows, and the bays each may stand in."""
+    with db.connect() as conn, conn.cursor() as cur:
+        cur.execute("SELECT u.un, u.dg_class, u.name, "
+                    "       coalesce(array_agg(l.code ORDER BY l.code) FILTER (WHERE l.code IS NOT NULL), '{}') AS bays "
+                    "FROM un_numbers u LEFT JOIN locations l ON l.dg_class = u.dg_class GROUP BY u.un ORDER BY u.un;")
+        return jsonify(cur.fetchall())
+
+
 @bp.route("/locations")
 def locations():
     """dg_class is the one dangerous goods class a bay accepts; null = ordinary stock."""

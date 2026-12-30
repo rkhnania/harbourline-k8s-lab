@@ -32,6 +32,9 @@ def pick(order_id):
             line = cur.fetchone()
             if line is None:
                 return jsonify(error="no such order line"), 404
+            cur.execute("SELECT status FROM orders WHERE id = %s;", (order_id,))
+            if cur.fetchone()["status"] == "CANCELLED":
+                return jsonify(error="this order was cancelled"), 409
 
             outstanding = line["qty"] - line["qty_picked"]
             requested = body.get("qty", outstanding)

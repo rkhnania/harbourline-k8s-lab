@@ -1,8 +1,8 @@
-"""Inbound: expected deliveries, creating one, and the receive verb."""
+"""Inbound: expected deliveries, creating and cancelling one, and the receive verb."""
 
 from flask import Blueprint, jsonify
 
-from . import db, documents
+from . import cancelling, db, documents
 from .conventions import page, paginate
 from .auth import requires
 from .idempotency import idempotent
@@ -27,7 +27,7 @@ def receipts():
 @bp.route("/receipts/<receipt_id>")
 def receipt(receipt_id):
     with db.connect() as conn, conn.cursor() as cur:
-        cur.execute("SELECT id, carrier, status, arrived_at, expected_on::text AS expected_on, created_by, created_at "
+        cur.execute("SELECT id, carrier, status, arrived_at, expected_on::text AS expected_on, created_by, created_at, cancelled_at, cancelled_by, cancel_why "
                     "FROM receipts WHERE id = %s;", (receipt_id,))
         head = cur.fetchone()
         if head is None:
@@ -62,6 +62,13 @@ def create_receipt():
                    created_by=actor, lines=[{"line_no": n, "sku": sku, "qty": qty} for n, (sku, qty) in enumerate(lines, 1)]), 201
 
 
+@bp.route("/receipts/<receipt_id>/cancel", methods=["POST"])
+@requires("supervisor")
+@idempotent
+def cancel_receipt(receipt_id):
+    return cancelling.cancel("receipt", receipt_id)
+
+
 @bp.route("/receipts/<receipt_id>/receive", methods=["POST"])
 @requires("operator")
 @idempotent
@@ -83,6 +90,9 @@ def receive(receipt_id):
             line = cur.fetchone()
             if line is None:
                 return jsonify(error="no such receipt line"), 404
+            cur.execute("SELECT status FROM receipts WHERE id = %s;", (receipt_id,))
+            if cur.fetchone()["status"] == "CANCELLED":
+                return jsonify(error="this delivery was cancelled"), 409
 
             # no_silent_over_receipt enforces this too; checking here only buys
             # a clearer message, it is not what makes it safe.

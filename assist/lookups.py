@@ -97,6 +97,11 @@ def _day(iso, now):
     return f"{day:%A} {day.day} {day:%B %Y}, {when}", past
 
 
+def _short_day(iso):
+    """For the table, where there is room for "Tue 29 Dec" and not for more."""
+    return f"{date.fromisoformat(iso):%a} {date.fromisoformat(iso).day} {date.fromisoformat(iso):%b}" if iso else ""
+
+
 def _held(lines):
     held = {}
     for x in lines:
@@ -106,7 +111,7 @@ def _held(lines):
 
 
 def _open_orders(r):
-    return [o for o in r.core("/orders") if o["status"] != "DISPATCHED"]
+    return [o for o in r.core("/orders") if o["status"] not in ("DISPATCHED", "CANCELLED")]
 
 
 def _still_to_pick(r):
@@ -215,7 +220,7 @@ def space(r, zone=None):
 
 
 def open_orders(r):
-    rows = []
+    rows, days = [], {o["id"]: _short_day(o.get("due_on")) for o in _open_orders(r)}
     for o in sorted(_open_orders(r), key=lambda o: (o.get("due_on") or "9999", parsedate_to_datetime(o["created_at"]))):
         send_by, past = _day(o.get("due_on"), r.now)
         rows.append({"order": o["id"], "customer": o["customer"], "status": o["status"], "units_ordered": o["ordered"],
@@ -227,7 +232,7 @@ def open_orders(r):
              "picked_waiting_for_dispatch_count": sum(x["status"] == "PICKED" for x in rows),
              "late_count": sum(x["late"] for x in rows), "no_send_by_date_count": sum(x["send_by"] == "no date was entered" for x in rows), **more},
             _table(["Order", "Customer", "Status", "Send by", "Still to pick"],
-                   [[x["order"], x["customer"], x["status"], x["send_by"].split(",")[0] if x["send_by"][0].isupper() else "", x["units_still_to_pick"]] for x in shown]))
+                   [[x["order"], x["customer"], x["status"], days[x["order"]], x["units_still_to_pick"]] for x in shown]))
 
 
 def order(r, order_id):
@@ -236,7 +241,7 @@ def order(r, order_id):
         return {"found": False, "order": order_id, "note": "No such order."}, None
     lines, rows = r.core("/stock")["lines"], []
     for x in o["lines"]:
-        mine, left = [s for s in lines if s["sku"] == x["sku"]], x["qty"] - x["qty_picked"]
+        mine, left = [s for s in lines if s["sku"] == x["sku"]], 0 if o["status"] == "CANCELLED" else x["qty"] - x["qty_picked"]
         on_faces = sum(s["qty"] for s in mine if s["zone"] == "PICK")
         pickable = on_faces + sum(s["qty"] for s in mine if s["zone"] == "BULK")
         rows.append({"sku": x["sku"], "ordered": x["qty"], "picked": x["qty_picked"], "still_to_pick": left,
@@ -244,7 +249,7 @@ def order(r, order_id):
                      "short_on_pick_faces_by": max(0, left - on_faces), "short_in_total_by": max(0, left - pickable)})
     send_by, past = _day(o.get("due_on"), r.now)
     return ({"found": True, "order": o["id"], "customer": o["customer"], "status": o["status"],
-             "send_by": send_by or "no date was entered", "late": bool(past and past > 0 and o["status"] != "DISPATCHED"),
+             "send_by": send_by or "no date was entered", "late": bool(past and past > 0 and o["status"] not in ("DISPATCHED", "CANCELLED")),
              "created": _ago(o["created_at"], r.now), "lines": rows, "line_count": len(rows),
              "units_still_to_pick_total": sum(x["still_to_pick"] for x in rows)},
             _table(["Item", "Still to pick", "On pick faces", "In all"],
@@ -252,8 +257,8 @@ def order(r, order_id):
 
 
 def loads(r):
-    rows = []
-    for x in sorted(r.core("/receipts"), key=lambda x: x.get("expected_on") or "9999"):
+    rows, days = [], {x["id"]: _short_day(x.get("expected_on")) for x in r.core("/receipts")}
+    for x in sorted((x for x in r.core("/receipts") if x["status"] != "CANCELLED"), key=lambda x: x.get("expected_on") or "9999"):
         expected_on, past = _day(x.get("expected_on"), r.now)
         rows.append({"load": x["id"], "carrier": x["carrier"], "status": x["status"], "units_expected": x["expected"],
                      "units_received": x["received"], "units_outstanding": x["expected"] - x["received"],
@@ -262,7 +267,7 @@ def loads(r):
     return ({"loads_not_fully_received": due, "due_count": more["rows_total"], "all_loads_count": len(rows),
              "units_outstanding_total": sum(x["units_outstanding"] for x in rows if x["units_outstanding"] > 0), **more},
             _table(["Load", "Carrier", "Expected on", "Units", "Outstanding"],
-                   [[x["load"], x["carrier"], x["expected_on"].split(",")[0] if x["expected_on"][0].isupper() else "", x["units_expected"], x["units_outstanding"]] for x in due]))
+                   [[x["load"], x["carrier"], days[x["load"]], x["units_expected"], x["units_outstanding"]] for x in due]))
 
 
 def what_next(r):

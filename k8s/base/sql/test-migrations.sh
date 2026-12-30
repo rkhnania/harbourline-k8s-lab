@@ -180,6 +180,20 @@ sh "$here/migrate.sh" "$mig" >/dev/null && ok "007 applies to an operated wareho
 [ "$(q -c "SELECT count(*) FROM receipts WHERE id = 'RCV-5001' AND created_at IS NULL AND created_by IS NULL;")" = "1" ] && ok "older deliveries keep an empty created date, not today's" || bad "an older delivery was given a made-up date"
 q -c "INSERT INTO orders (customer, due_on) VALUES ('x', '0202-01-06');" >/dev/null 2>&1 && bad "a year 202 was accepted" || ok "refused: a send-by date in the year 202"
 
+# 6i. Migration 008: cancelling and editing survive the seed, which runs again
+#     on every sync and must neither fail on them nor put anything back.
+fresh
+sh "$here/migrate.sh" "$mig" >/dev/null; q -f "$here/seed.sql" >/dev/null
+q -c "UPDATE orders SET status = 'CANCELLED', cancelled_at = now(), cancelled_by = 'x' WHERE id = 'ORD-7001';
+      UPDATE receipts SET status = 'CANCELLED', cancelled_at = now(), cancelled_by = 'x' WHERE id = 'RCV-5001';
+      UPDATE skus SET description = 'Renamed' WHERE sku = 'HL-CRT-0002';"
+q -f "$here/seed.sql" >/dev/null 2>&1 && ok "the seed runs again after its own order and delivery were cancelled" || bad "a cancelled seed document breaks every later sync"
+[ "$(q -c "SELECT (SELECT status FROM orders WHERE id = 'ORD-7001') || (SELECT status FROM receipts WHERE id = 'RCV-5001') || (SELECT description FROM skus WHERE sku = 'HL-CRT-0002');")" = "CANCELLEDCANCELLEDRenamed" ] \
+  && ok "and puts nothing back" || bad "the seed undid a cancellation or a new name"
+q -c "UPDATE skus SET hazard_class = NULL WHERE sku = 'HL-BAT-0003';" >/dev/null 2>&1 && bad "stored batteries lost their dangerous goods marking" || ok "refused: unmarking dangerous goods while they are in stock"
+q -c "UPDATE orders SET status = 'CANCELLED' WHERE id = 'ORD-7001';
+      INSERT INTO orders (id, customer, status) VALUES ('ORD-9', 'x', 'CANCELLED');" >/dev/null 2>&1 && bad "cancelled with nobody's name" || ok "refused: cancelled without a name and a time"
+
 # 7. Every migration is shipped to the cluster.
 for f in "$mig"/*.sql; do
   b=$(basename "$f")
