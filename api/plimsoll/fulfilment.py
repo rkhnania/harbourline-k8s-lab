@@ -18,11 +18,17 @@ def pick(order_id):
     Pick face first, then bulk. That ordering is the whole reason a pick face
     exists: it is replenished deliberately so that pickers walk short distances,
     and falling back to bulk is the exception worth recording.
+
+    With `from`, only that bay: the picker on the Floor app has scanned it and is
+    standing there, so the ledger has to say that bay and no other.
     """
     body = db.body()
     line_no, actor = body.get("line_no"), db.actor()
     if not isinstance(line_no, int):
         return jsonify(error="line_no (int) required"), 400
+    bay = body.get("from")
+    if bay is not None and (not isinstance(bay, str) or not bay):
+        return jsonify(error="from must be a location code"), 400
 
     with db.connect() as conn:
         with conn.cursor() as cur:
@@ -48,12 +54,13 @@ def pick(order_id):
                 "SELECT s.location, s.qty, l.zone FROM stock s "
                 "JOIN locations l ON l.code = s.location "
                 "WHERE s.sku = %s AND s.qty > 0 AND l.zone IN ('PICK','BULK') "
+                "AND (%s::text IS NULL OR s.location = %s) "
                 "ORDER BY (l.zone = 'PICK') DESC, s.qty ASC "
-                "FOR UPDATE OF s;", (line["sku"],))
+                "FOR UPDATE OF s;", (line["sku"], bay, bay))
             sources = cur.fetchall()
 
             if sum(r["qty"] for r in sources) < requested:
-                return jsonify(error="insufficient stock for sku", sku=line["sku"],
+                return jsonify(error="insufficient stock for sku" if bay is None else "that bay does not hold enough of it", sku=line["sku"],
                                requested=requested,
                                available=sum(r["qty"] for r in sources)), 409
 
@@ -88,7 +95,7 @@ def pick(order_id):
             status = cur.fetchone()["status"]
         conn.commit()
 
-    return jsonify(picked=requested, sku=line["sku"], allocation=allocation,
+    return jsonify(picked=requested, sku=line["sku"], allocation=allocation, to=db.DESPATCH_LOCATION,
                    order_status=status, actor=actor), 201
 
 

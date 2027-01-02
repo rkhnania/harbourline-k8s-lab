@@ -10,12 +10,12 @@ It is the Portal's code under a second entry: `web/floor/`, served at `/floor/`.
 | On kind | `http://harbourline.localtest.me/floor/` |
 | Public demo | Cloudflare Workers, lab data in memory — see [Demo on Workers](#demo-on-cloudflare-workers) |
 | Test labels | `/floor/labels.html` — real Code 128 labels to scan from a screen |
-| **Step-by-step** | [Deploy and test on an iPhone](floor-iphone-guide.md) — setup, the demo link and QR code, five tests, the labels, troubleshooting |
+| **Step-by-step** | [Deploy and test on an iPhone](floor-iphone-guide.md) — setup, the demo link and QR code, six tests, the labels, troubleshooting |
 
 ## Slice 1 (12 Dec 2026): Replenish, Put away, Move
 
 All three are one verb in Core — `POST /api/putaway` — so slice 1 needed no
-backend change. Pick (orders) comes next.
+backend change.
 
 The flow is the RF gun's: **a scan selects, a button acts.**
 
@@ -49,6 +49,33 @@ caller's headers through).
 
 **Mistakes are said where the eyes are** — inline at the top of the screen with
 a double buzz (Android), not a toast over the bay label.
+
+## Slice 2 (2 Jan 2027): Pick
+
+A customer's order, bay by bay (`web/floor/pick.js`). The most urgent order is on
+top: late, then dated, then the oldest. What cannot be picked for want of stock
+is said in the list, before anyone walks.
+
+1. **Go to the bay** and scan it. Another bay of the same order is accepted and
+   done first; any other is refused.
+2. **The product**, scanned. A wrong one is refused.
+3. **Take 36.** The number is filled in. Core takes it from **the bay that was
+   scanned** (`from` in `POST /orders/<id>/pick`), so the ledger says where
+   somebody really stood, and the next stop comes up.
+
+- **The stops** follow Core's own rule, pick face first and then the smallest
+  bulk holding, in the order of the bay codes. After each one the rest are worked
+  out again from what the warehouse holds now.
+- **Each Take is saved by itself.** Stop halfway and anyone can go on.
+- **Fewer than planned?** It asks whether that is all there is. If so, a stock
+  correction goes to a supervisor ([Portal](portal.md)), and until it is decided
+  Floor sends nobody to that bay for the missing stock.
+- **A lost connection:** it says "Not saved yet" and holds the number still.
+  Pressed again it is the same request, so it counts once.
+- **Two pickers, or an order cancelled meanwhile:** Core refuses, and the screen
+  shows what is left.
+
+Sending the order is still done in the Portal.
 
 ## Scanning
 
@@ -91,7 +118,7 @@ the host (the demo, tests), Floor asks for a name and records moves as
 ## Demo on Cloudflare Workers
 
 `cloudflare/floor-demo/` — the real Floor files plus a Worker standing in for
-Core: the same 464 locations (built from the same `layout.json` as migrations
+Core: three orders to pick, the same 464 locations (built from the same `layout.json` as migrations
 005 and 006), Core's refusal bodies, Idempotency-Key replay, this morning's delivery
 waiting in Receiving. In-memory, resets every six hours or at `/demo/reset`.
 Same security headers as the cluster's nginx. Free tier.
@@ -116,8 +143,8 @@ drawn wide enough for an ordinary monitor.
 
 ## Next
 
-1. **Pick** for orders (`POST /orders/{id}/pick`), scan-confirmed per line.
-2. **Real data on the phone:** Cloudflare Tunnel + Access in front of the VM
-   cluster, Keycloak on the public name.
+1. **Real data on the phone:** Tailscale, chosen on 19 Dec 2026 (only his own
+   devices, nothing public).
+2. Receiving, several orders in one walk, reporting a correction from any bay.
 3. Offline shell (service worker) and a "scanner attached" setting so a
    handheld's trigger is focused without a tap.

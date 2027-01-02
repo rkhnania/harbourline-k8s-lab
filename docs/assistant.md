@@ -106,6 +106,9 @@ tokens and cost. In the `assist` database. A person sees and deletes only their 
 
 ## Tested
 
+- 2 Jan 2027, after stock corrections were added: 27 questions, 11 US cents, every
+  answer read and right. The test failed two for the word "Corrections", now the
+  name of a page; it looks for Plim correcting itself instead.
 - 30 Dec 2026, after dates, products and cancelling were added: 26 questions, 9 US
   cents, every answer read and right. The test itself failed one of them, for
   saying "nothing has been moved"; it now knows the difference.

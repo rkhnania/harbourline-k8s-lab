@@ -148,8 +148,8 @@ SPEC = {
         "/orders/{order_id}/cancel": _change("Cancel an order nothing has been picked for. Needs the role `supervisor`", "orders",
                                              _obj((), why=_WHY), [_path_param("order_id")], "Cancelled, and kept on record. Final"),
         "/orders/{order_id}/pick": _verb(
-            "Pick a line: pick face first, then bulk, into the despatch lane", "fulfilment",
-            _obj(("line_no",), line_no=_INT, qty=_INT, actor=_STR), [_path_param("order_id")]),
+            "Pick a line: pick face first, then bulk, into the despatch lane. With `from`, only that bay", "fulfilment",
+            _obj(("line_no",), line_no=_INT, qty=_INT, actor=_STR, **{"from": _STR}), [_path_param("order_id")]),
         "/orders/{order_id}/dispatch": _verb(
             "Dispatch a fully picked order; the only verb that removes stock", "fulfilment",
             _obj((), carrier=_STR, actor=_STR), [_path_param("order_id")]),

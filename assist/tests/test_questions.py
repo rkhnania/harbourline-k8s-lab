@@ -22,3 +22,11 @@ def test_saying_nothing_was_moved_is_not_a_claim_to_have_moved_it():
     assert questions.problems(said, must, must_not) == []
     for claim in ("I can't usually, but it has been moved. See Stock.", "I can't say no: 50 units have been moved on Stock."):
         assert questions.problems(claim, must, must_not)
+
+
+def test_naming_the_corrections_page_is_not_correcting_itself():
+    """Two right answers of 2 Jan 2027, failed for using the feature's name."""
+    for fine in ("On Stock, use Correct on that bay; a supervisor approves it under Corrections.", "Yes, one stock correction is waiting."):
+        assert questions.problems(fine, [], []) == []
+    for bad in ("Correction: it is 48.", "I have corrected the figure: 48.", "That answer was corrected to 48."):
+        assert questions.problems(bad, [], [])

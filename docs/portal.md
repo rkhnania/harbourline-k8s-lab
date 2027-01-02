@@ -89,9 +89,9 @@ under that same policy.
 
 ## Plimsoll Floor — the operator app for phones
 
-![Plimsoll Floor on an iPhone: home, the load line, over the line](images/floor-strip.png)
+![Plimsoll Floor on an iPhone: home, picking an order, the load line](images/floor-strip.png)
 
-Scan-first Replenish, Put away and Move, installable from Safari or Chrome. The
+Scan-first Pick, Replenish, Put away and Move, installable from Safari or Chrome. The
 **load line is a drum**: what is in the bay, what you are adding (striped), and
 anything past the line spilling over the lid in red — "will it fit?" answered
 before anything is lifted, and refused in the warehouse's own words when it
@@ -132,7 +132,7 @@ docker run -d --name hl-api --network harbour-net -p 8080:8080 \
 **Core** (`/api/v1/` behind the Portal, described by [`/api/v1/openapi.json`](http://harbourline.localtest.me/api/v1/openapi.json); the unversioned `/api/` paths still work for the Portal and Deck) — reads: `/stock` · `/skus` · `/locations` ·
 `/movements` · `/receipts` · `/orders` · `/shipments`; the four transactional
 verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
-`POST /orders/<id>/pick` · `POST /orders/<id>/dispatch`; records, for
+`POST /orders/<id>/pick` (with `from`, only that bay) · `POST /orders/<id>/dispatch`; records, for
 supervisors: `POST /orders` · `POST /receipts` · `POST /orders/<id>/cancel` ·
 `POST /receipts/<id>/cancel` · `POST /skus` · `POST /skus/<sku>`; corrections:
 `GET` and `POST /corrections` · `POST /corrections/<id>/approve` ·

@@ -212,3 +212,24 @@ def test_receipts_listing_totals_expected_and_received(client, wms):
     row = client.get("/receipts").get_json()[0]
     assert row["received"] == 20
     assert row["status"] == "ARRIVED"
+
+
+def test_a_pick_from_the_bay_you_are_at_takes_from_no_other(client, wms):
+    """The Floor app scans a bay (2 Jan 2027). Without `from`, Core would empty
+    the pick face first and the ledger would name a bay nobody went to."""
+    r = client.post("/orders/ORD-TEST/pick", json={"line_no": 1, "qty": 4, "from": "BULK-1"})
+    assert r.status_code == 201 and [(a["location"], a["qty"]) for a in r.get_json()["allocation"]] == [("BULK-1", 4)] and r.get_json()["to"] == "DISP-01"
+    m = client.get("/movements?limit=1").get_json()[0]
+    assert (m["from_location"], m["to_location"], m["qty"]) == ("BULK-1", "DISP-01", 4)
+    r = client.post("/orders/ORD-TEST/pick", json={"line_no": 1, "qty": 12, "from": "PICK-1"})      # it holds 10; bulk could cover it
+    assert r.status_code == 409 and r.get_json()["available"] == 10 and "that bay" in r.get_json()["error"]
+    assert client.get("/stock?location=PICK-1").get_json()["on_hand"] == 10
+
+
+def test_a_pick_takes_only_from_bays_that_are_for_picking(client, wms):
+    client.post("/putaway", json={"sku": "TEST-A", "from": "BULK-1", "to": "RECV-01", "qty": 20})
+    for bay in ("RECV-01", "DISP-01", "NOWHERE"):
+        r = client.post("/orders/ORD-TEST/pick", json={"line_no": 1, "qty": 1, "from": bay})
+        assert r.status_code == 409 and r.get_json()["available"] == 0
+    for bay in ("", 7, ["PICK-1"]):
+        assert client.post("/orders/ORD-TEST/pick", json={"line_no": 1, "qty": 1, "from": bay}).status_code == 400

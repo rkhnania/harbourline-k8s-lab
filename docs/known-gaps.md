@@ -61,8 +61,12 @@ operated.
 - **Stock picked for an order that has not been sent cannot be corrected away**:
   there is no un-pick, so the order could be neither sent nor cancelled. Send it
   first. Damage found in the despatch lane has to be handled outside Plimsoll.
-- **Corrections are one bay at a time, and from the Portal only.** No planned
-  counts of an aisle, and no reporting from the Floor app yet.
+- **Corrections are one bay at a time.** No planned counts of an aisle. The Floor
+  app reports one only while picking, when a bay holds less than Plimsoll says.
+- **The Portal and the scanner gateway still let Core choose the bay** of a pick.
+  Only the Floor app says which bay was scanned.
+- **Floor needs a connection for every step.** A dropped one loses nothing and
+  counts nothing twice, but nobody can go on without it.
 - **A new kind of dangerous goods needs a database change**: its UN number, its
   class and a bay for it. The Portal offers only the two that have a bay.
 - **Headlamp's ServiceAccount is bound to `cluster-admin`** — the only

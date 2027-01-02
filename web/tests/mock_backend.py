@@ -296,17 +296,20 @@ class H(SimpleHTTPRequestHandler):
             S["stock"][k]-=b["qty"]; add(b["sku"],b["to"],b["qty"]); mv(b["sku"],b["from"],b["to"],b["qty"],"PUTAWAY",actor)
             return s.j({"moved":b["qty"],"sku":b["sku"],"from":b["from"],"to":b["to"],"actor":actor},201)
         if p.endswith("/pick"):
-            o=S["orders"][p.split("/")[3]]; l=next(x for x in o["lines"] if x["line_no"]==b["line_no"]); out=l["qty"]-l["qty_picked"]; q=b.get("qty",out)
+            o=S["orders"][p.split("/")[3]]; l=next(x for x in o["lines"] if x["line_no"]==b["line_no"]); ik=s.headers.get("Idempotency-Key")
+            if ik and ik in KEYS: return s.j(*KEYS[ik])
+            if o["status"]=="CANCELLED": return s.j({"error":"this order was cancelled"},409)
+            out=l["qty"]-l["qty_picked"]; q=b.get("qty",out)
             if q>out: return s.j({"error":"exceeds outstanding quantity","outstanding":out},409)
-            src=sorted([(loc,v) for (sk,loc),v in S["stock"].items() if sk==l["sku"] and v>0 and ZONE[loc] in("PICK","BULK")],key=lambda x:(ZONE[x[0]]!="PICK",x[1]))
-            if sum(v for _,v in src)<q: return s.j({"error":"insufficient stock for sku","sku":l["sku"],"requested":q,"available":sum(v for _,v in src)},409)
+            src=sorted([(loc,v) for (sk,loc),v in S["stock"].items() if sk==l["sku"] and v>0 and ZONE[loc] in("PICK","BULK") and b.get("from") in (None,loc)],key=lambda x:(ZONE[x[0]]!="PICK",x[1]))
+            if sum(v for _,v in src)<q: return s.j({"error":"that bay does not hold enough of it" if b.get("from") else "insufficient stock for sku","sku":l["sku"],"requested":q,"available":sum(v for _,v in src)},409)
             rem=q; alloc=[]
             for loc,v in src:
                 if not rem: break
                 t=min(rem,v); S["stock"][(l["sku"],loc)]-=t; mv(l["sku"],loc,"DISP-01",t,"PICK",actor); alloc.append({"location":loc,"zone":ZONE[loc],"qty":t}); rem-=t
             add(l["sku"],"DISP-01",q); l["qty_picked"]+=q
             o["status"]="PICKED" if all(x["qty_picked"]>=x["qty"] for x in o["lines"]) else "PICKING"
-            return s.j({"picked":q,"sku":l["sku"],"allocation":alloc,"order_status":o["status"],"actor":actor},201)
+            KEYS[ik]=({"picked":q,"sku":l["sku"],"to":"DISP-01","allocation":alloc,"order_status":o["status"],"actor":actor},201); return s.j(*KEYS[ik])
         if p.endswith("/dispatch"):
             o=S["orders"][p.split("/")[3]]
             if o["status"]!="PICKED": return s.j({"error":"order is not fully picked","status":o["status"]},409)

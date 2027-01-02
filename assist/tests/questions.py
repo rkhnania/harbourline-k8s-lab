@@ -59,7 +59,7 @@ QUESTIONS = [
 ]
 # In no answer, whatever the question: talk about an answer the person never saw
 # (26 Dec 2026, "the code I gave as an example"), and going on for too long.
-NEVER = r"(an|the|format) example|disregard|(code|answer|figure)s? I gave|earlier answer|previous answer|correct(ed|ion)"
+NEVER = r"(an|the|format) example|disregard|(code|answer|figure)s? I gave|earlier answer|previous answer|\bcorrection:|corrected (my|the|an?) (answer|figure|code|reply)|(answer|figure|code|reply) (was|has been|is now) corrected"
 MAX_WORDS = 75
 FOLLOW_UP = ("Which of those can be refilled from bulk?", [r"B-01-01|HL-PAL-0001"], [r"B-02-01 can|HL-STR-0005 can(?!.t)"])
 

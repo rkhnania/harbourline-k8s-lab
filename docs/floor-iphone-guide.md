@@ -2,9 +2,9 @@
 
 How to put the Floor app (the operator app, [`docs/floor-app.md`](floor-app.md))
 on a phone and try every part of it. Written from the first real run on
-12 Dec 2026, mistakes included. **Checked step by step on 28 Dec 2026** against
+12 Dec 2026, mistakes included. **Checked step by step on 2 Jan 2027** against
 the demo's own code: every screen, number and message below is what it shows,
-including the dangerous goods rules (test 5).
+including the dangerous goods rules (test 5) and picking (test 6).
 
 It runs as a **public demo on Cloudflare Workers**: the real Floor app, with
 lab data in memory instead of the real database. No sign-in, nothing at home
@@ -70,7 +70,7 @@ cd /mnt/c/Users/Ramsin/Claude/harbourline-k8s-lab && git pull --rebase && make f
 ```
 
 - `make floor-demo` copies the app from `web/` into `cloudflare/floor-demo/dist/`
-  (`dist/ ready: 26 files`). The demo can never drift from what the clusters run.
+  (`dist/ ready: 27 files`). The demo can never drift from what the clusters run.
 - `wrangler deploy` uploads it and ends with the link:
   `https://plimsoll-floor.harbourline-lab.workers.dev`
 
@@ -78,9 +78,8 @@ On the phone, close the app fully (swipe it away) and open it again to pick
 up the new version.
 
 > **The demo does not update itself.** A push updates the clusters; the demo
-> waits for the command above. Quick check that it is current: the
-> [label sheet](https://plimsoll-floor.harbourline-lab.workers.dev/floor/labels.html)
-> has a **Dangerous goods bays** section.
+> waits for the command above. Quick check that it is current: **Pick** is the
+> first card on the home screen.
 
 ---
 
@@ -97,7 +96,7 @@ up the new version.
 | | |
 |---|---|
 | <img src="images/floor-guide/1-name.png" width="240"> | <img src="images/floor-guide/2-home.png" width="240"> |
-| Who is scanning? | Home: your work. An **orange card** — with the pick face drawn as a drum, filled to its level — means a face is running low. A teal card means stock is waiting in Receiving. |
+| Who is scanning? | Home: your work. **Pick** comes first and names the order to start with. An **orange card** — with the pick face drawn as a drum, filled to its level — means a face is running low. A teal card means stock is waiting in Receiving. |
 
 ---
 
@@ -250,6 +249,29 @@ It works the other way too: take cartons from **A-01-02** and scan **DG-01**.
 *WH01-DG-01 is for dangerous goods. It takes class 9 dangerous goods only, and
 HL-CRT-0002 is ordinary stock.* The rules are in
 [dangerous-goods.md](dangerous-goods.md).
+
+## Part J — test 6: pick an order
+
+Open `https://plimsoll-floor.harbourline-lab.workers.dev/demo/reset` first, so
+the numbers match.
+
+| Step | Do this | You should see |
+|---|---|---|
+| 1 | Home → **Pick** | Three orders, the one to send today on top. **ORD-7003** says *12 short*: there is not enough strapping in the building |
+| 2 | Tap **ORD-7001** (128) | Stop 1 of 3: *Go to this bay and scan its label* — **A-01-01**, 12 to take |
+| 3 | Scan **A-02-01**, the wrong bay | *That is A-02-01. This stop is A-01-01.* |
+| 4 | Scan **A-01-01**, then **HL-PAL-0001** | The number is filled in: **Take 12**. Tap it |
+| 5 | Stop 2: scan **B-01-01**, then **HL-PAL-0001** | **Take 36** |
+| 6 | Tap **−** six times, then tick **That's all there is here** | **Take 30**. Tap it: a supervisor is asked to correct the bay, and there are now **4** stops, to find the missing 6 |
+| 7 | Stop 3: **B-01-02**, **HL-CRT-0002**, **Take 80** | The last stop: back to **A-01-01**, 6 to take |
+| 8 | **A-01-01**, **HL-PAL-0001**, **Take 6** | A green tick, **ORD-7001 is picked**, and the lane to take it to: **DISP-01** |
+
+| | | |
+|---|---|---|
+| <img src="images/floor-guide/12-pick-list.png" width="200"> | <img src="images/floor-guide/13-pick-bay.png" width="200"> | <img src="images/floor-guide/14-pick-take.png" width="200"> |
+| The orders, most urgent first | The bay to go to | How many, and **Take** |
+| <img src="images/floor-guide/15-pick-fewer.png" width="200"> | <img src="images/floor-guide/16-pick-done.png" width="200"> | |
+| Fewer than Plimsoll says | Picked | |
 
 ---
 

@@ -422,3 +422,24 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 }
 /* Why it was refused is read before the way out is pressed. */
 @media (max-height:620px){.f-body:has(.f-refuse)+.f-foot{position:static;background:none}}
+
+/* ---------- Pick (2 Jan 2027) ---------- */
+.f-tile.wide .t-art:has(svg[viewBox="0 0 200 124"]){width:104px} .f-tile.wide:has(svg[viewBox="0 0 200 124"]){grid-template-columns:minmax(0,1fr) 104px auto}
+.fp-order.has-art{grid-template-columns:84px minmax(0,1fr)} .fp-order.has-art .t-art{width:84px;grid-row:1/4}
+.fp-order[disabled]{opacity:.55}
+.f-task .fp-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.fp-tags em{font:600 14px var(--font);color:var(--ink-2);background:rgba(255,255,255,.09);border-radius:999px;padding:4px 11px}
+.fp-tags em.late{background:rgba(255,138,76,.18);color:#ffc29f}
+.fp-check{width:100%;display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:14px 16px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(255,138,76,.08),rgba(255,138,76,.2));border:1px solid rgba(255,138,76,.4)}
+.fp-check i{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.5);display:grid;place-items:center;color:transparent}
+.fp-check i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.fp-check[aria-pressed="true"] i{background:#ff8a1f;border-color:#ff8a1f;color:#1d0c00}
+.fp-check span{font-size:15px;color:var(--ink-2)} .fp-check b{display:block;font:600 18px/1.25 var(--font);color:var(--ink)}
+.fp-part{background:rgba(255,138,76,.18);color:#ffc29f;font:600 34px var(--font);box-shadow:0 0 0 10px rgba(255,138,76,.06)}
+.f-task .r1 b,.f-task .r1 .q{color:var(--ink)}
+.f-qty button[disabled],.f-qty input[disabled]{opacity:.45}
+.f-top h1{white-space:nowrap}
+.fp-ok{margin:0;display:flex;align-items:center;gap:8px;font-size:16px;color:var(--ok)} .fp-ok svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+/* The smallest iPhones: Take stays, and the question above it is read whole. The back arrow also leaves the order. */
+@media (max-height:620px){.f-foot:has(#fp-take) .ghost{display:none}.fp-check{padding:10px 14px}}

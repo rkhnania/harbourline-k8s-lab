@@ -10,6 +10,7 @@ data, and can be rebuilt after any design change instead of going stale.
 Added 17 Dec 2026, when the v3 redesign made every existing screenshot wrong.
 """
 import asyncio, os, subprocess, sys, time
+from datetime import date, timedelta
 from pathlib import Path
 from playwright.async_api import async_playwright
 from PIL import Image
@@ -130,10 +131,13 @@ async def floor(b, p):
         im = Image.open(G / f"{name}.png"); im.resize((780, round(im.height * 780 / im.width)), Image.LANCZOS).save(G / f"{name}.png")
     async def scan(code): await pg.fill("#scan-in", code); await pg.press("#scan-in", "Enter"); await pg.wait_for_timeout(250)
 
-    # This morning's delivery is on the dock, as in the guide.
-    await pg.goto(BASE + "__reset")
-    for line, qty in ((1, 120), (2, 60)):   # what the public demo starts with
-        await pg.request.post(BASE + "api/receipts/RCV-5001/receive", data={"line_no": line, "qty": qty, "actor": "seed"})
+    async def morning():                # what the public demo starts with (cloudflare/floor-demo/src/worker.js)
+        await pg.goto(BASE + "__reset")
+        for line, qty in ((1, 120), (2, 60)):
+            await pg.request.post(BASE + "api/receipts/RCV-5001/receive", data={"line_no": line, "qty": qty, "actor": "seed"})
+        for who, due, *lines in (("Blue Gum Hardware", 0, ("HL-CRT-0002", 30)), ("Coastal Supplies", 3, ("HL-STR-0005", 60), ("HL-BAT-0003", 10))):
+            await pg.request.post(BASE + "api/orders", data={"customer": who, "due_on": (date.today() + timedelta(days=due)).isoformat(), "lines": [{"sku": s, "qty": q} for s, q in lines]})
+    await morning()
     await pg.goto(BASE + "floor/"); await pg.wait_for_selector("#name-in")
     await shot("1-name")
     await pg.fill("#name-in", "Ramsin"); await pg.click('[data-form="name"] button')
@@ -147,6 +151,15 @@ async def floor(b, p):
     await pg.click('[data-act="commit"]'); await pg.wait_for_selector(".f-done"); await shot("9-done")
     await pg.click('[data-act="home"]'); await scan("A-01-02")
     await pg.fill("#qty-in", "100"); await pg.click(".f-chip >> text=B-01-02"); await shot("10-refused")
+    # Picking an order, from a fresh morning, as the guide says.
+    await morning(); await pg.goto(BASE + "floor/"); await pg.click('[data-act="mode-pick"]'); await pg.wait_for_selector(".fp-order"); await shot("12-pick-list")
+    await pg.locator(".fp-order", has_text="ORD-7001").click(); await shot("13-pick-bay"); await scan("A-01-01"); await scan("HL-PAL-0001"); await shot("14-pick-take")
+    await pg.click("#fp-take"); await pg.wait_for_selector(".fp-ok"); await scan("B-01-01"); await scan("HL-PAL-0001")
+    for _ in range(6): await pg.click('[data-act="pick-minus"]')
+    await pg.click(".fp-check"); await shot("15-pick-fewer"); await pg.click("#fp-take"); await pg.wait_for_selector(".fp-ok")
+    while not await pg.locator(".f-done").count():
+        t = await pg.evaluate("F.s.stops[F.s.i]"); await scan(t["code"]); await scan(t["sku"]); await pg.click("#fp-take"); await pg.wait_for_timeout(600)
+    await shot("16-pick-done")
     await pg.goto(BASE + "floor/"); await pg.click('[data-act="mode-move"]')
     await scan("WH01-DG-01"); await scan("A-02-01"); await shot("11-dangerous-goods")
     await ctx.close()
@@ -174,9 +187,9 @@ async def main():
             await b.close()
     finally:
         proc.terminate()
-    # The README's Floor strip: home, the load line, over the line.
+    # The Floor strip in docs/portal.md: home, picking, the load line.
     G = OUT / "floor-guide"
-    strip([Image.open(G / f"{n}.png").convert("RGB") for n in ("2-home", "8-load-line", "10-refused")], height=1100) \
+    strip([Image.open(G / f"{n}.png").convert("RGB") for n in ("2-home", "14-pick-take", "8-load-line")], height=1100) \
         .save(OUT / "floor-strip.png")
     for f in [OUT / "floor-strip.png"] + list(OUT.glob("portal-*.png")) + list((OUT / "floor-guide").glob("[0-9]*.png")) + list((OUT / "floor-labels").glob("*.png")):
         shrink(f)

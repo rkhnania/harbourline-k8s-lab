@@ -928,8 +928,9 @@ async def floor_suite(b, p):
     await page.fill("#name-in", "Ramsin"); await page.click('[data-form="name"] button')
     await page.wait_for_selector('[data-act="mode-replenish"]')
     tiles = [" ".join(t.split()) for t in await page.locator(".f-tile").all_inner_texts()]
-    ok(tiles[0].startswith("Replenish") and "B-01-01 at 18%" in tiles[0] and tiles[0].endswith("1"), f"floor: one pick face to refill, the emptiest ({tiles[0]})")
-    ok("Receiving is clear" in tiles[1], f"floor: nothing to put away until a delivery is received ({tiles[1]})")
+    ok(tiles[0].startswith("Pick") and "ORD-7001 first" in tiles[0] and tiles[0].endswith("1"), f"floor: picking leads, and names the order to start with ({tiles[0]})")
+    ok(tiles[1].startswith("Replenish") and "B-01-01 at 18%" in tiles[1] and tiles[1].endswith("1"), f"floor: one pick face to refill, the emptiest ({tiles[1]})")
+    ok("Receiving is clear" in tiles[2], f"floor: nothing to put away until a delivery is received ({tiles[2]})")
     ok(await overflow(page) <= 0, "floor home: no horizontal overflow on an iPhone")
     await snap(page, "floor-1-home")
 
@@ -1054,6 +1055,110 @@ async def floor_suite(b, p):
 # v3 shipped tested on B-01-01 at 1440 px. On Ramsin's monitor the page stopped
 # at 1380 px with half the screen empty, and real layout codes
 # (WH01-B04-R02-B07-L03) ran into the next card. Both now checked.
+# ------------------------------------------- picking on the phone (2 Jan 2027)
+async def floor_pick_suite(b, p):
+    from datetime import date, timedelta
+    day = lambda n: (date.today() + timedelta(days=n)).isoformat()
+    F = BASE + "floor/"
+    async def fresh(tag, *orders, allow=(), device="iPhone 13", **opts):
+        ctx = await b.new_context(**{**p.devices[device], **opts}); await ctx.add_init_script("try { localStorage.setItem('plimsoll.operator', 'Ramsin') } catch (e) {}")
+        page = await ctx.new_page(); await watch(page, tag, allow); await page.goto(BASE + "__reset")
+        for who, due, *lines in orders: await page.request.post(BASE + "api/orders", data={"customer": who, "due_on": due, "lines": [{"sku": s, "qty": q} for s, q in lines]})
+        await page.goto(F); await page.wait_for_selector(".f-tile"); return ctx, page
+    async def scan(page, code): await page.fill("#scan-in", code); await page.press("#scan-in", "Enter"); await page.wait_for_timeout(120)
+    async def start(page, oid): await page.click("[data-act=mode-pick]"); await page.locator(".fp-order", has_text=oid).click()
+    plate = lambda page: page.locator(".f-plate").first.get_attribute("data-plate")
+    said = lambda page: page.inner_text(".f-say")
+    get_ = lambda page, u: page.evaluate("u => fetch(u).then(r => r.json())", u)
+    async def take(page):
+        before = await page.evaluate("F.s.i + '|' + F.s.step"); await page.click("[data-act=pick-take]")
+        await page.wait_for_function("b => !F.s || F.s.i + '|' + F.s.step !== b", arg=before)
+    async def stop(page, bay, sku): await scan(page, bay); await scan(page, sku)
+
+    # The list: the one to send first on top, what is short said before walking.
+    ctx, page = await fresh("floor-pick", ("Later Ltd", day(5), ("HL-STR-0005", 60)), ("Blue Gum", day(-1), ("HL-CRT-0002", 30))); sent = []
+    page.on("request", lambda r: r.method == "POST" and sent.append((r.url.split("/api/")[-1], r.post_data_json)))
+    tile = " ".join((await page.inner_text("[data-act=mode-pick]")).split()); ok("ORD-7003 first" in tile and "Late" in tile and tile.endswith("3"), f"floor pick: home names the most urgent order ({tile})")
+    await page.click("[data-act=mode-pick]"); await page.wait_for_selector(".fp-order"); cards = [" ".join(t.split()) for t in await page.locator(".fp-order").all_inner_texts()]
+    ok([c.split()[0] for c in cards] == ["ORD-7003", "ORD-7002", "ORD-7001"] and "Late" in cards[0] and "12 short" in cards[1] and "3 stops" in cards[2], f"floor pick: late first, then dated, then the rest; a shortage shows ({cards})")
+    await snap(page, "floor-pick-list")
+
+    # A whole order, in walking order, every bay and product scanned.
+    await page.locator(".fp-order", has_text="ORD-7001").click(); ok(await plate(page) == "A-01-01" and "Stop 1 of 3" in await page.inner_text(".f-top"), "floor pick: it starts at the first bay you walk past")
+    await scan(page, "A-02-01"); ok("This stop is A-01-01" in await said(page), "floor pick: a wrong bay is refused, in words")
+    await scan(page, await page.evaluate("F.fullCode('A-01-01')")); await scan(page, "HL-CRT-0002"); ok("This order needs HL-PAL-0001" in await said(page), "floor pick: a wrong product is refused")
+    await scan(page, "HL-PAL-0001"); ok(await page.input_value("#pick-qty") == "12" and await page.inner_text("#fp-take") == "Take 12" and not sent, "floor pick: the number is filled in, the button says it, and nothing has moved yet")
+    await snap(page, "floor-pick-take"); await take(page)
+    ok(sent[0][0] == "orders/ORD-7001/pick" and sent[0][1]["from"] == "A-01-01" and sent[0][1]["qty"] == 12 and sent[0][1]["actor"] == "floor/Ramsin", f"floor pick: Core is told the bay that was scanned ({sent[0]})")
+    m = (await get_(page, "/api/movements?limit=1"))[0]; ok((m["from_location"], m["to_location"], m["qty"], m["reason"]) == ("A-01-01", "DISP-01", 12, "PICK"), "floor pick: and the ledger says that bay")
+    ok(await plate(page) == "B-01-01" and "Stop 2 of 3" in await page.inner_text(".f-top") and "12 taken from A-01-01" in await page.inner_text(".fp-ok"), "floor pick: straight on to the next bay, and it says what was taken")
+    await scan(page, "B-01-02"); ok(await plate(page) == "B-01-02" and await page.evaluate("F.s.step") == 2, "floor pick: standing at another bay of this order, it does that one now")
+    await scan(page, "HL-CRT-0002"); await take(page); await stop(page, "B-01-01", "HL-PAL-0001"); await take(page); await page.wait_for_selector(".f-done")
+    ok("ORD-7001 is picked" in await page.inner_text(".f-done") and await plate(page) == "DISP-01" and (await get_(page, "/api/orders/ORD-7001"))["status"] == "PICKED", "floor pick: picked, and where to take it")
+    ok((await get_(page, "/reports/reconciliation"))["balanced"], "floor pick: stock and ledger agree"); await snap(page, "floor-pick-done")
+    await page.click("[data-act=mode-pick]"); await page.wait_for_selector(".fp-order"); ok(await page.locator(".fp-order").count() == 2, "floor pick: Next order no longer lists it")
+
+    # Not enough in the building: picked as far as it goes, and it stays open.
+    await page.locator(".fp-order", has_text="ORD-7002").click(); await stop(page, "B-02-01", "HL-STR-0005"); await take(page); await page.wait_for_selector(".f-done")
+    ok("12 still to pick" in await page.inner_text(".f-done") and (await get_(page, "/api/orders/ORD-7002"))["status"] == "PICKING", "floor pick: short of stock, it says by how many and the order stays open"); await ctx.close()
+
+    # Fewer on the shelf than Plimsoll says: take what there is, and a supervisor is asked.
+    ctx, page = await fresh("floor-pick-fewer"); await start(page, "ORD-7001"); await stop(page, "A-01-01", "HL-PAL-0001"); await take(page); await stop(page, "B-01-01", "HL-PAL-0001")
+    ok(await page.locator(".fp-check").count() == 0, "floor pick: the question is not there while the number is as planned")
+    for _ in range(6): await page.click("[data-act=pick-minus]")
+    ok(await page.inner_text("#fp-take") == "Take 30" and await page.locator(".fp-check").get_attribute("aria-pressed") == "false", "floor pick: fewer brings the question, unanswered"); await page.click(".fp-check"); await snap(page, "floor-pick-fewer"); await take(page)
+    c = (await get_(page, "/api/corrections"))[0]; ok((c["location"], c["said"], c["counted"], c["reason"], c["status"]) == ("B-01-01", 6, 0, "MISSING", "WAITING") and "ORD-7001" in c["note"], f"floor pick: a correction waits for a supervisor ({c['location']} {c['said']} to {c['counted']})")
+    ok((await get_(page, "/api/stock?location=B-01-01"))["on_hand"] == 6, "floor pick: and the figure has not changed by itself")
+    await stop(page, "B-01-02", "HL-CRT-0002"); await take(page); ok(await plate(page) == "A-01-01", "floor pick: the missing 6 come from bulk, not from the bay that is empty")
+    await stop(page, "A-01-01", "HL-PAL-0001"); ok(await page.inner_text("#fp-take") == "Take 6", "floor pick: six more"); await take(page); await page.wait_for_selector(".f-done"); ok("1 bay had less" in await page.inner_text(".f-ledger"), "floor pick: the end says a supervisor was asked"); await ctx.close()
+
+    # More is there but not taken now: the rest comes back as the last stop, and nobody is asked.
+    ctx, page = await fresh("floor-pick-skip"); await start(page, "ORD-7001"); await stop(page, "A-01-01", "HL-PAL-0001"); await page.fill("#pick-qty", "0"); ok(await page.inner_text("#fp-take") == "Skip this bay", "floor pick: none, and not empty, is a skip"); await page.click("[data-act=pick-take]"); await page.wait_for_timeout(500)
+    ok(await plate(page) == "B-01-01" and await page.evaluate("F.s.stops.at(-1).code") == "A-01-01" and not (await get_(page, "/api/corrections")), "floor pick: a skipped bay waits at the end"); await ctx.close()
+
+    # The connection drops after Core has done it. Pressed again: counted once.
+    ctx, page = await fresh("floor-pick-lost", allow=("ERR_", "Failed to load")); await start(page, "ORD-7001"); await stop(page, "A-01-01", "HL-PAL-0001"); keys = []
+    async def lose(route): keys.append(route.request.headers["idempotency-key"]); await route.fetch(); await route.abort()
+    await page.route("**/pick", lose); await page.click("[data-act=pick-take]"); await page.wait_for_selector(".f-say")
+    ok("Not saved yet" in await said(page) and await page.locator("#pick-qty").is_disabled(), "floor pick: no answer: it says so, and holds the number still")
+    await page.click("[data-act=back]"); ok(await page.evaluate("F.s.step") == 3, "floor pick: and does not let you walk away from it by accident")
+    await page.unroute("**/pick"); page.on("request", lambda r: r.url.endswith("/pick") and keys.append(r.headers["idempotency-key"])); await take(page)
+    ok(len(keys) == 2 and keys[0] == keys[1] and (await get_(page, "/api/orders/ORD-7001"))["lines"][0]["qty_picked"] == 12, "floor pick: pressed again it is the same request: 12, not 24"); await ctx.close()
+    # It was saved, and then the connection drops while reading what is next.
+    ctx, page = await fresh("floor-pick-lost2", allow=("ERR_", "Failed to load")); await start(page, "ORD-7001"); await stop(page, "A-01-01", "HL-PAL-0001")
+    await page.route("**/api/stock", lambda r: r.abort()); await page.click("[data-act=pick-take]"); await page.wait_for_selector(".f-say"); i = await page.evaluate("F.s.i"); await page.unroute("**/api/stock"); await take(page)
+    ok(i == 0 and await plate(page) == "B-01-01" and (await get_(page, "/api/orders/ORD-7001"))["lines"][0]["qty_picked"] == 12, "floor pick: nor is a stop skipped or counted twice when the next one cannot be read"); await ctx.close()
+
+    # Two people, one order; an order cancelled under your hands.
+    ctx, page = await fresh("floor-pick-two", allow=("status of 409",)); await start(page, "ORD-7001"); await stop(page, "A-01-01", "HL-PAL-0001")
+    await page.request.post(BASE + "api/orders/ORD-7001/pick", data={"line_no": 1, "qty": 48, "actor": "x"}); await page.click("[data-act=pick-take]"); await page.wait_for_selector(".f-say")
+    ok("Someone else is picking" in await said(page) and await plate(page) == "B-01-02", "floor pick: someone else took it: it says so and shows what is left"); await ctx.close()
+    ctx, page = await fresh("floor-pick-cancel", allow=("status of 409",)); await start(page, "ORD-7001"); await stop(page, "A-01-01", "HL-PAL-0001")
+    await page.request.post(BASE + "api/orders/ORD-7001/cancel", data={"actor": "x"}); await page.click("[data-act=pick-take]"); await page.wait_for_selector(".f-empty")
+    ok((await get_(page, "/api/stock?location=DISP-01"))["on_hand"] == 0, "floor pick: cancelled meanwhile: nothing is taken"); await ctx.close()
+
+    # Stop halfway; anyone carries on. Nothing to pick at all.
+    ctx, page = await fresh("floor-pick-stop"); await start(page, "ORD-7001"); await stop(page, "A-01-01", "HL-PAL-0001"); await take(page); await page.click("[data-act=pick-stop]"); await page.wait_for_selector(".f-tile"); await start(page, "ORD-7001")
+    ok("Stop 1 of 2" in await page.inner_text(".f-top"), "floor pick: stopped halfway, the next person starts where it was left")
+    await page.request.post(BASE + "__x", data={}); await page.goto(BASE + "__reset"); await page.request.post(BASE + "api/orders/ORD-7001/cancel", data={"actor": "x"}); await page.goto(F); await page.wait_for_selector(".f-tile"); ok("No open orders" in await page.inner_text("[data-act=mode-pick]"), "floor pick: no orders, and home says so")
+    await page.click("[data-act=mode-pick]"); await page.wait_for_selector(".f-empty"); await ctx.close()
+
+    # Every phone: the button that takes is on screen, and nothing hides behind it.
+    for device, size in (("iPhone 13", None), ("iPhone SE", None), ("iPhone 13", {"width": 390, "height": 620}), ("iPad Mini", None)):
+        ctx, page = await fresh(f"floor-pick-{device}", ("Blue Gum", day(-1), ("HL-CRT-0002", 30)), device=device, **({"viewport": size} if size else {})); bad = []
+        async def look(name):
+            if await overflow(page) > 0: bad.append(name + " wide")
+            btn = page.locator("#fp-take")
+            if await btn.count():
+                box, h = await btn.bounding_box(), await page.evaluate("innerHeight")
+                if box["y"] + box["height"] > h or box["height"] < 48: bad.append(name + " button")
+                hidden = await page.evaluate("""() => { const f = document.querySelector('.f-foot').getBoundingClientRect().top + 16; return [...document.querySelectorAll('.f-body > *')].filter(e => e.getBoundingClientRect().height && e.getBoundingClientRect().bottom > f && e.id === 'fp-fewer').length; }""")
+                if hidden: bad.append(name + " hidden")
+            await snap(page, f"floor-pick-{name}-{device.replace(' ', '')}-{(size or {}).get('height', '')}")
+        await look("home"); await page.click("[data-act=mode-pick]"); await page.wait_for_selector(".fp-order"); await look("list"); await page.locator(".fp-order", has_text="ORD-7001").click(); await look("bay"); await stop(page, "A-01-01", "HL-PAL-0001"); await page.click("[data-act=pick-minus]"); await look("fewer")
+        ok(not bad, f"floor pick: every screen fits {device} {size or ''} {bad or ''}"); await ctx.close()
+
+
 async def layout_suite(b):
     CHECK = """() => { const bad = [];
       document.querySelectorAll('.faces .face').forEach(f => { const r = f.getBoundingClientRect();
@@ -1246,6 +1351,7 @@ async def main():
         await dangerous_goods_suite(b, p)
         await signin_suite(b)
         await floor_suite(b, p)
+        await floor_pick_suite(b, p)
         await layout_suite(b)
         await stock_views_suite(b)
         await assistant_suite(b, p)

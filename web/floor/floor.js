@@ -1,6 +1,7 @@
 "use strict";
 /* Plimsoll Floor - the operator's app (slice 1, 12 Dec 2026): Replenish,
    Put away and Move, all one verb in Core (POST /api/putaway), scan first.
+   Pick is in pick.js, which adds itself to F and starts the app.
 
    Shares the Portal's core.js (helpers, zones), auth.js (Keycloak sign-in) and
    api.js (requests, refusals). Everything here lives in F, so no name collides
@@ -18,10 +19,10 @@ const F = {
 
   // ------------------------------------------------------------------ data
   async load() {
-    const [skus, locs, stock, layout, orders, health] = await Promise.all([
+    const [skus, locs, stock, layout, orders, health, corrections] = await Promise.all([
       skuMap(), locList(), get("/api/stock"),
       fetch("../data/layout.json").then(r => r.ok ? r.json() : null).catch(() => null),
-      get("/api/orders").catch(() => []), get("/api/health").catch(() => ({})),
+      get("/api/orders").catch(() => []), get("/api/health").catch(() => ({})), get("/api/corrections").catch(() => []),
     ]);
     const loc = Object.fromEntries(locs.map(l => [l.code, l]));
     const lines = stock.lines || [];
@@ -30,7 +31,11 @@ const F = {
     const alias = {}, full = {};
     for (const e of (layout && layout.existing) || []) { alias[e.slot_it_occupies] = e.code_kept; full[e.code_kept] = e.slot_it_occupies; }
     this.demo = health.env === "demo";
-    this.data = { skus, loc, lines, alias, full, orders };
+    // Bays someone has reported as holding less than Plimsoll says, and nobody
+    // has approved yet: do not send the next picker there for stock that is gone.
+    const gone = {};
+    corrections.forEach(c => { if (c.status === "WAITING" && c.diff < 0) gone[`${c.sku}|${c.location}`] = -c.diff; });
+    this.data = { skus, loc, lines, alias, full, orders, gone };
   },
   async refresh() { delete cache.locations; delete cache.skus; await this.load(); },
 
@@ -203,7 +208,7 @@ const F = {
       <span class="ti"><svg><use href="#f-${icon}"/></svg></span><span class="tx"><b>${esc(title)}</b><span>${esc(sub)}</span></span>${art}<span class="ct">${count}</span></button>`;
     const r0 = rep[0], face = r0 ? `<span class="t-art" aria-hidden="true">${drumSvg(this.held(r0.to) / this.data.loc[r0.to].capacity, "low").svg}</span>` : "";
     const hour = new Date().getHours(), hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-    const jobs = rep.length + pa.length;
+    const jobs = rep.length + pa.length + ord.length;
     return `${this.top("Floor", `<b>${esc(w.name)}</b><br>${esc(w.role)}`, false, (w.name || "?").slice(0, 1).toUpperCase())}
       ${this.demo ? `<p class="f-demo">Demo warehouse: lab data, reset now and then. Test labels to scan: <a href="labels.html">open the label sheet</a>.</p>` : ""}
       <div class="f-body">
@@ -212,11 +217,10 @@ const F = {
         ${this.scanBox("Scan anything", "A bay, a pallet or an item")}
         <p class="f-lbl">Your work</p>
         <div class="f-tiles">
+          ${this.pickTile(tile)}
           ${tile("mode-replenish", "replenish", "Replenish", rep.length ? `${rep[0].why}, refill from ${rep[0].from}` : "Every pick face is above a quarter", rep.length, rep.length ? "hot wide" : "wide plain", face)}
           ${tile("mode-putaway", "putaway", "Put away", pa.length ? `${plural(pu, "unit")} in Receiving` : "Receiving is clear", pa.length, pa.length ? "go" : "clear")}
           ${tile("mode-move", "move", "Move", "Stock between any two bays", "", "plain")}
-          <div class="f-tile later wide" aria-disabled="true"><span class="ti"><svg><use href="#f-pick"/></svg></span>
-            <span class="tx"><b>Pick</b><span>${ord.length ? `${plural(ord.length, "order")} waiting. Picking comes to Floor next; use the Portal for now.` : "No open orders"}</span></span><span class="ct">Next</span></div>
         </div>
       </div>
       <div class="f-foot end">${OIDC ? `<button class="f-btn ghost" type="button" data-act="signout">Sign out at end of shift</button>`
@@ -245,6 +249,7 @@ const F = {
 
   flow() {
     const s = this.s;
+    if (s.mode === "pick") return this.pickFlow();
     if (s.step === 0) return this.taskList();
     if (s.step === "done") return this.done();
     const right = `Step ${s.step} of 4`;
@@ -484,5 +489,3 @@ function toast(kind, title, msg) {
   t.className = `f-toast ${kind}`; t.innerHTML = `<b>${esc(title)}</b>${msg ? esc(msg) : ""}`;
   box.appendChild(t); setTimeout(() => t.remove(), kind === "error" ? 6000 : 3500);
 }
-
-F.boot();
