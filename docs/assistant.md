@@ -41,6 +41,9 @@ delivery an "expected on" date. Whether one is late is worked out in
 `lookups.py`, by the warehouse's own day in Sydney. Where nobody entered a date,
 Plim says so instead of guessing.
 
+**Stock corrections** (since 2 Jan 2027). Plim can say which are waiting, and
+where to report one. It cannot report or approve one, and it gives no names.
+
 ## What leaves the building
 
 In test mode (`ASSIST_PROVIDER: demo`), nothing.
@@ -56,7 +59,7 @@ before the answer is shown, unless someone types a name in their question.
    checks it for free and seals it. It also adds the one door to the internet,
    to Anthropic's published addresses (`k8s/vm-apps/assist/ai-egress.yaml`).
    Nobody gets the real AI yet.
-2. **Test.** `make assist-question-test` puts 26 questions with known answers to
+2. **Test.** `make assist-question-test` puts 27 questions with known answers to
    the real AI, including ones it must refuse and an order whose customer name
    tries to give it instructions. It prints every answer and what it cost.
    Run it again after a change of model or of the instructions in `engine.py`.

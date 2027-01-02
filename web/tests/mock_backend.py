@@ -47,7 +47,7 @@ ZONE = {l["code"]:l["zone"] for l in LOCS}
 S = {}
 SEEDED=[dict(x) for x in SKUS]
 def reset():
-    S["not_manager"] = False; SKUS[:]=[dict(x) for x in SEEDED]
+    S["corrections"]=[]; S["not_manager"] = False; SKUS[:]=[dict(x) for x in SEEDED]
     S["stock"] = {("HL-PAL-0001","A-01-01"):240,("HL-PAL-0001","B-01-01"):36,("HL-CRT-0002","A-01-02"):600,
                   ("HL-CRT-0002","B-01-02"):120,("HL-BAT-0003","WH01-DG-01"):90,("HL-STR-0005","B-02-01"):48}
     S["moves"] = []
@@ -98,6 +98,10 @@ def create(p,b,key,actor):
     if order: S["orders"]={i:doc,**box}
     else: box[i]=doc
     KEYS[key]=({"id":i,who:name,when:doc[when],"created_by":actor,"lines":rows},201); return KEYS[key]
+def correct(c,actor):
+    k=(c["sku"],c["location"]); was=S["stock"].get(k,0); add(*k,c["diff"]); less=c["diff"]<0
+    mv(c["sku"],c["location"] if less else None,None if less else c["location"],abs(c["diff"]),"ADJUST",actor); S["moves"][-1].update(correction=c["reason"],reported_by=c["reported_by"])
+    c.update(status="APPROVED",decided_by=actor,decided_at=ts(0),was=was,now=was+c["diff"]); return c
 def full(loc,q):
     """Core's location_capacity refusal (migration 003), body and all - or None."""
     held=sum(v for (_,l),v in S["stock"].items() if l==loc)
@@ -199,6 +203,11 @@ class H(SimpleHTTPRequestHandler):
                  and (not q.get("until") or parsedate_to_datetime(m["occurred_at"])<day(q["until"],True))]
             off=int(q.get("offset",0)); return s.j(out[off:off+int(q.get("limit",50))])
         if p=="/api/un-numbers": return s.j(UNS)
+        if p=="/api/corrections": return s.j(sorted(S["corrections"][::-1],key=lambda c:c["status"]!="WAITING"))
+        if p=="/__corrections":
+            S["corrections"]=[dict(id="COR-1",sku="HL-STR-0005",location="B-02-01",said=50,counted=48,diff=-2,was=50,now=48,reason="DAMAGED",note="Wet from the roof leak",reported_by="user/sam",reported_at=ts(1500),status="APPROVED",needs_second=False,decided_by="user/ramsin",decided_at=ts(1460),decide_why=None),
+              dict(id="COR-2",sku="HL-CRT-0002",location="A-01-02",said=600,counted=540,diff=-60,reason="MISSING",note=None,reported_by="portal/Ramsin",reported_at=ts(42),status="WAITING",needs_second=True,decided_by=None,decided_at=None,decide_why=None),
+              dict(id="COR-3",sku="HL-PAL-0001",location="A-01-01",said=240,counted=228,diff=-12,reason="DAMAGED",note="Forklift hit the stack",reported_by="user/sam",reported_at=ts(9),status="WAITING",needs_second=False,decided_by=None,decided_at=None,decide_why=None)]; return s.j({"ok":True})
         if p=="/api/receipts": return s.j([{"id":r["id"],"carrier":r["carrier"],"status":r["status"],"arrived_at":r["arrived_at"],"expected_on":r.get("expected_on"),
              "expected":sum(l["qty_expected"] for l in r["lines"]),"received":sum(l["qty_received"] for l in r["lines"])} for r in S["receipts"].values()])
         if p.startswith("/api/receipts/"): r=S["receipts"].get(p.split("/")[3]); return s.j(r) if r else s.j({"error":"no such receipt"},404)
@@ -251,10 +260,23 @@ class H(SimpleHTTPRequestHandler):
             o=S[p.split("/")[2]][p.split("/")[3]]; n=sum(l.get("qty_picked",l.get("qty_received",0)) for l in o["lines"])
             if n or o["status"]=="CANCELLED": return s.j({"error":"this order has been picked from, so it can't be cancelled" if n else "this order is already cancelled"},409)
             o.update(status="CANCELLED",cancelled_at=ts(0),cancelled_by=actor,cancel_why=b.get("why")); return s.j(o)
+        if p=="/api/corrections":
+            have=S["stock"].get((b["sku"],b["location"]),0); diff=b["counted"]-b["said"]; lim=next(x for x in SKUS if x["sku"]==b["sku"]).get("second_from",50)
+            if have!=b["said"]: return s.j({"error":"stock has moved since you opened this; count again","available":have},409)
+            if any(c["status"]=="WAITING" and (c["sku"],c["location"])==(b["sku"],b["location"]) for c in S["corrections"]): return s.j({"error":"a correction for this product in this bay is already waiting"},409)
+            big=sum(abs(c["diff"]) for c in S["corrections"] if c["sku"]==b["sku"] and c["status"]=="APPROVED" and parsedate_to_datetime(c["decided_at"]).astimezone().date()==datetime.now().date())+abs(diff)>=lim
+            c=dict(id=f"COR-{len(S['corrections'])+1}",sku=b["sku"],location=b["location"],said=b["said"],counted=b["counted"],diff=diff,reason=b["reason"],note=b.get("note"),reported_by=actor,reported_at=ts(0),status="WAITING",needs_second=big,decided_by=None,decided_at=None,decide_why=None,was=None,now=None)
+            S["corrections"].append(c); return s.j(correct(c,actor) if b.get("approve") and not big else c,201)
+        if p.startswith("/api/corrections/"):
+            c=next(x for x in S["corrections"] if x["id"]==p.split("/")[3])
+            if c["status"]!="WAITING": return s.j({"error":"someone has already approved or refused this one"},409)
+            if p.endswith("/refuse"): c.update(status="REFUSED",decided_by=actor,decided_at=ts(0),decide_why=b.get("why")); return s.j(c,201)
+            if c["needs_second"] and c["reported_by"]==actor: return s.j({"error":"this is a big correction, so a second supervisor has to approve it"},409)
+            return s.j(correct(c,actor),201)
         if p.startswith("/api/skus"):
             c=b.get("sku") or p.split("/")[-1]; new=p=="/api/skus"
             if new and any(x["sku"]==c for x in SKUS): return s.j({"error":"that code is already in use","sku":c},409)
-            row=next((x for x in SKUS if x["sku"]==c),None) or {"sku":c}; row.update(description=b["description"],uom=b["uom"],hazard_class=b["hazard_class"],dg_class=next((u["dg_class"] for u in UNS if u["un"]==b["hazard_class"]),None))
+            row=next((x for x in SKUS if x["sku"]==c),None) or {"sku":c}; row.update(second_from=b.get("second_from") or 50,description=b["description"],uom=b["uom"],hazard_class=b["hazard_class"],dg_class=next((u["dg_class"] for u in UNS if u["un"]==b["hazard_class"]),None))
             if row not in SKUS: SKUS.append(row); SKUS.sort(key=lambda x:x["sku"])
             return s.j(row,201)
         if p in("/api/orders","/api/receipts"): return s.j(*create(p,b,s.headers.get("Idempotency-Key"),actor))

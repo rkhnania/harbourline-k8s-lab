@@ -1,4 +1,5 @@
-"""Products: adding one, and changing its name, unit or dangerous goods marking.
+"""Products: adding one, and changing its name, unit, dangerous goods marking or
+the size of stock correction that needs a second supervisor.
 
 The code is fixed once it exists: labels, orders and the ledger use it. Nothing
 here deletes. The list itself is GET /skus, in inventory.py."""
@@ -15,11 +16,11 @@ bp = Blueprint("products", __name__)
 
 CODE = re.compile(r"[A-Z0-9][A-Z0-9-]{1,28}[A-Z0-9]")
 UNIT = re.compile(r"[A-Z]{1,6}")
-SHOWN = "sku, description, uom, hazard_class, (SELECT dg_class FROM un_numbers WHERE un = hazard_class) AS dg_class"
+SHOWN = "sku, description, uom, hazard_class, second_from, (SELECT dg_class FROM un_numbers WHERE un = hazard_class) AS dg_class"
 
 
 def _described(body, cur):
-    """(name, unit, UN number or None), or Refused."""
+    """(name, unit, UN number or None, limit or None), or Refused."""
     description = body.get("description")
     description = description.strip() if isinstance(description, str) else ""
     if not description or len(description) > 80 or not description.isprintable():
@@ -32,7 +33,10 @@ def _described(body, cur):
         cur.execute("SELECT 1 FROM un_numbers WHERE un = %s;", (str(un),))
         if cur.fetchone() is None:
             raise documents.Refused("that UN number is not on the dangerous goods list", field="hazard_class")
-    return description, uom, un
+    limit = body.get("second_from")   # absent: 50 for a new one, unchanged for an old one
+    if limit is not None and (not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100_000):
+        raise documents.Refused("a second supervisor is needed from a whole number of units, 1 to 100,000", field="second_from")
+    return description, uom, un, limit
 
 
 @bp.route("/skus", methods=["POST"])
@@ -47,11 +51,11 @@ def create_product():
         return jsonify(error="the code needs 3 to 30 letters, numbers and dashes", field="sku"), 400
     with db.connect() as conn, conn.cursor() as cur:
         try:
-            description, uom, un = _described(body, cur)
+            description, uom, un, limit = _described(body, cur)
         except documents.Refused as no:
             return jsonify(no.body), 400
-        cur.execute("INSERT INTO skus (sku, description, uom, hazard_class, created_by) VALUES (%s, %s, %s, %s, %s) "
-                    f"ON CONFLICT (sku) DO NOTHING RETURNING {SHOWN};", (sku, description, uom, un, actor))  # noqa: S608
+        cur.execute("INSERT INTO skus (sku, description, uom, hazard_class, second_from, created_by) VALUES (%s, %s, %s, %s, coalesce(%s, 50), %s) "
+                    f"ON CONFLICT (sku) DO NOTHING RETURNING {SHOWN};", (sku, description, uom, un, limit, actor))  # noqa: S608
         made = cur.fetchone()
         if made is None:
             return jsonify(error="that code is already in use", sku=sku), 409
@@ -68,11 +72,11 @@ def edit_product(sku):
     body, actor = db.body(), db.actor()
     with db.connect() as conn, conn.cursor() as cur:
         try:
-            description, uom, un = _described(body, cur)
+            description, uom, un, limit = _described(body, cur)
         except documents.Refused as no:
             return jsonify(no.body), 400
-        cur.execute("UPDATE skus SET description = %s, uom = %s, hazard_class = %s, updated_at = now(), updated_by = %s "
-                    f"WHERE sku = %s RETURNING {SHOWN};", (description, uom, un, actor, sku))  # noqa: S608
+        cur.execute("UPDATE skus SET description = %s, uom = %s, hazard_class = %s, second_from = coalesce(%s, second_from), updated_at = now(), updated_by = %s "
+                    f"WHERE sku = %s RETURNING {SHOWN};", (description, uom, un, limit, actor, sku))  # noqa: S608
         saved = cur.fetchone()
         if saved is None:
             return jsonify(error="no such product"), 404

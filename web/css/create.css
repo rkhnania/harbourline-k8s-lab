@@ -67,3 +67,23 @@ dialog#modal.product{width:620px}
 :root[data-theme="light"] .docs-v3 .doc-v3 .tbl-wrap{background:rgba(255,255,255,.62)}
 :root[data-theme="light"] .docs-v3 .doc-v3.st-empty{--st-card:#a9bac5}
 :root[data-theme="light"] .docs-v3 .qty-ctl .input{background:#fff;border-color:rgba(18,50,74,.24)}
+
+/* Stock corrections (2 Jan 2027) */
+.co-what{grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important}
+.co-said{text-align:right;display:grid;gap:2px}.co-said span{color:var(--muted);font-size:14.5px}.co-said b{font:500 30px/1 var(--font);font-variant-numeric:tabular-nums}
+.co-top{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.create .co-hint{font-size:15.5px;color:var(--ink-2);min-height:24px;display:block}.co-hint b{color:var(--ink)}.create .co-hint.warn,.create .co-hint.warn b{color:#ffb38a}
+:root[data-theme="light"] .create .co-hint.warn,:root[data-theme="light"] .create .co-hint.warn b{color:#a8430f}
+.pr-lim .input{max-width:140px;text-align:center}
+.co-fig{text-align:right;display:grid;gap:2px;margin-left:auto}.co-fig span{color:var(--muted);font-size:15px}.co-fig b{font:500 28px/1.1 var(--font);font-variant-numeric:tabular-nums}.co-fig em{font-style:normal;color:var(--ink-2);font-size:15px}
+.co-by{display:flex;flex-wrap:wrap;gap:4px 26px;padding:2px 26px 18px 90px;color:var(--ink-2);font-size:15px}.co-by b{color:var(--ink);font-weight:600}
+.co-past{margin:10px 6px -4px;font:500 20px var(--font);color:var(--ink-2)}
+.docs-v3 .doc-foot .btn-primary[data-decide]{margin-left:0}
+.bay-cards .b-foot{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.co-chip{background:transparent!important;color:var(--ink)!important;border:1px solid rgba(255,255,255,.3)!important}
+:root[data-theme="light"] .co-chip{border-color:rgba(18,50,74,.4)!important}
+@media (max-width:719px){.co-by{padding:2px 16px 14px}.co-fig{text-align:left;margin-left:64px}.co-top{grid-template-columns:minmax(0,1fr)}}
+.docs-v3 .doc-tabs .seg button{white-space:nowrap}
+@media (max-width:719px){.docs-v3 .doc-tabs .seg button{padding:0 11px;gap:6px}}
+/* iPad: two buttons in a row squeezed the codes until they broke. One above the other. */
+@media (min-width:720px) and (max-width:1099px){.stock-v3 td.act .btn{display:flex;width:100%;justify-content:center}.stock-v3 td.act .btn+.btn{margin-top:6px}.stock-v3 td .sku-open,.stock-v3 td .loc{white-space:nowrap}}

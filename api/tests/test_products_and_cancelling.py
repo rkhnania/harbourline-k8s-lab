@@ -27,7 +27,7 @@ def product(client, sku):
 
 def test_a_new_product_can_be_ordered_in_and_sent_out(client, wms):
     made = client.post("/skus", json={**TAPE, "sku": " test-tape "})
-    assert made.status_code == 201 and made.get_json() == {**TAPE, "dg_class": None}
+    assert made.status_code == 201 and made.get_json() == {**TAPE, "dg_class": None, "second_from": 50}
     rcv = client.post("/receipts", json={"carrier": "Toll", "lines": [{"sku": "TEST-TAPE", "qty": 12}]}).get_json()["id"]
     assert client.post(f"/receipts/{rcv}/receive", json={"line_no": 1, "qty": 12}).status_code == 201
     assert client.post("/putaway", json={"sku": "TEST-TAPE", "from": "RECV-01", "to": "BULK-1", "qty": 12}).status_code == 201

@@ -139,3 +139,11 @@ def test_a_cancelled_order_or_delivery_is_not_work():
     assert facts("item_stock", sku="HL-CRT-0002")["needed_by_open_orders"] == 80
     o = facts("order", order_id="ORD-7003")
     assert (o["status"], o["late"], o["units_still_to_pick_total"]) == ("CANCELLED", False, 0)
+
+
+def test_corrections_waiting_without_anyones_name():
+    f = facts("corrections")
+    assert f["waiting_count"] == 1
+    assert f["waiting_for_approval"][0] == {"location": "B-02-01", "sku": "HL-STR-0005", "plimsoll_says": 48, "counted": 41, "difference": 7, "fewer_or_more": "fewer",
+                                            "what_happened": "damaged", "reported": "2 hours ago", "needs_a_second_supervisor": False}
+    assert "mlee" not in str(f)

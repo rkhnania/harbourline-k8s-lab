@@ -65,7 +65,7 @@ const finder = {
   choose(i = this.active) { const it = this.shown[i]; if (!it) return; $("#palette").close(); it.go(); },
 };
 function findStock(term) {
-  ui.stockQuery = term; ui.stockZone = "ALL"; ui.hideEmpty = false;
+  ui.stockQuery = term; ui.stockZone = "ALL"; ui.hideEmpty = false; ui.stockTab = "hand";
   if (current === "stock") renderView({ quiet: true }); else location.hash = "#stock";
 }
 function openDoc(route, id, tab) {

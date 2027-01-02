@@ -55,6 +55,14 @@ operated.
 - **An order's or a delivery's lines cannot be changed** once created: cancel it
   and make a new one. One that has been started cannot be cancelled either, so
   stock already picked has to be sent. Products cannot be deleted.
+- **A supervisor can raise a product's correction limit** and then approve a
+  bigger correction alone. Who last changed the product is kept in the database,
+  but no page shows it and nobody is told.
+- **Stock picked for an order that has not been sent cannot be corrected away**:
+  there is no un-pick, so the order could be neither sent nor cancelled. Send it
+  first. Damage found in the despatch lane has to be handled outside Plimsoll.
+- **Corrections are one bay at a time, and from the Portal only.** No planned
+  counts of an aisle, and no reporting from the Floor app yet.
 - **A new kind of dangerous goods needs a database change**: its UN number, its
   class and a bay for it. The Portal offers only the two that have a bay.
 - **Headlamp's ServiceAccount is bound to `cluster-admin`** — the only

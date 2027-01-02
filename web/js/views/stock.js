@@ -16,8 +16,8 @@ const STOCK_VIEW_KEY = "plimsoll.stockView";
 views.stock = {
   title: "Stock", sub: "On-hand inventory by location",
   async load() {
-    const [stock, skus, locs] = await Promise.all([get("/api/stock"), skuMap(), locList()]);
-    return { stock, skus, locs };
+    const [stock, skus, locs, corrections] = await Promise.all([get("/api/stock"), skuMap(), locList(), get("/api/corrections").catch(() => null)]);   // null: that tab is left out, the stock still shows
+    return { stock, skus, locs, corrections };
   },
   view() {
     const v = ui.stockView || store.get(STOCK_VIEW_KEY);
@@ -28,6 +28,8 @@ views.stock = {
     const chip = (z, label) => `<button type="button" class="chip" data-zone="${z}" aria-pressed="${ui.stockZone === z}">${esc(label)} <span class="n">${fmt(tot[z] || 0)}</span></button>`;
     const v = this.view(), lines = d.stock.lines.filter(l => l.qty > 0).length;
     const seg = (k, icon, label) => `<button type="button" role="tab" data-sview="${k}" aria-selected="${v === k}">${ic(icon)}${label}</button>`;
+    if (ui.stockTab === "corrections" && !d.corrections) ui.stockTab = "hand";
+    if (ui.stockTab === "corrections") return `<div class="docs-v3">${stockTabs(d)}${correctionsTab(d)}</div>`;
     if (ui.stockTab === "products") return `<div class="docs-v3">${stockTabs(d)}${productsCard(d)}</div>`;
     return `<div class="docs-v3">${stockTabs(d)}<section class="card panel stock-v3">
       <div class="card-head"><div><h2>${ic("stock")}On hand by location</h2>
@@ -68,7 +70,7 @@ views.stock = {
           <td data-label="Location"><span class="loc">${esc(l.location)}</span></td>
           <td data-label="Zone">${zoneTag(l.zone)}${dgOf[l.location] ? ` <span class="uom">class ${esc(dgOf[l.location])} only</span>` : ""}</td>
           <td class="num" data-label="On hand"><span class="qty">${fmt(l.qty)}</span><span class="uom">${esc(s.uom || "")}</span></td>
-          <td class="act">${move(l, "btn btn-secondary btn-sm")}</td>
+          <td class="act">${correctButton(l, "btn btn-secondary btn-sm")} ${move(l, "btn btn-secondary btn-sm")}</td>
         </tr>`; }).join("")}</tbody></table></div>${foot}`;
   },
   // Each line as its bay: the drum is the LOCATION's fill (everything held
@@ -89,7 +91,7 @@ views.stock = {
         <div class="b-sku"><button type="button" class="sku-open" data-skupanel="${esc(l.sku)}">${esc(l.sku)}</button>${haz(s.hazard_class, s.dg_class)}</div>
         <div class="b-desc">${esc(s.description || "")}</div>
         <div class="b-meta"><b>${fmt(l.qty)}</b> ${esc(s.uom || "")}${c ? ` · bay ${fmt(h)} of ${fmt(c)}` : ""}${dgOf[l.location] ? ` · class ${esc(dgOf[l.location])} only` : ""}</div>
-        <div class="b-foot">${move(l, "btn btn-chip")}</div>
+        <div class="b-foot">${move(l, "btn btn-chip")}${correctButton(l, "btn btn-chip co-chip")}</div>
       </li>`; }).join("")}</ul>`;
   },
   after(d) {

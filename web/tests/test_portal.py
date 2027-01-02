@@ -419,6 +419,90 @@ async def products_suite(b):
         ok(not bad, f"products: list, form and cancel fit {w}x{h} {theme} {bad or ''}"); await ctx.close()
 
 
+# ------------------------------------------- stock corrections (2 Jan 2027): reported, approved, then real
+async def corrections_suite(b):
+    async def fresh(tag, *setup, url="#stock", wait="[data-correct]", allow=(), theme="dark", who="Ramsin", role=None, **opts):
+        ctx = await b.new_context(**{"viewport": {"width": 1440, "height": 900}, **opts})
+        await ctx.add_init_script("try { localStorage.setItem('plimsoll.operator', '%s'); localStorage.setItem('plimsoll.theme', '%s'); localStorage.setItem('plimsoll.stockView', 'table') } catch (e) {}" % (who, theme))
+        page = await ctx.new_page(); await watch(page, tag, allow)
+        for s in setup: await page.goto(BASE + s)
+        await page.goto(BASE + url); await page.wait_for_selector(wait)
+        if role: await page.evaluate("([n, r]) => { auth.user = () => ({ name: n, role: r }); renderView({ quiet: true }); return refreshMeta(); }", [who, role]); await page.wait_for_timeout(500)
+        return ctx, page
+    NEW = ("__reset", "__realistic")
+    async def open_(page, sku="HL-PAL-0001", loc="A-01-01"): await page.click(f"[data-correct='{sku}'][data-loc='{loc}']"); await page.wait_for_selector("#modal.create[open]")
+    F = "#modal [name=%s]"
+    async def count(page, n, why="DAMAGED"): await page.fill(F % "counted", str(n)); await page.select_option(F % "reason", why)
+    hint = lambda page: page.inner_text("#co-hint")
+    at = lambda page, sku, loc: page.evaluate("([s, l]) => fetch('/api/stock').then(r => r.json()).then(d => (d.lines.find(x => x.sku === s && x.location === l) || {}).qty)", [sku, loc])
+
+    # A small one, by a supervisor: reported and approved in one go.
+    ctx, page = await fresh("corrections", *NEW); sent = []
+    page.on("request", lambda r: r.method == "POST" and sent.append((r.url.split("/api/")[-1], r.headers.get("idempotency-key"), r.post_data_json)))
+    await open_(page); await page.click("#modal-ok"); ok(not sent and "240" in await page.inner_text(".co-said"), "corrections: the form says what Plimsoll has, and an empty one is not sent")
+    await count(page, 240); await page.click("#modal-ok"); ok(not sent and "Nothing to correct" in await hint(page), "corrections: the same figure is nothing to correct")
+    await count(page, 228, "OTHER"); await page.click("#modal-ok"); ok(not sent, "corrections: 'something else' needs a note")
+    await page.select_option(F % "reason", "DAMAGED"); ok("12 fewer" in await hint(page) and await page.inner_text("#modal-ok") == "Correct it now", "corrections: a small one can be corrected at once, and the button says so")
+    await page.fill(F % "note", "Forklift hit the stack"); await page.press(F % "note", "Enter"); await page.wait_for_selector(".toast >> text=A-01-01 corrected")
+    ok(sent[0][0] == "corrections" and sent[0][1] and sent[0][2]["said"] == 240 and sent[0][2]["counted"] == 228 and sent[0][2]["approve"] is True and await at(page, "HL-PAL-0001", "A-01-01") == 228, "corrections: what was counted is what is sent, with a key, and the figure changes")
+    await page.goto(BASE + "#ledger"); await page.wait_for_selector("#rows tbody tr"); first = " ".join((await page.locator("#rows tbody tr").first.inner_text()).split())
+    ok("Damaged" in first and "Correction" in first and "\u221212" in first and "Customer" not in first, f"corrections: the ledger says what happened, and not that a customer got them ({first[:90]})")
+
+    # A big one: sent for approval, and not by me.
+    await page.goto(BASE + "#stock"); await page.wait_for_selector("[data-correct]"); sent.clear(); await open_(page, "HL-CRT-0002", "A-01-02"); await count(page, 540, "MISSING")
+    ok("second supervisor" in await hint(page) and await page.inner_text("#modal-ok") == "Send for approval", "corrections: a big one changes the button and says why")
+    await page.click("#modal-ok"); await page.wait_for_selector(".co-card"); card = page.locator(".co-card").first
+    ok(await at(page, "HL-CRT-0002", "A-01-02") == 600 and "600 \u2192 540" in await card.inner_text() and sent[0][2]["approve"] is False, "corrections: it waits, and the stock has not changed")
+    ok(await card.locator("[data-decide=approve]").is_disabled() and "another supervisor" in await card.inner_text(), "corrections: whoever reported a big one cannot press Approve, and is told why")
+    ok(await page.locator('.nav-btn[data-route="stock"] .count').first.inner_text() == "1", "corrections: the menu counts what is waiting")
+    await ctx.close()
+
+    # Small ones add up over the day.
+    ctx, page = await fresh("corrections-day", *NEW); await open_(page); await count(page, 210); await page.click("#modal-ok"); await page.wait_for_selector(".toast >> text=corrected"); await page.wait_for_timeout(500)
+    await open_(page); await count(page, 185); ok("30 corrected today" in await hint(page) and await page.inner_text("#modal-ok") == "Send for approval", f"corrections: 30 and then 25 is 55 in a day ({await hint(page)})"); await ctx.close()
+
+    # Another supervisor approves, or refuses with a reason. The Overview brings them here.
+    ctx, page = await fresh("corrections-second", *NEW, "__corrections", url="#overview", wait=".queue", who="jo", role="supervisor")
+    ok(await page.locator(".queue [data-go-tab=corrections]").count() == 2, "corrections: the Overview lists both for another supervisor"); await page.locator(".queue [data-go-tab=corrections]").first.click(); await page.wait_for_selector(".co-card")
+    ok(await page.locator("[data-decide=approve]:not([disabled])").count() == 2, "corrections: and opens them, both open to approval")
+    await page.click("[data-doc=COR-2] [data-decide=approve]"); await page.wait_for_selector(".toast >> text=A-01-02 corrected"); ok(await at(page, "HL-CRT-0002", "A-01-02") == 540, "corrections: approved by a second supervisor, the figure changes")
+    await page.click("[data-doc=COR-3] [data-decide=refuse]"); await page.fill(F % "why", "Count it again"); await page.click("#modal-ok"); await page.wait_for_selector(".toast >> text=refused"); await page.wait_for_timeout(400)
+    text = await page.inner_text("[data-doc=COR-3]"); ok(await at(page, "HL-PAL-0001", "A-01-01") == 240 and "Count it again" in text and "stays 240" in text, "corrections: refused, nothing changes, and the reason is kept")
+    ok("Nothing waiting" in await page.inner_text("#view") and await page.locator('.nav-btn[data-route="stock"] .count').first.is_hidden(), "corrections: then nothing is waiting, here or in the menu")
+    await page.goto(BASE + "#overview"); await page.wait_for_selector("[data-find]"); await page.locator("[data-find]").first.click(); await page.wait_for_selector("#stock-q"); ok(True, "corrections: 'show in Stock' opens what is on hand, whichever tab was last used"); await ctx.close()
+
+    # An operator reports and does not decide.
+    ctx, page = await fresh("corrections-operator", *NEW, "__corrections", who="sam", role="operator"); await page.click("[data-stocktab=corrections]"); await page.wait_for_selector(".co-card")
+    ok(await page.locator("[data-decide]").count() == 0 and await page.locator('.nav-btn[data-route="stock"] .count').first.is_hidden(), "corrections: an operator sees them, without buttons or a count to clear")
+    await page.click("[data-stocktab=hand]"); await open_(page, "HL-STR-0005", "B-02-01"); await count(page, 47); ok(await page.inner_text("#modal-ok") == "Send for approval", "corrections: an operator's report goes for approval, however small"); await ctx.close()
+
+    # Somebody else was first; somebody moved the stock.
+    ctx, page = await fresh("corrections-late", *NEW, "__corrections", allow=("status of 409",), who="jo", role="supervisor"); await page.click("[data-stocktab=corrections]"); await page.wait_for_selector(".co-card")
+    await page.evaluate("fetch('/api/corrections/COR-3/refuse', {method: 'POST', body: JSON.stringify({actor: 'user/al'})})"); await page.wait_for_timeout(200); await page.click("[data-doc=COR-3] [data-decide=approve]"); await page.wait_for_selector(".toast >> text=already approved or refused")
+    ok(await at(page, "HL-PAL-0001", "A-01-01") == 240, "corrections: decided by someone else a moment ago, it says so and changes nothing")
+    await page.click("[data-stocktab=hand]"); await open_(page, "HL-STR-0005", "B-02-01"); await page.evaluate("fetch('/api/putaway', {method: 'POST', body: JSON.stringify({sku: 'HL-STR-0005', from: 'B-02-01', to: 'A-01-01', qty: 5, actor: 'x'})})"); await count(page, 40); await page.click("#modal-ok"); await page.wait_for_selector(".modal-error:not([hidden])")
+    ok("count again" in await page.inner_text(".modal-error"), "corrections: stock moved while counting: count again"); await ctx.close()
+
+    # Each product's own limit.
+    ctx, page = await fresh("corrections-limit", *NEW); await page.click("[data-stocktab=products]"); await page.click("[data-product=HL-BAT-0003]"); await page.wait_for_selector("#modal[open]"); ok(await page.input_value(F % "second_from") == "50", "corrections: a product starts at 50")
+    await page.fill(F % "second_from", "10"); await page.click("#modal-ok"); await page.wait_for_selector(".toast >> text=saved"); await page.click("[data-stocktab=hand]"); await open_(page, "HL-BAT-0003", "WH01-DG-01"); await count(page, 80); ok("10 or more" in await hint(page), "corrections: and keeps its own limit"); await ctx.close()
+
+    # Every screen he has, both themes.
+    for w, h, theme in ((2560, 1300, "dark"), (1440, 900, "light"), (834, 1112, "dark"), (390, 740, "light"), (390, 740, "dark")):
+        ctx, page = await fresh(f"corrections-{w}-{theme}", *NEW, "__corrections", theme=theme, viewport={"width": w, "height": h}); bad = []
+        async def fits(name):
+            await page.wait_for_timeout(350)
+            wide = await page.evaluate("(() => { const m = document.querySelector('#modal'); return m && m.open ? m.scrollWidth - m.clientWidth : 0; })()")
+            if await overflow(page) > 0 or wide > 0: bad.append(name)
+            if await page.locator("#modal[open]").count():
+                box = await page.locator("#modal-ok").bounding_box()
+                if box["y"] + box["height"] > h or box["x"] + box["width"] > w: bad.append(name + " button")
+            await snap(page, f"corrections-{name}-{w}-{theme}")
+        await fits("table"); await open_(page); await count(page, 180); await fits("form"); await page.click("[data-cancel]")
+        await page.click("[data-view=cards], [data-sview=cards]"); await fits("cards"); await page.click("[data-stocktab=corrections]"); await fits("list"); await page.locator("[data-decide=refuse]").first.click(); await page.wait_for_selector("#modal[open]"); await fits("refuse")
+        ok(not bad, f"corrections: table, cards, form, list and refuse fit {w}x{h} {theme} {bad or ''}"); await ctx.close()
+
+
 async def slice2_suite(b):
     ctx = await b.new_context(bypass_csp=True, viewport={"width": 1440, "height": 900}, accept_downloads=True)
     await ctx.add_init_script("localStorage.setItem('plimsoll.operator', 'Ramsin')")
@@ -1154,6 +1238,7 @@ async def main():
         await uplift_suite(b)
         await create_suite(b)
         await products_suite(b)
+        await corrections_suite(b)
         await slice2_suite(b)
         await capacity_suite(b)
         await putaway_suite(b)

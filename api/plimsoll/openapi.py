@@ -55,7 +55,9 @@ _LINES = {"type": "array", "minItems": 1, "maxItems": 50, "description": "Each p
 
 
 _WHY = {"type": ["string", "null"], "maxLength": 120}
-_PRODUCT = {"description": {**_STR, "maxLength": 80}, "uom": {**_STR, "pattern": "^[A-Z]{1,6}$"},
+_COUNT = {"type": "integer", "minimum": 0, "maximum": 1000000}
+_PRODUCT = {"second_from": {**_INT, "maximum": 100000, "description": "A stock correction this big, in a day, needs a second supervisor. Default 50"},
+            "description": {**_STR, "maxLength": 80}, "uom": {**_STR, "pattern": "^[A-Z]{1,6}$"},
             "hazard_class": {"type": ["string", "null"], "description": "UN number from /un-numbers, or null"}}
 
 
@@ -102,6 +104,16 @@ SPEC = {
         "/skus/{sku}": _change("Change a product's name, unit or dangerous goods marking. Needs the role `supervisor`", "inventory",
                                _obj(("description", "uom"), **_PRODUCT), [_path_param("sku")],
                                "Saved. The marking is refused (409) while any of it is in the warehouse"),
+        "/corrections": _get("Stock corrections: waiting first, then decided, newest first (default 100)", "inventory", _PAGE) | {
+            "post": _create("Report that a bay does not hold what Plimsoll says. approve: true (role `supervisor`) also approves a small one",
+                            "inventory", _obj(("sku", "location", "said", "counted", "reason"), sku=_STR, location=_STR, said=_COUNT, counted=_COUNT,
+                                              reason={"enum": ["DAMAGED", "MISSING", "FOUND", "MISCOUNT", "OTHER"]}, note={**_STR, "maxLength": 200},
+                                              approve={"type": "boolean"}),
+                            "Reported. Stock changes only when it is APPROVED")},
+        "/corrections/{correction_id}/approve": _verb("Approve a correction. Needs the role `supervisor`; a big one, a different person from who reported it",
+                                                      "inventory", _obj(()), [_path_param("correction_id")]),
+        "/corrections/{correction_id}/refuse": _change("Refuse a correction. Needs the role `supervisor`", "inventory",
+                                                       _obj((), why=_WHY), [_path_param("correction_id")], "Refused. No stock moved"),
         "/un-numbers": _get("Dangerous goods UN numbers with class and the bays that accept them", "inventory"),
         "/locations": _get("Locations with zone, capacity and the dangerous goods class accepted", "inventory", _PAGE),
         "/movements": _get("The ledger, newest first (default 50). since/until: ISO date "

@@ -194,6 +194,17 @@ q -c "UPDATE skus SET hazard_class = NULL WHERE sku = 'HL-BAT-0003';" >/dev/null
 q -c "UPDATE orders SET status = 'CANCELLED' WHERE id = 'ORD-7001';
       INSERT INTO orders (id, customer, status) VALUES ('ORD-9', 'x', 'CANCELLED');" >/dev/null 2>&1 && bad "cancelled with nobody's name" || ok "refused: cancelled without a name and a time"
 
+# 6j. Migration 009: corrections, on a warehouse that is already running.
+[ "$(q -c "SELECT count(*) FROM skus WHERE second_from <> 50;")" = "0" ] && ok "every product starts with a limit of 50" || bad "a product has no limit of 50"
+q -c "INSERT INTO corrections (sku, location, said, counted, reason, reported_by) VALUES ('HL-PAL-0001', 'A-01-01', 240, 180, 'MISSING', 'user/a');" >/dev/null
+q -c "INSERT INTO corrections (sku, location, said, counted, reason, reported_by) VALUES ('HL-PAL-0001', 'A-01-01', 240, 239, 'MISSING', 'user/a');" >/dev/null 2>&1 && bad "two open corrections for one bay" || ok "refused: a second open correction for the same bay"
+yes_by() { q -c "UPDATE corrections SET status = 'APPROVED', needs_second = true, decided_by = '$1', decided_at = now(), was = 240, now = $2, movement_id = (SELECT max(id) FROM movements) WHERE status = 'WAITING';" >/dev/null 2>&1; }
+yes_by user/a 180 && bad "a big correction approved by whoever reported it" || ok "refused: a big correction approved by whoever reported it"
+yes_by user/b 200 && bad "a correction that does not add up" || ok "refused: a correction that does not add up"
+yes_by user/b 180 && ok "approved by somebody else" || bad "a second person could not approve it"
+q -c "UPDATE corrections SET note = 'changed afterwards';" >/dev/null 2>&1 && bad "a decided correction was edited" || ok "refused: changing a decided correction"
+q -f "$here/seed.sql" >/dev/null 2>&1 && ok "the seed still runs" || bad "the seed fails after a correction"
+
 # 7. Every migration is shipped to the cluster.
 for f in "$mig"/*.sql; do
   b=$(basename "$f")

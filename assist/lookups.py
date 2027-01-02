@@ -284,6 +284,21 @@ def movements(r, sku=None, location=None, reason=None):
                    [[x["type"], x["when"], x["sku"], x["units"], x["from"] or "", x["to"] or ""] for x in rows]))
 
 
+WHAT_HAPPENED = {"DAMAGED": "damaged", "MISSING": "missing", "FOUND": "found more", "MISCOUNT": "counted wrong before", "OTHER": "something else"}
+
+
+def corrections(r):
+    """Without names: who reported and who approved is on the Corrections tab."""
+    rows = [{"location": c["location"], "sku": c["sku"], "plimsoll_says": c["said"], "counted": c["counted"],
+             "difference": abs(c["diff"]), "fewer_or_more": "fewer" if c["diff"] < 0 else "more", "what_happened": WHAT_HAPPENED[c["reason"]],
+             "reported": _ago(c["reported_at"], r.now), "needs_a_second_supervisor": c["needs_second"]}
+            for c in r.core("/corrections") if c["status"] == "WAITING"]
+    shown, more = _capped(rows)
+    return ({"waiting_for_approval": shown, "waiting_count": len(rows), "note": "The stock figure changes only when a supervisor approves.", **more},
+            _table(["Location", "Item", "Plimsoll says", "Counted", "What happened"],
+                   [[x["location"], x["sku"], x["plimsoll_says"], x["counted"], x["what_happened"]] for x in shown]))
+
+
 def activity(r, days=7):
     rows = r.insight("/reports/daily", days=days)["days"]
     keys = ("received", "put_away", "picked", "dispatched", "movements")
@@ -339,6 +354,7 @@ LOOKUPS = {
     "what_next": (what_next, "Plimsoll's suggestions", "operator", "Plimsoll's own list of what to do next, most important first.", _params(), []),
     "movements": (movements, "the ledger", "operator", "The newest stock movements, optionally for one item, location or type.",
                   _params(sku=_SKU, location=_LOC, reason={"type": "string", "enum": ["RECEIPT", "PUTAWAY", "PICK", "DISPATCH", "ADJUST"]}), []),
+    "corrections": (corrections, "stock corrections", "operator", "Stock corrections waiting for a supervisor: the bay, what Plimsoll says, what was counted and what happened.", _params(), []),
     "activity": (activity, "the ledger, by day", "supervisor", "Units received, put away, picked and dispatched per day, and stock on hand at each day's end.",
                  _params(days={"type": "integer", "enum": [7, 14, 30, 90]}), []),
     "stock_check": (stock_check, "the stock check", "supervisor", "Whether the stock table agrees with the movement ledger, and where it does not.", _params(), []),

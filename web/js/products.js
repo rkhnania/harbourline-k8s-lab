@@ -14,7 +14,7 @@ const productButton = () => mayCreate() ? `<button type="button" class="btn btn-
 // Stock has two halves: what is on the shelves, and what Plimsoll knows about.
 const stockTabs = d => {
   const tab = (k, label, n) => `<button type="button" role="tab" data-stocktab="${k}" aria-selected="${(ui.stockTab || "hand") === k}">${label}<span class="n">${fmt(n)}</span></button>`;
-  return `<div class="doc-tabs"><div class="seg" role="tablist" aria-label="Stock or products">${tab("hand", "On hand", d.stock.lines.filter(l => l.qty > 0).length)}${tab("products", "Products", Object.keys(d.skus).length)}</div>${productButton()}</div>`;
+  return `<div class="doc-tabs"><div class="seg" role="tablist" aria-label="Stock or products">${tab("hand", "On hand", d.stock.lines.filter(l => l.qty > 0).length)}${tab("products", "Products", Object.keys(d.skus).length)}${d.corrections ? tab("corrections", "Corrections", d.corrections.filter(c => c.status === "WAITING").length) : ""}</div>${(ui.stockTab || "hand") === "corrections" ? "" : productButton()}</div>`;
 };
 
 function productList(d) {
@@ -56,8 +56,10 @@ async function productForm(sku) {
       <label class="field"><span>Name</span><input class="input" name="description" required maxlength="80" autocomplete="off" placeholder="What people call it" value="${esc(s ? s.description || "" : "")}"></label>
       <div class="cr-line pr-dg"><label class="field"><span>Dangerous goods</span><select class="input" name="hazard_class" ${held ? "disabled" : ""} aria-describedby="pr-dg-hint">
           <option value="">No, ordinary goods</option>${uns.map(u => `<option value="${esc(u.un)}" ${s && s.hazard_class === u.un ? "selected" : ""}>${esc(u.un)} · ${esc(u.name)}</option>`).join("")}</select></label>
-        <p class="cr-hint" id="pr-dg-hint" aria-live="polite"></p></div>`,
-    onSubmit: fd => { const what = { description: fd.description.trim(), uom: fd.uom, hazard_class: held ? s.hazard_class : fd.hazard_class || null, actor: `portal/${operator || "anon"}` };
+        <p class="cr-hint" id="pr-dg-hint" aria-live="polite"></p></div>
+      <div class="cr-line pr-dg pr-lim"><label class="field"><span>Second supervisor from</span><input class="input" name="second_from" type="number" inputmode="numeric" min="1" max="100000" step="1" required value="${s ? s.second_from || 50 : 50}"></label>
+        <p class="cr-hint">A stock correction this big or bigger needs a second supervisor. Lower it for valuable goods.</p></div>`,
+    onSubmit: fd => { const what = { description: fd.description.trim(), uom: fd.uom, hazard_class: held ? s.hazard_class : fd.hazard_class || null, second_from: Number(fd.second_from), actor: `portal/${operator || "anon"}` };
       return s ? creating.send(`/api/skus/${encodeURIComponent(sku)}`, what) : creating.send("/api/skus", { sku: fd.sku.trim().toUpperCase(), ...what }); },
   });
   creating.sent = null;

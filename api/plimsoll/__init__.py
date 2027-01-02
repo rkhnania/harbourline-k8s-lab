@@ -30,6 +30,7 @@ home instead of growing one file:
     platform    health, config, dbcheck, the legacy /shipments contract
     inventory   stock, SKUs, locations, the ledger, putaway (moves)
     products    adding a product and changing one
+    corrections a wrong stock figure: reported, then approved
     receiving   inbound receipts and the receive verb
     orders      outbound orders (reads; creation arrives in R1)
     fulfilment  pick and dispatch
@@ -42,9 +43,9 @@ tokens from Keycloak: off / observe / enforce).
 
 from flask import Flask
 
-from . import auth, conventions, errors, fulfilment, inventory, metrics, openapi, orders, platform, products, receiving
+from . import auth, conventions, corrections, errors, fulfilment, inventory, metrics, openapi, orders, platform, products, receiving
 
-DOMAINS = (platform, inventory, products, receiving, orders, fulfilment)
+DOMAINS = (platform, inventory, products, corrections, receiving, orders, fulfilment)
 
 
 def create_app():

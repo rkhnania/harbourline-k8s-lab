@@ -52,12 +52,15 @@ function route() {
 // refresh cannot wipe a quantity someone is halfway through typing.
 async function refreshMeta() {
   if (gate.on) return;
-  const [orders, receipts, rec, health] = await Promise.allSettled([
-    get("/api/orders"), get("/api/receipts"), get("/reports/reconciliation"), get("/api/health")]);
+  const [orders, receipts, rec, health, corrections] = await Promise.allSettled([
+    get("/api/orders"), get("/api/receipts"), get("/reports/reconciliation"), get("/api/health"), get("/api/corrections")]);
   const setCount = (r, n) => { const el = $(`.nav-btn[data-route="${r}"] .count`); el.textContent = n; el.hidden = !n;
     el.setAttribute("aria-label", `${n} pending`); };
   if (orders.status === "fulfilled") setCount("outbound", orders.value.filter(o => o.status !== "DISPATCHED" && o.status !== "CANCELLED").length);
   if (receipts.status === "fulfilled") setCount("inbound", receipts.value.filter(r => r.status !== "CANCELLED" && r.expected > r.received).length);
+
+  // Only for those who can approve: to anyone else it would be a number they can do nothing about.
+  setCount("stock", corrections.status === "fulfilled" && mayCreate() ? corrections.value.filter(c => c.status === "WAITING").length : 0);
 
   const pillEl = $("#integrity"), dot = $('.nav-btn[data-route="audit"] .dot');
   if (rec.status === "fulfilled") {

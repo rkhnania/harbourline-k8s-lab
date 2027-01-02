@@ -9,6 +9,8 @@ from psycopg import errors as pgerrors
 # Rules whose name alone would not tell a person what to do (migration 008).
 SENTENCES = {
     "dangerous_goods_in_stock": "dangerous goods can be changed only when none of this product is in the warehouse",
+    "correction_needs_a_second_person": "this is a big correction, so a second supervisor has to approve it",
+    "correction_is_final": "someone has already approved or refused this one",
     "cancelled_is_final": "it was cancelled, and that is final",
     "cancel_only_unstarted": "work on it has started, so it can't be cancelled",
 }

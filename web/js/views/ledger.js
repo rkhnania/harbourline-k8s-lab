@@ -57,11 +57,11 @@ views.ledger = {
         const sign = !m.from_location ? "plus" : !m.to_location ? "minus" : "";
         return `<tr>
           <td data-label="When">${timeTag(m.occurred_at)}<div class="desc">#${m.id}</div></td>
-          <td data-label="Movement">${pill(R, m.reason)}</td>
+          <td data-label="Movement">${pill(R, m.reason)}${m.correction ? `<div class="desc">${esc(WRONG[m.correction] || m.correction)}</div>` : ""}</td>
           <td class="full" data-label="Item"><div class="sku">${esc(m.sku)}${haz(s.hazard_class, s.dg_class)}</div><div class="desc">${esc(s.description || "")}</div></td>
-          <td data-label="Route"><span class="route">${end(m.from_location, m.reason === "RECEIPT" ? "Supplier" : "Count")}${ic("arrow")}${end(m.to_location, "Customer")}</span></td>
+          <td data-label="Route"><span class="route">${end(m.from_location, m.reason === "RECEIPT" ? "Supplier" : m.correction ? "Correction" : "Count")}${ic("arrow")}${end(m.to_location, m.correction ? "Correction" : "Customer")}</span></td>
           <td class="num" data-label="Qty"><span class="qty ${sign}">${sign === "plus" ? "+" : sign === "minus" ? "−" : ""}${fmt(m.qty)}</span></td>
-          <td data-label="By">${whoCell(m.actor)}</td>
+          <td data-label="By">${whoCell(m.actor)}${m.reported_by && m.reported_by !== m.actor ? `<div class="desc">reported by ${esc(parseActor(m.reported_by).who)}</div>` : ""}</td>
         </tr>`; }).join("")}</tbody></table></div>
       <div class="tbl-foot"><span>Showing <b>${fmt(rows.length)}</b> of ${plural(d.moves.length, "movement")}${d.more ? " loaded" : ""}</span><span>${esc(LEDGER_RANGE_LABEL[ui.ledgerRange])} · newest first · append-only</span></div>`;
   },

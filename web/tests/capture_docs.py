@@ -93,6 +93,10 @@ async def portal(b):
     await open_(pg, "stock", "__realistic"); await pg.click("[data-stocktab=products]"); await pg.evaluate("document.activeElement.blur()"); await pg.wait_for_timeout(400)
     await pg.screenshot(path=OUT / "portal-products.png"); await ctx.close()
 
+    ctx, pg = await page_at(1440, 900)
+    await open_(pg, "stock", "__realistic", "__corrections"); await pg.click("[data-stocktab=corrections]"); await pg.evaluate("document.activeElement.blur()"); await pg.wait_for_timeout(400)
+    await pg.screenshot(path=OUT / "portal-corrections.png"); await ctx.close()
+
     # Light mode on a laptop, and an iPad in portrait.
     ctx, pg = await page_at(1440, 900, light=True)
     await open_(pg, "overview", "__realistic")

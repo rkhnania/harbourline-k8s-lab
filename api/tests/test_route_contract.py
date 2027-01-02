@@ -39,6 +39,11 @@ LEGACY = {
     ("/skus", ("POST",)),
     ("/skus/<sku>", ("POST",)),
     ("/un-numbers", ("GET",)),
+    # 2 Jan 2027: stock corrections.
+    ("/corrections", ("GET",)),
+    ("/corrections", ("POST",)),
+    ("/corrections/<correction_id>/approve", ("POST",)),
+    ("/corrections/<correction_id>/refuse", ("POST",)),
 }
 
 # R0.3 (2 Dec 2026): the same handlers mounted again under /v1, plus the spec.

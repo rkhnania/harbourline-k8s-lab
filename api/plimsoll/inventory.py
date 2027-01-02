@@ -39,7 +39,7 @@ def stock():
 def skus():
     """hazard_class is the UN number; dg_class the dangerous goods class it belongs to."""
     with db.connect() as conn, conn.cursor() as cur:
-        sql, params = paginate("SELECT s.sku, s.description, s.uom, s.hazard_class, u.dg_class "
+        sql, params = paginate("SELECT s.sku, s.description, s.uom, s.hazard_class, u.dg_class, s.second_from "
                                "FROM skus s LEFT JOIN un_numbers u ON u.un = s.hazard_class ORDER BY s.sku",
                                [], *page())
         cur.execute(sql, params)
@@ -115,9 +115,12 @@ def movements():
     if a.get("until"):
         where.append("occurred_at < %s"); params.append(_instant("until", a["until"], end_of_day=True))
     sql, params = paginate(
+        # An ADJUST also says what happened and who reported it; the actor is who approved it.
+        "SELECT m.*, c.reason AS correction, c.reported_by FROM ("
         "SELECT id, occurred_at, sku, from_location, to_location, qty, reason, actor "
         "FROM movements" + (" WHERE " + " AND ".join(where) if where else "") +
         " ORDER BY id DESC", params, *page(default_limit=50))
+    sql += ") m LEFT JOIN corrections c ON c.movement_id = m.id ORDER BY m.id DESC"
     with db.connect() as conn, conn.cursor() as cur:
         cur.execute(sql, params)
         return jsonify(cur.fetchall())

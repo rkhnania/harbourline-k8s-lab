@@ -47,6 +47,13 @@ under that same policy.
 - **Cancelling.** An order nobody has picked from, or a delivery nobody has
   received from, can be cancelled, with a reason. It stays on record under
   Cancelled with a name and a time, and it is final.
+- **Stock corrections** (2 Jan 2027). When a shelf and Plimsoll disagree, press
+  **Correct** on that bay and type what you counted. Anyone can report it; the
+  figure changes when a supervisor approves it, on the Corrections tab. A
+  supervisor may approve their own small one at once. From a product's limit (50,
+  set in Edit product) somebody else has to, and what was corrected for that
+  product the same day counts towards it. The ledger keeps what happened, who
+  reported it and who approved it.
 - **A panel per SKU**: every location it is in, its own 30-day history and its
   latest movements, one click from any stock line.
 - **Pick lists**: each open order line says which locations to pick from, by
@@ -77,6 +84,8 @@ under that same policy.
 | New order, on Outbound | Products, on Stock |
 |---|---|
 | ![New order](images/portal-new-order.png) | ![Products](images/portal-products.png) |
+
+![Corrections: one waiting that any supervisor can approve, one that needs somebody else](images/portal-corrections.png)
 
 ## Plimsoll Floor — the operator app for phones
 
@@ -125,7 +134,9 @@ docker run -d --name hl-api --network harbour-net -p 8080:8080 \
 verbs: `POST /receipts/<id>/receive` · `POST /putaway` ·
 `POST /orders/<id>/pick` · `POST /orders/<id>/dispatch`; records, for
 supervisors: `POST /orders` · `POST /receipts` · `POST /orders/<id>/cancel` ·
-`POST /receipts/<id>/cancel` · `POST /skus` · `POST /skus/<sku>`; plus `/health`,
+`POST /receipts/<id>/cancel` · `POST /skus` · `POST /skus/<sku>`; corrections:
+`GET` and `POST /corrections` · `POST /corrections/<id>/approve` ·
+`POST /corrections/<id>/refuse`; plus `/health`,
 `/config` (non-sensitive effective configuration) and `/dbcheck`.
 
 **Insight** (`/reports/`): `reconciliation` · `stock` · `throughput` · `daily` · `suggestions` ·

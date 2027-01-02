@@ -37,11 +37,11 @@ async function ledgerExport(btn) {
     }
     const skus = await skuMap(), q = ui.ledgerQuery.trim().toLowerCase();
     const rows = all.filter(m => !q || [m.sku, m.from_location, m.to_location, parseActor(m.actor).who, m.actor].join(" ").toLowerCase().includes(q));
-    const head = ["id", "occurred_at", "reason", "sku", "description", "qty", "signed_qty", "from_location", "to_location", "actor"];
+    const head = ["id", "occurred_at", "reason", "sku", "description", "qty", "signed_qty", "from_location", "to_location", "actor", "correction", "reported_by"];
     const lines = rows.map(m => { const d = parseDate(m.occurred_at);
       const signed = !m.from_location ? m.qty : !m.to_location ? -m.qty : 0;
       return [m.id, d ? d.toISOString() : m.occurred_at, m.reason, m.sku, (skus[m.sku] || {}).description, m.qty, signed,
-              m.from_location, m.to_location, m.actor].map(csvCell).join(","); });
+              m.from_location, m.to_location, m.actor, m.correction, m.reported_by].map(csvCell).join(","); });
     const blob = new Blob(["﻿" + [head.join(","), ...lines].join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);

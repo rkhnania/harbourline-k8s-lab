@@ -21,7 +21,9 @@ Keycloak 26 runs in its own namespace, `identity`, with its own PostgreSQL
 **Roles** are realm roles, composite downwards: `admin` ⊃ `manager` ⊃
 `supervisor` ⊃ `operator`. The four warehouse verbs (receive, putaway, pick,
 dispatch) need `operator`. Creating or cancelling an order or a delivery, and
-adding or changing a product, need `supervisor`. `integration` is deliberately not composite: a
+adding or changing a product, need `supervisor`. Anyone with `operator` can
+report a wrong stock figure; approving or refusing it needs `supervisor`, and a
+big one a different person from whoever reported it (migration 009). `integration` is deliberately not composite: a
 machine gets exactly what it is granted, never a human role.
 
 **Reading by role** (since 24 Dec 2026). Everyone signed in can read stock,

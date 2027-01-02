@@ -38,7 +38,8 @@ views.overview = {
     const daily = await get("/reports/daily?days=30").then(r => r.days, () => null);
     // The same for what to do next: null means Insight did not answer.
     const suggestions = await get("/reports/suggestions").then(r => r.suggestions, () => null);
-    return { stock, orders, receipts, moves, rec, locs, daily, suggestions, skus: await skuMap() };
+    const corrections = await get("/api/corrections").catch(() => []);
+    return { stock, orders, receipts, moves, rec, locs, daily, suggestions, corrections, skus: await skuMap() };
   },
   paint(d) {
     const open = d.orders.filter(o => o.status !== "DISPATCHED" && o.status !== "CANCELLED");
@@ -60,6 +61,9 @@ views.overview = {
     if (!d.rec.balanced) queue.push({ href: "#audit", icon: "audit-bad", tone: "bad",
       title: `${plural(d.rec.discrepancy_count, "stock discrepancy", "stock discrepancies")}`,
       meta: "Stock changed without a ledger movement — count these locations" });
+    // For those who can approve it: not a big one they reported themselves.
+    if (mayCreate()) d.corrections.filter(c => c.status === "WAITING" && !(c.needs_second && isMe(c.reported_by))).forEach(c => queue.push({ href: "#stock", tab: "corrections", icon: "edit", tone: "violet",
+      title: `Approve ${c.location}`, meta: `${c.sku} · ${diffText(c.diff)}, ${WRONG[c.reason].toLowerCase()}` }));
     // Over capacity: only possible for stock that predates migration 003 (the
     // database now refuses any write that adds to it), so the fix is a move OUT.
     d.locs.forEach(l => { const q = d.stock.lines.filter(x => x.location === l.code).reduce((n, x) => n + x.qty, 0);
@@ -198,7 +202,7 @@ views.overview = {
         PUTAWAY:  `Moved ${s} <span class="mono">${esc(m.from_location)}</span> → <span class="mono">${esc(m.to_location)}</span>`,
         PICK:     `Picked ${s} from <span class="mono">${esc(m.from_location)}</span>`,
         DISPATCH: `Dispatched ${s}`,
-        ADJUST:   `${a.sys ? "Opening count" : "Adjusted"} ${s} at <span class="mono">${esc(m.to_location || m.from_location)}</span>`,
+        ADJUST:   `${a.sys ? "Opening count" : m.correction ? `Corrected, ${m.from_location ? "fewer" : "more"}:` : "Adjusted"} ${s} at <span class="mono">${esc(m.to_location || m.from_location)}</span>`,
       }[m.reason] || `${esc(m.reason)} ${s}`;
       return `<li><div class="f-ico t-${R.tone}">${ic(R.icon)}</div>
         <div><div class="f-text">${text}</div><div class="f-meta">${esc(a.who)}${a.via ? ` · ${esc(a.via)}` : ""}</div></div>
@@ -286,7 +290,7 @@ views.overview = {
           ${queue.length > 8 ? `<button type="button" class="act-link" data-qall><span class="ring">${ic("arrow")}</span>See all</button>` : ""}</div>
         ${queue.length ? `<div class="q-tabs dark" role="tablist" aria-label="Filter the work queue">${TABS.filter(([k]) => k === "all" || counts[k]).map(([k, label]) =>
             `<button type="button" role="tab" data-qf="${k}" aria-selected="${k === "all"}">${label}<span>${counts[k]}</span></button>`).join("")}</div>
-          <ul class="queue">${queue.map((q, i) => `<li data-g="${group(q)}"${i >= 8 ? " hidden data-more" : ""}><a class="q-item" href="${q.href}"${q.find ? ` data-find="${esc(q.find)}"` : ""}>
+          <ul class="queue">${queue.map((q, i) => `<li data-g="${group(q)}"${i >= 8 ? " hidden data-more" : ""}><a class="q-item" href="${q.href}"${q.find ? ` data-find="${esc(q.find)}"` : ""}${q.tab ? ` data-go-tab="${q.tab}"` : ""}>
                <span class="q-ico t-${q.tone}">${ic(q.icon)}</span>
                <span class="q-body"><span class="q-row"><span class="q-title">${esc(q.title)}</span>${tag(q)}</span><span class="q-meta">${esc(q.meta)}</span></span>
                <span class="q-go">${ic("chevron")}</span></a></li>`).join("")}</ul>`

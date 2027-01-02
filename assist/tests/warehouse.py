@@ -55,6 +55,11 @@ class Warehouse(lookups.Reader):
             return [{"id": "RCV-5001", "carrier": "Harbourline Freight", "status": "EXPECTED", "arrived_at": None, "expected_on": self.expected_on, "expected": 360, "received": 100},
                     {"id": "RCV-5000", "carrier": "Toll", "status": "CLOSED", "arrived_at": None, "expected": 40, "received": 40},
                     {"id": "RCV-5003", "carrier": "Toll", "status": "CANCELLED", "arrived_at": None, "expected_on": "2026-12-20", "expected": 900, "received": 0}]
+        if path == "/corrections":
+            return [{"id": "COR-2", "sku": "HL-STR-0005", "location": "B-02-01", "said": 48, "counted": 41, "diff": -7, "reason": "DAMAGED", "note": "Wet", "status": "WAITING", "needs_second": False,
+                     "reported_by": "user/mlee", "reported_at": "Thu, 24 Dec 2026 02:00:00 GMT"},
+                    {"id": "COR-1", "sku": "HL-PAL-0001", "location": "B-01-01", "said": 40, "counted": 36, "diff": -4, "reason": "MISSING", "note": None, "status": "APPROVED", "needs_second": False,
+                     "reported_by": "user/mlee", "reported_at": "Wed, 23 Dec 2026 02:00:00 GMT"}]
         if path == "/movements":
             return [{"id": 31, "occurred_at": "Thu, 24 Dec 2026 03:00:00 GMT", "reason": "PUTAWAY", "sku": "HL-CRT-0002", "qty": 10,
                      "from_location": "A-01-02", "to_location": "B-01-02", "actor": "user/jmartin"}]

@@ -27,6 +27,7 @@ configMapGenerator:
       - sql/migrations/006_dangerous_goods.sql
       - sql/migrations/007_create_orders_and_deliveries.sql
       - sql/migrations/008_products_and_cancelling.sql
+      - sql/migrations/009_stock_corrections.sql
 
 generatorOptions:
   # A stable name, because db-init-job.yaml references it directly. The usual
